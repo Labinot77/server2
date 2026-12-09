@@ -17,6 +17,7 @@ local Visuals = {}  -- [Key] = { Pump, Nozzle, Rope, To, Mode }
 local Building = {}
 local Zones = {}    -- [gas station zone] = true while inside (zones may overlap)
 local Mine, Hover, Busy, Fill = nil, nil, false, nil
+local Light, Entry = 1.0, '' -- panel brightness (time of day); litres typed on the keypad (user's client only)
 
 local ByHash = {}
 for Model in pairs(Config.Pumps) do ByHash[joaat(Model)] = Model end
@@ -36,6 +37,8 @@ local function PumpOf(S)
 end
 
 local function Off(E, V) return GetOffsetFromEntityInWorldCoords(E, V.x, V.y, V.z) end
+-- Blown up / broken (fw-dui hides its panel too, cl_render.lua IsBroken). A respawned pump is a new entity.
+function PumpBroken(E) return HasObjectBeenBroken(E) or (GetEntityMaxHealth(E) > 0 and GetEntityHealth(E) <= 0) end
 local function VehOf(S) return S.Vehicle and NetworkDoesNetworkIdExist(S.Vehicle) and NetToVeh(S.Vehicle) or 0 end
 
 local function Anim(Dict, Name, Ms)
@@ -47,13 +50,37 @@ local function Anim(Dict, Name, Ms)
     RemoveAnimDict(Dict)
 end
 
--- ── Screen content (same on every client, built from the state) ──────────
--- Button slots in % of the page; the page draws them from this table and the cursor is hit-tested against it.
-local Layout = {
+-- ── Panel content (same on every client, built from the state) ───────────
+-- The page is the pump's whole upper panel (2048 x 920): the screen, the arrow buttons beside it and the keypad.
+-- Positions in % of the page (screen slots in % of the screen); the page draws from this, the cursor is tested on it.
+local Screen = { 34.3, 17.7, 49.0, 61.8 }
+local Slots = {
     L1 = { 3, 17, 20, 11 }, L2 = { 3, 33, 20, 11 }, L3 = { 3, 49, 20, 11 },
     R1 = { 77, 17, 20, 11 }, R2 = { 77, 33, 20, 11 }, R3 = { 77, 49, 20, 11 },
     BL = { 3, 83, 46, 12 }, BR = { 51, 83, 46, 12 },
 }
+local Arrows, Keys = {}, {} -- [slot] = the physical arrow button beside it, [key] = keypad key
+local Layout = { screen = Screen, slots = Slots, arrows = Arrows, keys = Keys }
+local Hits = {} -- { { Id, Rect (page %), Slot?, Key? } }
+
+do
+    for Slot, R in pairs(Slots) do
+        local X, Y = Screen[1] + R[1] * Screen[3] / 100, Screen[2] + R[2] * Screen[4] / 100
+        local W, H = R[3] * Screen[3] / 100, R[4] * Screen[4] / 100
+        local Left = Slot == 'BL' or Slot:sub(1, 1) == 'L'
+        Arrows[Slot] = { Left and 27.0 or 86.2, Y + H / 2 - 4.2, 4.3, 8.4 }
+        Hits[#Hits + 1] = { Slot, { X, Y, W, H }, Slot }
+        Hits[#Hits + 1] = { 'A' .. Slot, Arrows[Slot], Slot }
+    end
+    local Cols, Widths, Rows = { 3.8, 7.6, 11.4, 15.3 }, { 3.2, 3.2, 3.2, 4.4 }, { 33.5, 40.6, 47.7, 54.8 }
+    local Grid = { { '1', '2', '3', 'back' }, { '4', '5', '6', 'cancel' }, { '7', '8', '9', 'clear' }, { 'minus', '0', 'plus', 'enter' } }
+    for r, Row in ipairs(Grid) do
+        for c, Id in ipairs(Row) do
+            Keys[Id] = { Cols[c], Rows[r], Widths[c], 6.0 }
+            Hits[#Hits + 1] = { 'K' .. Id, Keys[Id], nil, Id }
+        end
+    end
+end
 
 local function L(V) return ('%.1f L'):format(V) end
 local function Money(V) return ('$%d'):format(math.ceil(V)) end
@@ -78,7 +105,7 @@ local Views = {
         }
         for i, V in ipairs(P.Steps) do B['L' .. i] = { V .. ' L', 'step' .. i, V > Room } end
         return { title = 'Select fuel amount', prompt = S.Prepaid and 'Prepaid: ' .. L(S.Prepaid) or 'Select amount', buttons = B,
-            fields = { { 'Price', ('$%.2f / L'):format(Config.FuelPrice) }, { 'Current amount', ('%.1f / 100 L'):format(S.Fuel) }, { 'Amount to fill', L(S.Liters) } } }
+            fields = { { 'Price', ('$%.2f / L'):format(Config.FuelPrice) }, { 'Current amount', ('%.1f / 100 L'):format(S.Fuel) }, { 'Amount to fill', L(S.Liters), true } } } -- true: shows keypad input
     end,
     payment = function(S)
         return { title = 'Select payment method', prompt = 'Insert payment', fields = { { 'Amount', L(S.Liters) }, { 'Total', Money(S.Cost) } },
@@ -100,7 +127,7 @@ local Views = {
 
 local function View(S)
     local V = Views[S and S.Stage or 'idle'](S)
-    V.layout = Layout
+    V.layout, V.light = Layout, Light
     return V
 end
 
@@ -108,6 +135,7 @@ end
 local function Refresh(Key)
     local S = States[Key]
     local E = S and InZone() and #(GetEntityCoords(PlayerPedId()) - S.Coords) < 60.0 and PumpOf(S)
+    if E and PumpBroken(E) then E = nil end
     if E and Shown[Key] then
         DUI:SetSurfaceContent(Key, View(S))
     elseif E then
@@ -166,7 +194,7 @@ end
 
 local function Build(Key, S)
     local Pump, Hash = PumpOf(S), joaat(P.Nozzle.Model)
-    if not Pump then return end
+    if not Pump or PumpBroken(Pump) then return end
     RequestModel(Hash)
     RopeLoadTextures()
     local T = GetGameTimer() + 3000
@@ -191,6 +219,7 @@ CreateThread(function()
         local C = GetEntityCoords(PlayerPedId())
         for Key, S in pairs(States) do
             local V = Visuals[Key]
+            if Shown[Key] and PumpBroken(Shown[Key]) then Refresh(Key) end
             if not S.Nozzle or #(C - S.Coords) > 80.0 then
                 if V then Clear(Key) end
             elseif not V then
@@ -198,7 +227,7 @@ CreateThread(function()
                     Building[Key] = true
                     CreateThread(function() Build(Key, S) Building[Key] = nil end)
                 end
-            elseif not DoesEntityExist(V.Pump) or not DoesEntityExist(V.Nozzle) then
+            elseif not DoesEntityExist(V.Pump) or not DoesEntityExist(V.Nozzle) or PumpBroken(V.Pump) then
                 Clear(Key)
             elseif V.Mode ~= S.Nozzle .. tostring(S.Vehicle) or not DoesEntityExist(V.To) then
                 if not Attach(V, S) then Clear(Key) end -- moved hand <-> vehicle, or the holder re-streamed
@@ -264,9 +293,12 @@ local function OwnerLoop(Key)
                 Next = GetGameTimer() + 250
                 local Pump, Veh = PumpOf(S), VehOf(S)
                 local At = S.Nozzle == 'hand' and GetEntityCoords(PlayerPedId()) or (DoesEntityExist(Veh) and Off(Veh, S.Offset))
-                if not Pump or not At or #(At - Off(Pump, SideOf(S).Hose)) > Config.Pumps[S.Model].HoseLength + 0.75 then
+                local Why = (not Pump or PumpBroken(Pump)) and 'The pump is out of order'
+                    or (not At or #(At - Off(Pump, SideOf(S).Hose)) > Config.Pumps[S.Model].HoseLength + 0.75)
+                        and (S.Nozzle == 'hand' and "The hose doesn't reach that far" or 'The nozzle was pulled out of the vehicle')
+                if Why then
                     if Fill then EndFill(false) end
-                    Notify(S.Nozzle == 'hand' and "The hose doesn't reach that far" or 'The nozzle was pulled out of the vehicle')
+                    Notify(Why)
                     Act('return')
                 end
             end
@@ -286,6 +318,7 @@ local function Update(Key, S)
         if Fill and Fill.Key == Key then Fill = nil end
         return
     end
+    if Old and Old.Stage ~= S.Stage and Entry ~= '' then Entry = '' DUI:SendSurface(Key, 'entry', '') end
     if S.Stage == 'fueling' and (not Old or Old.Stage ~= 'fueling') then StartFill(S) end
     if S.Nozzle and not (Old and Old.Nozzle) then StartFuelPointLoop(PumpOf(S)) end
 end
@@ -296,9 +329,28 @@ RegisterNetEvent('fw-vehicles:Client:Pump:Sync', function(List)
 end)
 CreateThread(function() TriggerServerEvent('fw-vehicles:Server:Pump:Sync') end)
 
+-- Panel brightness by time of day (DUI isn't lit by the game): 1 by day, 0.45 at night. The screen stays lit.
+local function UpdateLight()
+    local H = GetClockHours() + GetClockMinutes() / 60
+    local Day = math.max(0.0, math.min(1.0, math.min(H - 5.0, 21.0 - H) / 2.0)) -- 0 from 21 to 5, 1 from 7 to 19
+    local New = math.floor((0.45 + 0.55 * Day) * 20 + 0.5) / 20
+    if New == Light then return end
+    Light = New
+    for Key in pairs(Shown) do Refresh(Key) end
+    for Model in pairs(Config.Pumps) do DUI:SendIdle(SCREEN, Model, 'content', View()) end
+end
+
+CreateThread(function()
+    while true do
+        if InZone() then UpdateLight() end
+        Wait(10000)
+    end
+end)
+
 -- cl_fuel.lua's gas station zones (several may overlap: inside = inside any of them).
 function PumpsZone(Name, Inside)
     Zones[Name] = Inside or nil
+    if InZone() then UpdateLight() end
     for Model in pairs(Config.Pumps) do DUI:SetModelIdle(Model, InZone()) end
     for Key in pairs(States) do Refresh(Key) end
     if not InZone() and PumpNozzleOut() then
@@ -310,12 +362,13 @@ end
 -- ── Using a pump ───────────────────────────────────────────────────────────
 
 local function Hints(On)
-    if On then exports['fw-ui']:ShowKeyHints({ { 'LMB', 'Select' }, { 'ESC', 'Close' } }) else exports['fw-ui']:HideKeyHints() end
+    if On then exports['fw-ui']:ShowKeyHints({ { 'LMB', 'Press' }, { 'ESC', 'Close' } }) else exports['fw-ui']:HideKeyHints() end
 end
 
 local function Closed()
     Hints(false)
-    if Mine then DUI:SendSurface(Mine, 'cursor', { visible = false }) end
+    Entry = ''
+    if Mine then DUI:SendSurface(Mine, 'cursor', { visible = false }) DUI:SendSurface(Mine, 'entry', '') end
     if Mine and States[Mine] and States[Mine].Stage == 'welcome' then Act('return') end -- walked off without the nozzle
 end
 
@@ -344,6 +397,7 @@ function UsePump(Entity)
     local Model = ByHash[GetEntityModel(Entity)]
     local Side = Model and SideAt(Entity, Model)
     if not Side then return end
+    if PumpBroken(Entity) then return Notify('The pump is out of order') end
     local C = GetEntityCoords(Entity)
     local R = FW.SendCallback('fw-vehicles:Server:Pump:Claim', Model, { x = C.x, y = C.y, z = C.z }, Side)
     if not R or not R[1] then return Notify(Reasons[R and R[2]] or 'You cannot use this pump right now') end
@@ -413,28 +467,59 @@ local Do = {
 }
 for i, V in ipairs(P.Steps) do Do['step' .. i] = function() Act('amount', V) end end
 
+local function Entered(Text)
+    Entry = Text
+    DUI:SendSurface(Mine, 'entry', Entry)
+end
+
+-- Keypad: digits / << / CLEAR type litres on the amount screen, ENTER sets them (else = the bottom-right button),
+-- red = the bottom-left button, - / + = LESS / MORE.
+local function KeyPress(Id, S, V)
+    if S.Stage == 'amount' and (Id:match('^%d$') or Id == 'back' or Id == 'clear') then
+        return Entered(Id == 'back' and Entry:sub(1, -2) or Id == 'clear' and '' or #Entry < 3 and Entry .. Id or Entry)
+    end
+    if Id == 'enter' and Entry ~= '' then
+        local N = tonumber(Entry)
+        Entered('')
+        return Act('amount', N)
+    end
+    local Slot = ({ enter = 'BR', cancel = 'BL' })[Id] or (S.Stage == 'amount' and ({ plus = 'R1', minus = 'R2' })[Id])
+    local B = Slot and V.buttons and V.buttons[Slot]
+    if B and not B[3] then Do[B[2]](S) end
+end
+
+-- What's under the cursor: a screen button or the arrow beside it (when enabled), or a keypad key.
 local function HitTest(X, Y)
     local S = Mine and States[Mine]
-    for Slot, B in pairs(S and View(S).buttons or {}) do
-        local R = Layout[Slot]
-        if not B[3] and X >= R[1] and X <= R[1] + R[3] and Y >= R[2] and Y <= R[2] + R[4] then return Slot, B end
+    if not S then return end
+    local Buttons = View(S).buttons or {}
+    for _, H in ipairs(Hits) do
+        local R, B = H[2], H[3] and Buttons[H[3]]
+        if X >= R[1] and X <= R[1] + R[3] and Y >= R[2] and Y <= R[2] + R[4] and (H[4] or (B and not B[3])) then return H end
     end
 end
 
 AddEventHandler('fw-dui:Client:Cursor', function(Name, X, Y)
     if Name ~= Mine then return end
-    Hover = HitTest(X, Y)
+    local H = HitTest(X, Y)
+    Hover = H and H[1]
     DUI:SendSurface(Name, 'cursor', { x = X, y = Y, hover = Hover, visible = true })
 end)
 
 AddEventHandler('fw-dui:Client:Click', function(Name, X, Y)
     if Name ~= Mine or Busy then return end
-    local _, B = HitTest(X, Y)
-    if not B then return end
+    local H = HitTest(X, Y)
+    if not H then return end
+    local S, V = States[Mine], View(States[Mine])
     PlaySoundFrontend(-1, 'SELECT', 'HUD_FRONTEND_DEFAULT_SOUNDSET', true)
+    TriggerServerEvent('fw-vehicles:Server:Pump:Press', Mine, H[4] and H[1] or 'A' .. H[3]) -- nearby players see it pressed
     Busy = true
-    Do[B[2]](States[Mine])
+    if H[4] then KeyPress(H[4], S, V) else Do[V.buttons[H[3]][2]](S) end
     Busy = false
+end)
+
+RegisterNetEvent('fw-vehicles:Client:Pump:Press', function(Key, Id)
+    if Shown[Key] then DUI:SendSurface(Key, 'press', Id) end
 end)
 
 AddEventHandler('fw-dui:Client:Closed', function(Name)

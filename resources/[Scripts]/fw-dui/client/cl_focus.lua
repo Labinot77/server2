@@ -134,6 +134,7 @@ local function FocusOn(Name, S, Options)
 
             local Closed = not S.Entity or not DoesEntityExist(S.Entity) or IsEntityDead(PlayerPedId())
                 or (S.Surface and not Surfaces[S.Surface]) -- the surface was removed
+                or IsBroken(S.Entity) -- blown up (Breakable models)
                 or (F.Closeable and not IsNuiFocused() -- an input dialog (fw-ui) is open: ESC is for that dialog
                     and (IsDisabledControlJustPressed(0, 200) or IsDisabledControlJustPressed(0, 25))) -- ESC / right click (Backspace types)
             if Closed then

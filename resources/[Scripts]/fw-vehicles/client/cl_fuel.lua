@@ -52,7 +52,7 @@ Citizen.CreateThread(function()
                     {
                         name = 'use_pump',
                         label = 'Use Pump',
-                        canInteract = function(entity) return NearGasStation and not HasNozzle end,
+                        canInteract = function(entity) return NearGasStation and not HasNozzle and not PumpBroken(entity) end,
                         action = function(entity) UsePump(entity) end,
                     },
                     {

@@ -10,6 +10,14 @@ Hidden = {}        -- [entity] = true: not drawn by the renderer (the editor dra
 
 local function Key(Entity, D) return Entity .. D.Name end
 
+-- Breakable models (gas pumps): a prop that's blown up / broken shows no screen. A respawned prop is a new entity.
+function IsBroken(Entity)
+    local D = Config.ModelsByHash[GetEntityModel(Entity)]
+    return D ~= nil and D.Breakable == true
+        and (HasObjectBeenBroken(Entity) or (GetEntityMaxHealth(Entity) > 0 and GetEntityHealth(Entity) <= 0))
+end
+exports('IsBroken', IsBroken)
+
 local function Add(List, Entity, D, Tex, Follow)
     local G = Geometry(D)
     if not G then return end -- auto corners: the model isn't loaded yet
@@ -32,7 +40,7 @@ CreateThread(function()
                 if not (E and DoesEntityExist(E) and #(GetEntityCoords(E) - R.Coords) < 0.35) then E = FindProp(D, R.Coords) R.Entity = E end
                 if E then
                     Busy[Key(E, D)] = true -- in use: no idle page here, even while the session page loads / has no slot
-                    local K = R.Page and R.Page.Loaded and not Hidden[E] and Add(List, E, D, R.Page.Tex)
+                    local K = R.Page and R.Page.Loaded and not Hidden[E] and not IsBroken(E) and Add(List, E, D, R.Page.Tex)
                     if K then Seen[K] = true end
                 end
             end
@@ -40,7 +48,7 @@ CreateThread(function()
 
         for _, Sf in pairs(Surfaces) do
             local E = Sf.Entity
-            if Sf.Page and Sf.Page.Loaded and DoesEntityExist(E) and not Hidden[E] and #(GetEntityCoords(E) - C) <= Max then
+            if Sf.Page and Sf.Page.Loaded and DoesEntityExist(E) and not Hidden[E] and not IsBroken(E) and #(GetEntityCoords(E) - C) <= Max then
                 Busy[Key(E, Sf.Model)] = true -- until its page is loaded the idle page stays on
                 local K = Add(List, E, Sf.Model, Sf.Page.Tex, not Sf.Static)
                 if K then Seen[K] = true end
@@ -49,7 +57,7 @@ CreateThread(function()
 
         for _, Obj in ipairs(GetGamePool('CObject')) do
             local Faces = Config.FacesByHash[GetEntityModel(Obj)]
-            if Faces and not Hidden[Obj] and #(GetEntityCoords(Obj) - C) <= Max then
+            if Faces and not Hidden[Obj] and #(GetEntityCoords(Obj) - C) <= Max and not IsBroken(Obj) then
                 for _, D in ipairs(Faces) do
                     if D.Idle and not Busy[Key(Obj, D)] then
                         local P = IdlePage(D)

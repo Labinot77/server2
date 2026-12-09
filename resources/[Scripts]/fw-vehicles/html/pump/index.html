@@ -2,84 +2,161 @@
 <html>
 <head>
 <meta charset="utf-8">
-<!-- Gas pump screen (fw-dui page). Content comes from client/cl_pumps.lua: { action: 'content', data: View } and
-     { action: 'cursor', data: { x, y, hover, visible } }. Button positions come from the view's layout (% of the page). -->
+<!-- Gas pump panel (fw-dui page, 2048 x 920): the whole upper panel of the pump - screen, arrow buttons, keypad.
+     From client/cl_pumps.lua: content (View: layout, light, title, fields, buttons, ...), cursor { x, y, hover, visible },
+     press (id of a physical button: 'A<slot>' / 'K<key>'), entry (litres typed on the keypad). Positions: view.layout, in %. -->
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:ital,wght@1,600;1,700&display=swap');
     @font-face { font-family: 'KH Barlow'; src: url('nui://fw-ui/web/dist/fonts/barlow-condensed-700-italic.woff2') format('woff2'); font-weight: 700; font-style: italic; }
 
-    :root { --bg: #e9edd4; --line: #cdd2b6; --field: #d3d8bd; --ink: #2b2e2f; --btn: #272b2d; --btn-hover: #3c4447; --muted: #a9ae98; }
+    :root { --bg: #e9edd4; --line: #cdd2b6; --field: #d3d8bd; --ink: #2b2e2f; --btn: #272b2d; --btn-hover: #3c4447; --muted: #a9ae98;
+        --panel: #3b2b30; --pink: #c9a1a8; --light: 1; }
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { width: 100vw; height: 100vh; overflow: hidden; background: var(--bg); color: var(--ink);
+    html, body { width: 100vw; height: 100vh; overflow: hidden; background: var(--panel); color: var(--ink);
         font: italic 700 3vh 'KH Barlow', 'Barlow Semi Condensed', 'Barlow Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.02em; }
+    .abs { position: absolute; }
 
-    #title { position: absolute; inset: 0 0 auto 0; height: 11vh; display: flex; align-items: center; justify-content: center; font-size: 4.2vh; border-bottom: 0.3vh solid var(--line); }
-    #cols { position: absolute; top: 11vh; bottom: 30vh; left: 25vw; right: 25vw; border-left: 0.3vh solid var(--line); border-right: 0.3vh solid var(--line); }
-    #prompt { position: absolute; top: 70vh; height: 9vh; left: 0; right: 0; display: flex; align-items: center; justify-content: center;
-        font-size: 2.4vh; color: #55595a; border-top: 0.3vh solid var(--line); border-bottom: 0.3vh solid var(--line); background: #e3e7cd; }
+    /* ── Panel (dimmed at night: DUI isn't lit by the game; the screen stays backlit) ── */
+    #panel { position: absolute; inset: 0; filter: brightness(var(--light)); transition: filter 2s;
+        background: radial-gradient(120% 140% at 30% 0%, #4a3539 0%, #3a2a2f 55%, #2e2125 100%); }
+    #panel::before { content: ''; position: absolute; inset: 0; opacity: 0.35;
+        background: repeating-linear-gradient(45deg, rgba(255,255,255,0.025) 0 0.25vh, transparent 0.25vh 0.6vh); }
+    #panel::after { content: ''; position: absolute; inset: 0; border: 0.6vh solid #2a1d21; box-shadow: inset 0 0 2.5vh rgba(0,0,0,0.6); }
 
-    #center { position: absolute; top: 15vh; bottom: 33vh; left: 28vw; right: 28vw; display: flex; flex-direction: column; justify-content: center; gap: 2.4vh; }
-    .field label { display: block; font-size: 2.3vh; margin-bottom: 0.9vh; }
-    .field div { height: 8vh; padding: 0 2.2vw; display: flex; align-items: center; justify-content: flex-end; font-size: 3.9vh; background: var(--field); border: 0.3vh solid var(--line); }
-    #message { text-align: center; font-size: 2.6vh; color: #55595a; line-height: 1.3; }
+    #nfc { left: 8vw; top: 8vh; width: 8.9vw; height: 19.5vh; border-radius: 1.6vh; background: #2a1d21;
+        box-shadow: inset 0 0.4vh 1vh rgba(0,0,0,0.6), 0 0.2vh 0 rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; }
+    #nfc svg { width: 45%; }
+    #keypad { left: 3vw; top: 31.5vh; width: 19.6vw; height: 32.5vh; border-radius: 1.2vh; background: #231a1d; box-shadow: inset 0 0.4vh 1.2vh rgba(0,0,0,0.7); }
+    #slot { left: 4.3vw; top: 75.7vh; width: 16.3vw; height: 8vh; border-radius: 1vh; background: linear-gradient(#b89198, #9c7980);
+        box-shadow: 0 0.5vh 0.8vh rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; }
+    #slot i { width: 88%; height: 30%; border-radius: 0.4vh; background: #111; box-shadow: inset 0 0.3vh 0.5vh #000; }
+    #bezel { border-radius: 1vh; background: #121012; box-shadow: 0 0 0 0.4vh #1d1719, 0 0.6vh 1.5vh rgba(0,0,0,0.6); }
+    #nosmoke-label { left: 70.6vw; top: 5vh; width: 16vw; height: 7vh; background: #e8c2c6; color: #8f2c3a; font-size: 4.4vh;
+        display: flex; align-items: center; justify-content: center; letter-spacing: 0.12em; font-style: normal; box-shadow: 0 0.3vh 0.5vh rgba(0,0,0,0.4); }
+    #nosmoke { left: 89.4vw; top: 4vh; width: 7.4vw; height: 16.5vh; }
+    #nfpa { left: 88.5vw; top: 84vh; width: 6vw; height: 13.6vh; display: grid; grid-template: 1fr 1fr / 1fr 1fr; box-shadow: 0 0.3vh 0.5vh rgba(0,0,0,0.4); }
+    #nfpa b { display: flex; align-items: center; justify-content: center; font-size: 4.6vh; color: #222; }
+    #screw { left: 97.2vw; top: 2vh; width: 1.6vh; height: 1.6vh; border-radius: 50%; background: #6d5d61; box-shadow: inset 0 0.2vh 0.3vh rgba(255,255,255,0.3); }
 
-    #progress { display: none; flex-direction: column; align-items: center; gap: 3vh; }
-    #bar { width: 100%; height: 8.5vh; padding: 1vh; display: flex; gap: 1vh; border: 0.35vh solid var(--ink); }
+    /* Physical buttons: arrows beside the screen + keypad keys */
+    .phys { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 0.8vh; color: #3a2a2f;
+        box-shadow: 0 0.7vh 0 rgba(0,0,0,0.45), inset 0 0.3vh 0 rgba(255,255,255,0.25); transition: transform 80ms, box-shadow 80ms, filter 120ms; }
+    .arrow { background: linear-gradient(#d4b0b6, #b9939a); font-size: 4.6vh; font-style: normal; }
+    .key { background: linear-gradient(#8a777b, #73626a); color: #2a2024; font-size: 3vh; }
+    .key.cancel { background: linear-gradient(#d13a45, #b22a35); }
+    .key.clear { background: linear-gradient(#e1bf4a, #c9a434); font-size: 2.4vh; }
+    .key.enter { background: linear-gradient(#4dab5b, #378a45); font-size: 2.4vh; }
+    .phys.hover { filter: brightness(1.15); }
+    .phys.down { transform: translateY(0.55vh); box-shadow: 0 0.15vh 0 rgba(0,0,0,0.45), inset 0 0.3vh 0 rgba(255,255,255,0.2); }
+
+    /* ── Screen ── */
+    #screen { position: absolute; overflow: hidden; background: var(--bg); }
+    #screen .in { position: absolute; inset: 0; }
+    #title { position: absolute; inset: 0 0 auto 0; height: 11%; display: flex; align-items: center; justify-content: center; font-size: 3.1vh; border-bottom: 0.3vh solid var(--line); }
+    #cols { position: absolute; top: 11%; bottom: 30%; left: 25%; right: 25%; border-left: 0.3vh solid var(--line); border-right: 0.3vh solid var(--line); }
+    #prompt { position: absolute; top: 70%; height: 9%; left: 0; right: 0; display: flex; align-items: center; justify-content: center;
+        font-size: 1.8vh; color: #55595a; border-top: 0.3vh solid var(--line); border-bottom: 0.3vh solid var(--line); background: #e3e7cd; }
+    #center { position: absolute; top: 14%; bottom: 33%; left: 28%; right: 28%; display: flex; flex-direction: column; justify-content: center; }
+    .field { margin-bottom: 1.4vh; }
+    .field label { display: block; font-size: 1.7vh; margin-bottom: 0.6vh; }
+    .field div { height: 5.4vh; padding: 0 1.4vw; display: flex; align-items: center; justify-content: flex-end; font-size: 2.8vh; background: var(--field); border: 0.3vh solid var(--line); }
+    .field div.typing { background: #fff8d6; }
+    #message { text-align: center; font-size: 1.9vh; color: #55595a; line-height: 1.3; }
+    #progress { display: none; flex-direction: column; align-items: center; gap: 2vh; }
+    #bar { width: 100%; height: 6vh; padding: 0.7vh; display: flex; gap: 0.7vh; border: 0.3vh solid var(--ink); }
     #bar i { flex: 1; background: var(--ink); visibility: hidden; }
-    #added { font-size: 2.6vh; }
+    #added { font-size: 1.9vh; }
 
     .slot { position: absolute; display: flex; align-items: stretch; border: 0.3vh solid var(--line); background: #e2e6cc; }
     .slot.btn { background: var(--btn); border-color: var(--btn); color: #f2f4e6; transition: background-color 120ms; }
     .slot.btn.hover { background: var(--btn-hover); }
     .slot.btn.off { background: #d2d6bc; border-color: #d2d6bc; color: var(--muted); }
-    .slot span { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 3.1vh; }
-    .slot b { width: 4.4vw; display: flex; align-items: center; justify-content: center; font-size: 3.6vh; border-color: rgba(255, 255, 255, 0.12); border-style: solid; border-width: 0; }
+    .slot span { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 2.2vh; }
+    .slot b { width: 16%; max-width: 3vw; display: flex; align-items: center; justify-content: center; font-size: 2.6vh; border: 0 solid rgba(255,255,255,0.12); }
     .slot.left b { border-right-width: 0.3vh; order: -1; }
     .slot.right b { border-left-width: 0.3vh; }
-    .slot.btn.off b { border-color: rgba(0, 0, 0, 0.06); }
+    .slot.btn.off b { border-color: rgba(0,0,0,0.06); }
 
-    #cursor { position: absolute; width: 3.2vh; height: 3.2vh; display: none; pointer-events: none; z-index: 9; filter: drop-shadow(0 0.2vh 0.3vh rgba(0, 0, 0, 0.45)); }
+    #cursor { position: absolute; width: 3vh; height: 3vh; display: none; pointer-events: none; z-index: 9; filter: drop-shadow(0 0.2vh 0.3vh rgba(0,0,0,0.45)); }
 </style>
 </head>
 <body>
-    <div id="title"></div>
-    <div id="cols"></div>
-    <div id="center">
-        <div id="fields"></div>
-        <div id="message"></div>
-        <div id="progress"><div id="bar"></div><div id="added"></div></div>
+    <div id="panel">
+        <div id="nfc" class="abs"><svg viewBox="0 0 24 24"><g fill="none" stroke="#a87a83" stroke-width="2.6" stroke-linecap="round"><circle cx="6" cy="18" r="1.6" fill="#a87a83" stroke="none"/><path d="M5 11a8 8 0 0 1 8 8"/><path d="M5 5a14 14 0 0 1 14 14"/></g></svg></div>
+        <div id="keypad" class="abs"></div>
+        <div id="slot" class="abs"><i></i></div>
+        <div id="bezel" class="abs"></div>
+        <div id="nosmoke-label" class="abs">NO SMOKING</div>
+        <svg id="nosmoke" class="abs" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#f2f0ee" stroke="#d3303c" stroke-width="4"/><rect x="8" y="19" width="20" height="4" fill="#666"/><rect x="28" y="19" width="3" height="4" fill="#e0603a"/><path d="M29 16c1-2 0-3 1-5" stroke="#999" fill="none"/><path d="M8 8l24 24" stroke="#d3303c" stroke-width="4"/></svg>
+        <div id="nfpa" class="abs"><b style="background:#2f56b0">1</b><b style="background:#c9333c">3</b><b style="background:#e9e6df"></b><b style="background:#e2b93b">0</b></div>
+        <div id="screw" class="abs"></div>
+        <div id="phys"></div>
     </div>
-    <div id="prompt"></div>
-    <div id="slots"></div>
+    <div id="screen">
+        <div id="title"></div>
+        <div id="cols"></div>
+        <div id="center">
+            <div id="fields"></div>
+            <div id="message"></div>
+            <div id="progress"><div id="bar"></div><div id="added"></div></div>
+        </div>
+        <div id="prompt"></div>
+        <div id="slots"></div>
+    </div>
     <svg id="cursor" viewBox="0 0 24 24"><path d="M3 2l15 11.5-6.6 1.1 3.9 7.1-2.8 1.5-3.9-7.2L3 20.3z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>
 
 <script>
     const $ = Id => document.getElementById(Id);
     const Esc = T => String(T ?? '').replace(/[&<>"]/g, C => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[C]);
+    const Box = ([X, Y, W, H]) => `left:${X}vw;top:${Y}vh;width:${W}vw;height:${H}vh`;
+    const KEYS = { back: '&laquo;', cancel: '', clear: 'Clear', enter: 'Enter', minus: '-', plus: '+' };
     const BLOCKS = 10;
-    let View = null, Hover = null, Start = 0;
+    let View = null, Layout = null, Hover = null, Entry = '', Start = 0;
 
     $('bar').innerHTML = '<i></i>'.repeat(BLOCKS);
+    const IsLeft = Slot => Slot === 'BL' || Slot[0] === 'L';
+    const Active = Slot => { const B = (View.buttons || {})[Slot]; return B && !B[2]; };
+    const Lit = Slot => Hover === Slot || Hover === 'A' + Slot;
+
+    // Static parts (bezel, screen, arrows, keypad) once per layout.
+    function Build() {
+        const S = Layout.screen, Pad = 1.0;
+        $('screen').style.cssText = Box(S);
+        $('bezel').style.cssText = Box([S[0] - Pad, S[1] - Pad * 2.2, S[2] + Pad * 2, S[3] + Pad * 4.4]);
+        $('phys').innerHTML =
+            Object.entries(Layout.arrows).map(([Slot, R]) => `<div class="phys arrow" id="A${Slot}" style="${Box(R)}">${IsLeft(Slot) ? '&#8250;' : '&#8249;'}</div>`).join('') +
+            Object.entries(Layout.keys).map(([K, R]) => `<div class="phys key ${K}" id="K${K}" style="${Box(R)}">${KEYS[K] ?? K}</div>`).join('');
+    }
 
     function Slots() {
-        const Layout = View.layout || {}, Buttons = View.buttons || {};
-        $('slots').innerHTML = Object.entries(Layout).map(([Id, [X, Y, W, H]]) => {
-            const B = Buttons[Id], Side = Id[0] === 'R' || Id === 'BR' ? 'right' : 'left';
-            const Css = `left:${X}vw;top:${Y}vh;width:${W}vw;height:${H}vh`;
+        const Buttons = View.buttons || {};
+        $('slots').innerHTML = Object.entries(Layout.slots).map(([Id, R]) => {
+            const B = Buttons[Id], Side = IsLeft(Id) ? 'left' : 'right';
+            const Css = `left:${R[0]}%;top:${R[1]}%;width:${R[2]}%;height:${R[3]}%`;
             if (!B) return `<div class="slot ${Side}" style="${Css}"><span></span><b></b></div>`;
-            const Cls = ['slot', 'btn', Side, B[2] ? 'off' : '', Hover === Id ? 'hover' : ''].join(' ');
+            const Cls = ['slot', 'btn', Side, B[2] ? 'off' : '', Lit(Id) && !B[2] ? 'hover' : ''].join(' ');
             return `<div class="${Cls}" style="${Css}"><span>${Esc(B[0])}</span><b>${Side === 'left' ? '&#8249;' : '&#8250;'}</b></div>`;
+        }).join('');
+        document.querySelectorAll('.phys').forEach(E => E.classList.toggle('hover', E.id === Hover || E.id === 'A' + Hover));
+    }
+
+    function Fields() {
+        $('fields').innerHTML = (View.fields || []).map(([L, V, Typed]) => {
+            const T = Typed && Entry !== '';
+            return `<div class="field"><label>${Esc(L)}:</label><div class="${T ? 'typing' : ''}">${Esc(T ? Entry + '_ L' : V)}</div></div>`;
         }).join('');
     }
 
     function Render() {
         if (!View) return;
+        if (View.layout && JSON.stringify(View.layout) !== JSON.stringify(Layout)) { Layout = View.layout; Build(); }
+        document.documentElement.style.setProperty('--light', View.light ?? 1);
         $('title').textContent = View.title || '';
         $('prompt').textContent = View.prompt || '';
-        $('fields').innerHTML = (View.fields || []).map(([L, V]) => `<div class="field" style="margin-bottom:2.2vh"><label>${Esc(L)}:</label><div>${Esc(V)}</div></div>`).join('');
         $('message').textContent = View.message || '';
         $('progress').style.display = View.progress ? 'flex' : 'none';
         $('fields').style.display = View.progress ? 'none' : 'block';
+        Fields();
         Slots();
     }
 
@@ -88,13 +165,20 @@
         const P = View && View.progress;
         if (P) {
             const T = Math.min(1, (performance.now() - Start) / P.duration);
-            const Lit = Math.min(BLOCKS, Math.floor(T * BLOCKS + 0.0001));
-            [...$('bar').children].forEach((B, I) => B.style.visibility = I < Lit ? 'visible' : 'hidden');
+            const N = Math.min(BLOCKS, Math.floor(T * BLOCKS + 0.0001));
+            [...$('bar').children].forEach((B, I) => B.style.visibility = I < N ? 'visible' : 'hidden');
             $('added').textContent = `${(P.liters * T).toFixed(1)} / ${P.liters.toFixed(1)} L being added`;
         }
         requestAnimationFrame(Tick);
     }
     requestAnimationFrame(Tick);
+
+    function Press(Id) {
+        const E = $(Id);
+        if (!E) return;
+        E.classList.add('down');
+        setTimeout(() => E.classList.remove('down'), 140);
+    }
 
     window.addEventListener('message', E => {
         const { action, data } = E.data || {};
@@ -108,6 +192,11 @@
             if (data.visible) { C.style.left = data.x + 'vw'; C.style.top = data.y + 'vh'; }
             const H = data.visible ? data.hover || null : null;
             if (H !== Hover) { Hover = H; if (View) Slots(); }
+        } else if (action === 'press') {
+            Press(data);
+        } else if (action === 'entry') {
+            Entry = data || '';
+            if (View) Fields();
         }
     });
 </script>

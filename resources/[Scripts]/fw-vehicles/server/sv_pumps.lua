@@ -152,6 +152,15 @@ RegisterNetEvent('fw-vehicles:Server:Pump:Sync', function()
     TriggerClientEvent('fw-vehicles:Client:Pump:Sync', source, List)
 end)
 
+-- A button / key press on the user's panel: players nearby see that button go down.
+RegisterNetEvent('fw-vehicles:Server:Pump:Press', function(Key, Id)
+    local P = Pumps[Key]
+    if not P or P.Owner ~= source or type(Id) ~= 'string' or #Id > 8 then return end
+    for _, Player in ipairs(GetPlayers()) do
+        if Dist(tonumber(Player), P.Coords) < 50.0 then TriggerClientEvent('fw-vehicles:Client:Pump:Press', Player, Key, Id) end
+    end
+end)
+
 AddEventHandler('playerDropped', function()
     local Key = MineOf(source)
     if Key then Release(Key) end

@@ -60,6 +60,7 @@ Config.Corners, Config.Rect = Corners, Rect
       Idle       = true: props nobody uses show one shared idle page (desktop: empty desktop, others: the screen's
                    page + fw-dui:Client:Idle so the resource can send idle content with SendIdle)
       Offset     = optional metres in front of the corners (default Config.SurfaceOffset)
+      Breakable  = true: no screen on a prop that's broken / blown up (e.g. gas pumps), back when it respawns
       Aliases    = other model names with the same screen (e.g. the old _dui copies some resources still spawn)
       Prop       = faces: this entry is an extra screen on props of model Prop (name it 'prop:face'), e.g. a gas
                    pump's rear screen. Calibrated on its own; shares the base model's idle page.
@@ -110,9 +111,10 @@ Config.Models = {
     -- Bank robbery sticky note (fw-heists): a text surface, no screen. Auto = its whole top face until calibrated.
     ['hei_prop_hei_post_note_01'] = { Auto = 'top', Inset = 0.002, Resolution = { 1024, 1024 } }, -- sharp in a close-up
 
-    -- Gas pump (fw-vehicles): a screen on both sides. Idle is switched on by fw-vehicles inside gas station zones.
-    ['prop_gas_pump_1d'] = { Corners = Rect(0.0, -0.30, 1.48, 0.40, 0.23), Resolution = { 1280, 720 } },
-    ['prop_gas_pump_1d:rear'] = { Prop = 'prop_gas_pump_1d', Corners = Rect(0.0, 0.30, 1.48, 0.40, 0.23, 0.0, true), Resolution = { 1280, 720 } },
+    -- Gas pump (fw-vehicles): the whole upper panel (screen, keypad, buttons) on both sides. Idle is switched on by
+    -- fw-vehicles inside gas station zones; Breakable: no panel on a pump that's blown up.
+    ['prop_gas_pump_1d'] = { Breakable = true, Corners = Rect(-0.07, -0.30, 1.475, 0.82, 0.37), Resolution = { 2048, 920 } },
+    ['prop_gas_pump_1d:rear'] = { Prop = 'prop_gas_pump_1d', Breakable = true, Corners = Rect(0.07, 0.30, 1.475, 0.82, 0.37, 0.0, true), Resolution = { 2048, 920 } },
 
     ['prop_fleeca_atm'] = {
         Corners = Corners(-0.285, 0.131, 1.279, 0.042, 0.131, 1.279, -0.285, 0.065, 1.023, 0.042, 0.065, 1.023),
