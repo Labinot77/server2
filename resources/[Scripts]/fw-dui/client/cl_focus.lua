@@ -8,15 +8,13 @@ Focused = nil -- { S, Cam, Transition, X, Y, Options, Closeable }
 local Pending = nil -- fly-in scheduled / running while Show loads the page: { Name, Cam?, Transition? }
 local LoadTimes = {} -- [model name] = ms the last Show of that model took
 
-local function CreateScreenCam(Entity, Model)
-    local C = Model.Camera or Config.Camera
-    local Pos = GetOffsetFromEntityInWorldCoords(Entity, C.Offset.x, C.Offset.y, C.Offset.z)
-    local Target = GetOffsetFromEntityInWorldCoords(Entity, C.LookAt.x, C.LookAt.y, C.LookAt.z)
+function CreateScreenCam(Entity, Model)
+    local Pos, Target, Fov, Transition = ScreenCamera(Entity, Model) -- cl_geometry.lua
     local Cam = CreateCam('DEFAULT_SCRIPTED_CAMERA', true)
     SetCamCoord(Cam, Pos.x, Pos.y, Pos.z)
     PointCamAtCoord(Cam, Target.x, Target.y, Target.z)
-    SetCamFov(Cam, C.Fov or Config.Camera.Fov)
-    return Cam, C.Transition or Config.Camera.Transition
+    SetCamFov(Cam, Fov)
+    return Cam, Transition
 end
 
 local function EaseBack(Cam, Transition)
@@ -34,7 +32,7 @@ function ScheduleCamera(Name, Entity, Model)
     CancelPendingCamera()
     local P = { Name = Name }
     Pending = P
-    local Transition = (Model.Camera or Config.Camera).Transition or Config.Camera.Transition
+    local Transition = (Model.Camera and Model.Camera.Transition) or Config.Camera.Transition
     SetTimeout(math.max(0, (LoadTimes[Model.Name] or Config.LoadEstimate) - Transition), function()
         if Pending ~= P or not DoesEntityExist(Entity) then return end
         P.Cam, P.Transition = CreateScreenCam(Entity, Model)
@@ -87,10 +85,10 @@ end
 
 function StopFocus()
     if not Focused then return end
+    if Focused.View then Focused = nil return end -- a ViewSurface close-up: its loop restores the camera
     BlockPauseMenu()
     local F = Focused
     Focused = nil
-    MirrorStop(F.S)
     DesktopCursor(F.S, nil, nil, false)
 
     EaseBack(F.Cam, F.Transition)
@@ -118,7 +116,6 @@ local function Focus(Name, Options)
     local VP = S.Model.Viewport or { 0.0, 0.0, 100.0, 100.0 }
     local F = { S = S, Cam = Cam, Transition = Transition, X = Options.X or VP[1] + VP[3] / 2, Y = Options.Y or VP[2] + VP[4] / 2, Options = Options, Closeable = true }
     Focused = F
-    MirrorStart(S)
 
     FreezeEntityPosition(PlayerPedId(), true)
     SetInteractDisabled(true)
@@ -128,7 +125,7 @@ local function Focus(Name, Options)
 
     CreateThread(function()
         local Sensitivity, Last = Options.Sensitivity or Config.CursorSensitivity, nil
-        local V = View(S) -- the pool slot while the screen is in use on a Variant model
+        local V = View(S) -- the session's page
         while Focused == F do
             DisableAllControlActions(0)
             EnableControlAction(0, 249, true) -- push to talk
@@ -160,10 +157,11 @@ local function Focus(Name, Options)
             end
 
             if Options.Mouse then
-                if IsDisabledControlJustPressed(0, 24) then SendDuiMouseDown(V.Dui, 'left') MirrorPush(S, { 'down' }) end
-                if IsDisabledControlJustReleased(0, 24) then SendDuiMouseUp(V.Dui, 'left') MirrorPush(S, { 'up' }) end
-                if IsDisabledControlJustPressed(0, 241) then SendDuiMouseWheel(V.Dui, 120, 0) MirrorPush(S, { 'wheel', 120 }) end
-                if IsDisabledControlJustPressed(0, 242) then SendDuiMouseWheel(V.Dui, -120, 0) MirrorPush(S, { 'wheel', -120 }) end
+                -- clicks carry the cursor position, so watchers without the moves (far away) still click the same spot
+                if IsDisabledControlJustPressed(0, 24) then SendDuiMouseDown(V.Dui, 'left') MirrorPush(S, { 'down', F.X, F.Y }) end
+                if IsDisabledControlJustReleased(0, 24) then SendDuiMouseUp(V.Dui, 'left') MirrorPush(S, { 'up', F.X, F.Y }) end
+                if IsDisabledControlJustPressed(0, 241) then SendDuiMouseWheel(V.Dui, 120, 0) MirrorPush(S, { 'wheel', 120, F.X, F.Y }) end
+                if IsDisabledControlJustPressed(0, 242) then SendDuiMouseWheel(V.Dui, -120, 0) MirrorPush(S, { 'wheel', -120, F.X, F.Y }) end
             elseif IsDisabledControlJustPressed(0, 24) then
                 TriggerEvent('fw-dui:Client:Click', Name, F.X, F.Y)
             end
@@ -180,3 +178,56 @@ exports('StopFocus', StopFocus)
 exports('IsFocused', function() return Focused ~= nil end)
 -- false blocks ESC / Backspace / right click (e.g. while an ATM transaction runs)
 exports('SetCloseable', function(Closeable) if Focused then Focused.Closeable = Closeable end end)
+
+-- ── Close-up view of a surface (e.g. reading a sticky note) ────────────────
+-- The camera flies in front of the surface (its own camera rules, pulled in when a wall / prop is in the way) and
+-- stays until ESC / right click / Backspace. Yields until the player stopped looking. Returns false if it can't.
+exports('ViewSurface', function(Id, Hint)
+    local Sf = Surfaces[Id]
+    if Focused or Pending or not Sf or not DoesEntityExist(Sf.Entity) then return false end
+    local Entity = Sf.Entity
+    local Pos, Target, Fov, Transition = ScreenCamera(Entity, Sf.Model)
+
+    -- Something between the surface and the camera: put the camera just in front of it.
+    local Dir = Pos - Target
+    local Len = #Dir
+    local Ray = StartExpensiveSynchronousShapeTestLosProbe(Target.x + Dir.x / Len * 0.02, Target.y + Dir.y / Len * 0.02, Target.z + Dir.z / Len * 0.02,
+        Pos.x, Pos.y, Pos.z, 1 + 16, Entity, 0)
+    local _, Hit, HitPos = GetShapeTestResult(Ray)
+    if Hit == 1 then Pos = Target + Dir / Len * math.max(0.08, #(HitPos - Target) - 0.03) end
+
+    local Cam = CreateCam('DEFAULT_SCRIPTED_CAMERA', true)
+    SetCamCoord(Cam, Pos.x, Pos.y, Pos.z)
+    PointCamAtCoord(Cam, Target.x, Target.y, Target.z)
+    SetCamFov(Cam, Fov)
+    RenderScriptCams(true, true, Transition, true, true)
+
+    local F = { View = true }
+    Focused = F
+    FreezeEntityPosition(PlayerPedId(), true)
+    SetInteractDisabled(true)
+    LocalPlayer.state:set('duiFocus', true, false)
+    SetHud(true)
+    if GetResourceState('fw-ui') == 'started' then exports['fw-ui']:ShowKeyHints({ { 'ESC', Hint or 'Stop reading' } }) end
+
+    while Focused == F do
+        DisableAllControlActions(0)
+        EnableControlAction(0, 249, true) -- push to talk
+        HideHudAndRadarThisFrame()
+        if not DoesEntityExist(Entity) or not Surfaces[Id] or IsEntityDead(PlayerPedId())
+            or IsDisabledControlJustPressed(0, 200) or IsDisabledControlJustPressed(0, 25) or IsDisabledControlJustPressed(0, 194) then
+            break
+        end
+        Wait(0)
+    end
+
+    if GetResourceState('fw-ui') == 'started' then exports['fw-ui']:HideKeyHints() end
+    if Focused == F then Focused = nil end
+    BlockPauseMenu()
+    EaseBack(Cam, Transition)
+    FreezeEntityPosition(PlayerPedId(), false)
+    SetInteractDisabled(false)
+    LocalPlayer.state:set('duiFocus', false, false)
+    SetHud(false)
+    return true
+end)

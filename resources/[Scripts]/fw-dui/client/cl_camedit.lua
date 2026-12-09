@@ -28,9 +28,10 @@ end
 local function V(Vec) return ('vector3(%.3f, %.3f, %.3f)'):format(Vec.x, Vec.y, Vec.z) end
 
 local function Edit(Entity, Data)
-    local Base = Data.Camera or Config.Camera
-    local Offset, LookAt, Fov = Base.Offset, Base.LookAt, Base.Fov or Config.Camera.Fov
-    local Transition = Base.Transition or Config.Camera.Transition
+    -- Start from the current camera (the model's own, else the automatic one), in the prop's space
+    local Pos, Target, Fov, Transition = ScreenCamera(Entity, Data)
+    local Offset = GetOffsetFromEntityGivenWorldCoords(Entity, Pos.x, Pos.y, Pos.z)
+    local LookAt = GetOffsetFromEntityGivenWorldCoords(Entity, Target.x, Target.y, Target.z)
 
     local Cam = CreateCam('DEFAULT_SCRIPTED_CAMERA', true)
     RenderScriptCams(true, true, Transition, true, true)

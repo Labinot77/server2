@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- fw-dui screen editor (/duieditor). Quick fit: aim at the 4 screen corners and press E. Then nudge with the
+     buttons / keys and Save. Everything with numbers is under Advanced. -->
+<style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 13px/1.4 "Segoe UI", Arial, sans-serif; color: #e6e9ef; user-select: none; }
+    #panel { position: fixed; top: 16px; right: 16px; width: 330px; max-height: calc(100vh - 32px); overflow-y: auto; display: none;
+        background: rgba(14, 18, 27, .95); border: 1px solid #2a3245; border-radius: 12px; padding: 14px; }
+    h1 { font-size: 15px; margin: 0; display: flex; justify-content: space-between; align-items: center; }
+    .sub { color: #8b94a7; font-size: 12px; margin: 2px 0 10px; word-break: break-all; }
+    h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #8b94a7; margin: 14px 0 6px; }
+    button, input, select, textarea { font: inherit; color: inherit; background: #1b2232; border: 1px solid #2f3a52; border-radius: 8px; padding: 6px 8px; }
+    button { cursor: pointer; } button:hover { background: #26304a; } button:disabled { opacity: .4; cursor: default; }
+    .big { width: 100%; padding: 10px; font-size: 14px; font-weight: 600; }
+    .blue { background: #2c5be0; border-color: #2c5be0; } .blue:hover { background: #3a68ee; }
+    .green { background: #1f9d57; border-color: #1f9d57; } .green:hover { background: #26b365; }
+    .row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; } .row > * { flex: 1; }
+    .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 5px; }
+    .seg { display: flex; } .seg button { flex: 1; border-radius: 0; } .seg button:first-child { border-radius: 8px 0 0 8px; } .seg button:last-child { border-radius: 0 8px 8px 0; }
+    .seg button.on { background: #2c5be0; border-color: #2c5be0; }
+    #guide { background: #17203a; border: 1px solid #2c5be0; border-radius: 10px; padding: 10px; display: none; }
+    #guide b { color: #ffd400; } #dots { display: flex; gap: 6px; margin: 8px 0; } #dots span { flex: 1; height: 5px; border-radius: 3px; background: #2f3a52; } #dots span.done { background: #35e08a; }
+    #status { padding: 8px 10px; border-radius: 8px; margin-top: 8px; } .good { background: #123222; color: #59d98e; } .warn { background: #3a2a12; color: #ffc15e; }
+    #msg { min-height: 18px; color: #ffd400; margin-top: 6px; }
+    details { margin-top: 12px; } summary { cursor: pointer; color: #8b94a7; }
+    .adv label { width: 46px; flex: none; color: #aab2c3; } .adv input[type=number] { width: 0; }
+    textarea { width: 100%; height: 90px; font: 11px/1.3 Consolas, monospace; display: none; margin-top: 6px; }
+    .keys { color: #7c8597; font-size: 11px; margin-top: 10px; } kbd { background: #2a3245; border-radius: 4px; padding: 0 4px; }
+    #text { position: fixed; top: 16px; left: 16px; width: 340px; display: none; background: rgba(14, 18, 27, .95);
+        border: 1px solid #2a3245; border-radius: 12px; padding: 14px; }
+    #text textarea { display: block; height: 150px; font: 14px/1.4 "Segoe UI", Arial, sans-serif; resize: vertical; margin: 0; }
+    #text .count { text-align: right; color: #7c8597; font-size: 11px; margin: 2px 0 6px; }
+    #text input[type=color] { width: 42px; height: 30px; padding: 2px; flex: none; }
+    #text input[type=range] { accent-color: #4f8cff; }
+    #text .swatch { width: 22px; height: 22px; flex: none; padding: 0; border-radius: 50%; }
+</style>
+</head>
+<body>
+<div id="panel">
+    <h1><span>Screen editor</span><button id="close">✕</button></h1>
+    <div class="sub" id="model"></div>
+
+    <!-- 1. quick fit -->
+    <button class="big blue" id="fit">① Quick fit (4 clicks)</button>
+    <div id="guide">
+        <div id="instruction"></div>
+        <div id="dots"><span></span><span></span><span></span><span></span></div>
+        <div class="row"><button class="green" id="set">Set corner (E)</button><button id="back">Back</button><button id="cancel">Cancel</button></div>
+        <div class="keys">Hold <kbd>right mouse</kbd> to look around. The white dot shows where the corner goes.</div>
+    </div>
+
+    <!-- 2. adjust -->
+    <h2>② Adjust</h2>
+    <div class="seg" id="steps"><button data-s="0">Small</button><button data-s="1" class="on">Medium</button><button data-s="2">Large</button></div>
+    <div class="pad" style="margin-top:6px">
+        <button data-a="tiltb" title="Lean the top back">Tilt ↶</button><button data-a="up">▲ Up</button><button data-a="tiltf" title="Lean the top forward">Tilt ↷</button>
+        <button data-a="left">◀ Left</button><button data-a="out" title="Away from the prop">Out</button><button data-a="right">Right ▶</button>
+        <button data-a="turnl">Turn ⟲</button><button data-a="down">▼ Down</button><button data-a="turnr">Turn ⟳</button>
+    </div>
+    <div class="pair">
+        <button data-a="in" title="Into the prop">In</button><button data-a="square" title="Make it a clean rectangle">Square up</button>
+        <button data-a="bigger">Bigger</button><button data-a="smaller">Smaller</button>
+        <button data-a="wider">Wider</button><button data-a="narrower">Narrower</button>
+        <button data-a="taller">Taller</button><button data-a="shorter">Shorter</button>
+    </div>
+    <div class="row" style="margin-top:8px"><button id="undo">↶ Undo</button><button id="view">View: behind player</button></div>
+    <label style="display:block;margin-top:4px;color:#aab2c3"><input type="checkbox" id="follow" checked> Page follows the screen's shape (fills it, no empty strips)</label>
+    <div id="status"></div>
+
+    <!-- 3. save -->
+    <h2>③ Save</h2>
+    <button class="big green" id="save">Save for everyone</button>
+    <div id="msg"></div>
+
+    <details class="adv">
+        <summary>Advanced</summary>
+        <h2>Prop</h2>
+        <div class="row"><select id="models"></select><button id="target" style="flex:none">Aimed prop</button></div>
+        <h2>One corner</h2>
+        <div class="seg" id="tabs"><button data-c="tl">Top left</button><button data-c="tr">Top right</button><button data-c="bl">Bottom left</button><button data-c="br">Bottom right</button></div>
+        <div id="axes" style="margin-top:6px"></div>
+        <h2>Page</h2>
+        <div class="row"><label>Pixels</label><input type="number" id="rw"><input type="number" id="rh"><button id="fitscreen" style="flex:none" title="Page shape from the screen's shape">Match</button></div>
+        <div class="row"><label>Shows</label><select id="preview"><option value="pattern">Test pattern</option><option value="page">Real page</option><option value="off">Nothing (lines only)</option></select></div>
+        <h2>Numbers</h2>
+        <div id="stats" style="color:#aab2c3"></div>
+        <h2>Files</h2>
+        <div class="row"><button id="revert">Revert</button><button id="reset">Reset to config</button></div>
+        <div class="row"><button id="export">Export</button><button id="exportall">Export all</button><button id="copy">Copy</button></div>
+        <textarea id="out" readonly></textarea>
+    </details>
+
+    <div class="keys"><kbd>Arrows</kbd> move · <kbd>+</kbd>/<kbd>-</kbd> size · <kbd>Shift</kbd> small · <kbd>Ctrl+Z</kbd> undo · <kbd>Esc</kbd> close</div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const Res = typeof GetParentResourceName === "function" ? GetParentResourceName() : "fw-dui";
+const Post = (Name, Data = {}) => fetch(`https://${Res}/${Name}`, { method: "POST", body: JSON.stringify(Data) }).then(R => R.json()).catch(() => ({}));
+const Keys = ["tl", "tr", "bl", "br"], Names = { tl: "TOP-LEFT", tr: "TOP-RIGHT", bl: "BOTTOM-LEFT", br: "BOTTOM-RIGHT" };
+let S = null, History = [], Guide = -1, Step = 1;
+
+// ── vectors (prop space, metres) ──
+const V = (x, y, z) => ({ x, y, z });
+const Add = (A, B) => V(A.x + B.x, A.y + B.y, A.z + B.z), Sub = (A, B) => V(A.x - B.x, A.y - B.y, A.z - B.z);
+const Mul = (A, k) => V(A.x * k, A.y * k, A.z * k), Dot = (A, B) => A.x * B.x + A.y * B.y + A.z * B.z;
+const Cross = (A, B) => V(A.y * B.z - A.z * B.y, A.z * B.x - A.x * B.z, A.x * B.y - A.y * B.x);
+const Len = A => Math.sqrt(Dot(A, A)), Norm = A => Mul(A, 1 / (Len(A) || 1));
+const Rotate = (P, C, K, Deg) => { // P around axis K through C
+    const A = Deg * Math.PI / 180, Vv = Sub(P, C), Co = Math.cos(A), Si = Math.sin(A);
+    return Add(C, Add(Add(Mul(Vv, Co), Mul(Cross(K, Vv), Si)), Mul(K, Dot(K, Vv) * (1 - Co))));
+};
+function Frame(C) { // centre, right / down axes, width, height, normal (out of the screen)
+    const R = Mul(Add(Sub(C.tr, C.tl), Sub(C.br, C.bl)), .5), D = Mul(Add(Sub(C.bl, C.tl), Sub(C.br, C.tr)), .5);
+    const U = Norm(R), Dn = Norm(Sub(D, Mul(U, Dot(D, U))));
+    return { C: Mul(Add(Add(C.tl, C.tr), Add(C.bl, C.br)), .25), U, D: Dn, W: Len(R), H: Len(D), N: Norm(Cross(Dn, U)) };
+}
+function Rect(F, W, H) {
+    const X = Mul(F.U, W / 2), Y = Mul(F.D, H / 2);
+    return { tl: Sub(Sub(F.C, X), Y), tr: Sub(Add(F.C, X), Y), bl: Add(Sub(F.C, X), Y), br: Add(Add(F.C, X), Y) };
+}
+const Clone = C => JSON.parse(JSON.stringify(C));
+
+// ── edits (all keep a history for Undo) ──
+function Commit(C) { History.push(Clone(S.corners)); if (History.length > 60) History.shift(); S.corners = C; Changed(); }
+function Undo() { if (History.length) { S.corners = History.pop(); Changed(); } }
+
+const Moves = [.001, .005, .02], Scales = [.01, .04, .12], Angles = [.5, 2, 6];
+function Act(A, Small) {
+    const C = S.corners, F = Frame(C), I = Small ? 0 : Step, M = Moves[I], K = Scales[I], G = Angles[I];
+    const Shift = D => { const O = {}; for (const Kk of Keys) O[Kk] = Add(C[Kk], D); return O; };
+    const Spin = (Axis, Deg) => { const O = {}; for (const Kk of Keys) O[Kk] = Rotate(C[Kk], F.C, Axis, Deg); return O; };
+    const Do = {
+        left: () => Shift(Mul(F.U, -M)), right: () => Shift(Mul(F.U, M)), up: () => Shift(Mul(F.D, -M)), down: () => Shift(Mul(F.D, M)),
+        out: () => Shift(Mul(F.N, M)), in: () => Shift(Mul(F.N, -M)),
+        bigger: () => Rect(F, F.W * (1 + K), F.H * (1 + K)), smaller: () => Rect(F, F.W * (1 - K), F.H * (1 - K)),
+        wider: () => Rect(F, F.W * (1 + K), F.H), narrower: () => Rect(F, F.W * (1 - K), F.H),
+        taller: () => Rect(F, F.W, F.H * (1 + K)), shorter: () => Rect(F, F.W, F.H * (1 - K)),
+        tiltb: () => Spin(F.U, -G), tiltf: () => Spin(F.U, G), turnl: () => Spin(F.D, G), turnr: () => Spin(F.D, -G),
+        square: () => Rect(F, F.W, F.H),
+    }[A];
+    if (Do) Commit(Do());
+}
+document.querySelectorAll("[data-a]").forEach(B => B.onclick = E => Act(B.dataset.a, E.shiftKey));
+document.querySelectorAll("#steps button").forEach(B => B.onclick = () => { Step = +B.dataset.s; Render(); });
+
+// ── quick fit: aim at each corner, E ──
+function ShowGuide() {
+    $("guide").style.display = Guide >= 0 ? "block" : "none";
+    $("fit").style.display = Guide >= 0 ? "none" : "block";
+    if (Guide < 0) return;
+    $("instruction").innerHTML = `Aim the white dot at the screen's <b>${Names[Keys[Guide]]}</b> corner (the edge of the picture, not the frame) and press <b>E</b>.`;
+    document.querySelectorAll("#dots span").forEach((D, i) => D.classList.toggle("done", i < Guide));
+    $("back").disabled = Guide === 0;
+}
+function StartFit() { History.push(Clone(S.corners)); Guide = 0; Post("camera", { mode: "player" }).then(Apply); ShowGuide(); Msg(""); }
+function SetCorner() {
+    if (Guide < 0) return;
+    Post("snap", { corner: Keys[Guide] }).then(R => {
+        if (R.error) return Msg(R.error);
+        S.corners = R.corners; Changed(false);
+        if (++Guide < 4) return ShowGuide();
+        Guide = -1; ShowGuide();
+        S.corners = Rect(Frame(S.corners), Frame(S.corners).W, Frame(S.corners).H); Changed(); // clean rectangle
+        Post("camera", { mode: "screen" }).then(Apply);
+        Msg("Done! Check it from the front, fix with ② Adjust (Out / In if it floats or sinks), then Save.");
+    });
+}
+$("fit").onclick = StartFit;
+$("set").onclick = SetCorner;
+$("back").onclick = () => { if (Guide > 0) { Guide--; ShowGuide(); } };
+$("cancel").onclick = () => { Guide = -1; ShowGuide(); Undo(); };
+
+// ── view ──
+$("view").onclick = () => Post("camera", { mode: S.camera === "screen" ? "player" : "screen" }).then(Apply);
+
+// ── plain-words check ──
+function Status() {
+    const C = S.corners, F = Frame(C);
+    const Angle = Math.acos(Math.min(1, Math.abs(Dot(Norm(Sub(C.tr, C.tl)), Norm(Sub(C.bl, C.tl)))))) * 180 / Math.PI;
+    const Bend = Len(Sub(Sub(Add(C.tr, C.bl), C.tl), C.br)) * 1000;
+    const Screen = F.W / F.H, Page = S.resolution[0] / S.resolution[1], Off = Math.abs(Screen / Page - 1);
+    const Issues = [];
+    if (F.W < .02 || F.H < .02) Issues.push("The screen is tiny: use Bigger, or run Quick fit.");
+    if (Math.abs(Angle - 90) > 1 || Bend > 3) Issues.push("The corners aren't a clean rectangle: press Square up.");
+    if (Off > .04 && !$("follow").checked) Issues.push(`The page is ${Page > Screen ? "wider" : "taller"} than this screen, so it won't fill it. Fine if the circle on the test pattern is round; else Advanced → Page → Match.`);
+    $("status").className = Issues.length ? "warn" : "good";
+    $("status").textContent = Issues.length ? Issues.join(" ") : "✓ Looks like a clean rectangle. Check the yellow border sits on the screen's edge, then Save.";
+    $("stats").innerHTML = `Size ${(F.W * 100).toFixed(1)} × ${(F.H * 100).toFixed(1)} cm · corner ${Angle.toFixed(1)}° · off-rectangle ${Bend.toFixed(1)} mm · shape ${Screen.toFixed(2)} (page ${Page.toFixed(2)})`;
+}
+
+// ── advanced: one corner ──
+const Axes = [["x", "Right"], ["y", "Forward"], ["z", "Up"]];
+$("axes").innerHTML = Axes.map(([A, L]) => `<div class="row"><label>${L}</label><input type="number" id="n${A}" step="0.001"></div>`).join("");
+let Sel = "tl";
+for (const [A] of Axes) $("n" + A).onchange = E => { const C = Clone(S.corners); C[Sel][A] = +E.target.value; Commit(C); };
+document.querySelectorAll("#tabs button").forEach(B => B.onclick = () => { Sel = B.dataset.c; Post("select", { corner: Sel }); Render(); });
+
+const SetRes = (W, H) => { S.resolution = [Math.round(W), Math.round(H)]; Post("resolution", { w: S.resolution[0], h: S.resolution[1] }); Render(); };
+$("rw").onchange = () => SetRes(+$("rw").value, S.resolution[1]);
+$("rh").onchange = () => SetRes(S.resolution[0], +$("rh").value);
+$("fitscreen").onclick = () => { const F = Frame(S.corners); SetRes(S.resolution[1] * F.W / F.H, S.resolution[1]); };
+$("preview").onchange = E => Post("preview", { mode: E.target.value });
+$("models").onchange = E => Post("model", { name: E.target.value }).then(R => { History = []; Apply(R); });
+$("target").onclick = () => Post("target").then(R => { History = []; Apply(R); });
+
+// ── render ──
+function Render() {
+    $("model").textContent = `${S.model}${S.saved ? " · saved" : ""}${S.known ? "" : " · new screen"}`;
+    $("models").innerHTML = S.models.map(M => `<option value="${M.name}"${M.name === S.model ? " selected" : ""}>${M.saved ? "★ " : ""}${M.name}</option>`).join("")
+        + (S.known ? "" : `<option selected>${S.model} (new)</option>`);
+    document.querySelectorAll("#steps button").forEach(B => B.classList.toggle("on", +B.dataset.s === Step));
+    document.querySelectorAll("#tabs button").forEach(B => B.classList.toggle("on", B.dataset.c === Sel));
+    for (const [A] of Axes) $("n" + A).value = S.corners[Sel][A].toFixed(4);
+    $("rw").value = S.resolution[0]; $("rh").value = S.resolution[1];
+    $("preview").value = S.preview;
+    $("view").textContent = S.camera === "screen" ? "View: straight on" : "View: behind player";
+    $("undo").disabled = History.length === 0;
+    Status();
+}
+let FollowTimer = null;
+function Follow() { // page width from the screen's shape, height kept (the page reloads, so not on every click)
+    if (!$("follow").checked) return;
+    const F = Frame(S.corners), W = Math.round(S.resolution[1] * F.W / F.H);
+    if (F.H < .005 || Math.abs(W - S.resolution[0]) < 2 || W < 64 || W > 3840) return;
+    S.resolution = [W, S.resolution[1]];
+    clearTimeout(FollowTimer);
+    FollowTimer = setTimeout(() => Post("resolution", { w: S.resolution[0], h: S.resolution[1] }), 400);
+}
+function Changed(Send = true) { Follow(); Render(); if (Send) Post("corners", { corners: S.corners }); }
+const Msg = T => { $("msg").textContent = T || ""; };
+function Apply(R) { if (!R) return; if (R.error) return Msg(R.error); if (R.corners) { S = R; Render(); } if (R.ok) Msg(R.ok); }
+
+$("undo").onclick = Undo;
+$("follow").onchange = () => Changed();
+$("save").onclick = () => { // the page size goes with the corners: send a pending one first
+    clearTimeout(FollowTimer);
+    Post("resolution", { w: S.resolution[0], h: S.resolution[1] }).then(() => Post("save")).then(Apply);
+};
+$("revert").onclick = () => Post("revert").then(R => { History = []; Apply(R); Msg("Back to what's live"); });
+$("reset").onclick = () => Post("reset").then(R => { History = []; Apply(R); Msg("Saved fit deleted: the config's corners again"); });
+const Export = All => Post("export", { all: All }).then(R => { $("out").style.display = "block"; $("out").value = R.lua || ""; });
+$("export").onclick = () => Export(false);
+$("exportall").onclick = () => Export(true);
+$("copy").onclick = () => { $("out").style.display = "block"; $("out").select(); document.execCommand("copy"); Msg("Copied"); };
+$("close").onclick = () => Post("close");
+
+// typing in a field: game keys off
+const Field = El => El.matches("input[type=number], textarea");
+document.addEventListener("focusin", E => { if (Field(E.target)) Post("typing", { on: true }); });
+document.addEventListener("focusout", E => { if (Field(E.target)) Post("typing", { on: false }); });
+
+document.addEventListener("keydown", E => {
+    if (!S || Field(E.target) || E.target.matches("select")) return;
+    if (E.key === "Escape") return Guide >= 0 ? $("cancel").click() : Post("close");
+    if (E.key === "e" || E.key === "E") return Guide >= 0 ? SetCorner() : null;
+    if (E.ctrlKey && (E.key === "z" || E.key === "Z")) return Undo();
+    const A = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", "+": "bigger", "=": "bigger", "-": "smaller" }[E.key];
+    if (A) { E.preventDefault(); Act(A, E.shiftKey); }
+});
+
+window.addEventListener("message", E => {
+    const { action, data } = E.data || {};
+    if (action === "open") { S = data; History = []; Guide = -1; $("panel").style.display = "block"; $("out").style.display = "none"; Msg(""); ShowGuide(); Render(); }
+    else if (action === "state" && S) { S = data; Render(); }
+    else if (action === "close") { S = null; Guide = -1; $("panel").style.display = "none"; }
+});
+</script>
+<div id="text">
+    <h1><span id="ttitle">Text</span><button id="tcancel2">✕</button></h1>
+    <div class="sub">Changes show on the prop right away. Only saved text is seen by others.</div>
+    <textarea id="ttext" placeholder="Type here. Enter = new line."></textarea>
+    <div class="count" id="tcount"></div>
+    <div class="row"><div class="seg" id="talign"><button data-v="left">⯇ Left</button><button data-v="center">Center</button><button data-v="right">Right ⯈</button></div></div>
+    <div class="row"><button id="tbold"><b>B</b> Bold</button><button id="titalic"><i>I</i> Italic</button>
+        <select id="tfont"><option value="hand">Handwriting</option><option value="sans">Clean</option><option value="serif">Book</option><option value="mono">Typewriter</option></select></div>
+    <div class="row"><span style="flex:none;width:44px;color:#aab2c3">Size</span><input type="range" id="tsize" min="8" max="160"><span id="tsizev" style="flex:none;width:30px;text-align:right"></span></div>
+    <div class="row"><span style="flex:none;width:44px;color:#aab2c3">Ink</span><input type="color" id="tcolor">
+        <button class="swatch" data-ink="#1b2a6b" style="background:#1b2a6b" title="Blue pen"></button><button class="swatch" data-ink="#111111" style="background:#111" title="Black"></button>
+        <button class="swatch" data-ink="#b3261e" style="background:#b3261e" title="Red"></button><button class="swatch" data-ink="#1f7a3a" style="background:#1f7a3a" title="Green"></button><span></span></div>
+    <div class="row"><span style="flex:none;width:44px;color:#aab2c3">Paper</span>
+        <select id="tbgmode"><option value="transparent">The note itself</option><option value="color">Colour</option></select><input type="color" id="tbg"></div>
+    <div class="pair" style="margin-top:8px"><button id="tclear">Clear text</button><button id="treset" title="Back to the default text">Reset</button></div>
+    <div class="row" style="margin-top:8px"><button id="tcancel">Cancel</button><button class="green" id="tsave" style="flex:2">Save for everyone</button></div>
+    <div class="keys"><kbd>Ctrl+Enter</kbd> save · <kbd>Esc</kbd> cancel</div>
+</div>
+<script>
+(() => {
+    const $ = id => document.getElementById(id);
+    const Res = typeof GetParentResourceName === "function" ? GetParentResourceName() : "fw-dui";
+    const Post = (Name, Data = {}) => fetch(`https://${Res}/${Name}`, { method: "POST", body: JSON.stringify(Data) }).catch(() => {});
+    let C = null, Max = 600, Timer = null;
+
+    const Preview = () => { clearTimeout(Timer); Timer = setTimeout(() => Post("text:preview", { content: C }), 60); };
+    function Render() {
+        $("ttext").value = C.text; $("tcount").textContent = `${C.text.length} / ${Max}`;
+        document.querySelectorAll("#talign button").forEach(B => B.classList.toggle("on", B.dataset.v === C.align));
+        $("tbold").classList.toggle("blue", C.bold); $("titalic").classList.toggle("blue", C.italic);
+        $("tfont").value = C.font; $("tsize").value = C.size; $("tsizev").textContent = C.size; $("tcolor").value = C.color;
+        $("tbgmode").value = C.background === "transparent" ? "transparent" : "color";
+        $("tbg").style.visibility = C.background === "transparent" ? "hidden" : "visible";
+        if (C.background !== "transparent") $("tbg").value = C.background;
+    }
+    const Set = (K, V) => { C[K] = V; Render(); Preview(); };
+
+    $("ttext").addEventListener("input", E => { C.text = E.target.value.slice(0, Max); $("tcount").textContent = `${C.text.length} / ${Max}`; Preview(); });
+    document.querySelectorAll("#talign button").forEach(B => B.onclick = () => Set("align", B.dataset.v));
+    $("tbold").onclick = () => Set("bold", !C.bold);
+    $("titalic").onclick = () => Set("italic", !C.italic);
+    $("tfont").onchange = E => Set("font", E.target.value);
+    $("tsize").oninput = E => Set("size", +E.target.value);
+    $("tcolor").oninput = E => Set("color", E.target.value);
+    document.querySelectorAll("[data-ink]").forEach(B => B.onclick = () => Set("color", B.dataset.ink));
+    $("tbgmode").onchange = E => Set("background", E.target.value === "transparent" ? "transparent" : ($("tbg").value || "#fff4a3"));
+    $("tbg").oninput = E => Set("background", E.target.value);
+    $("tclear").onclick = () => { Set("text", ""); $("ttext").focus(); };
+
+    const Done = Action => { clearTimeout(Timer); $("text").style.display = "none"; Post("text:done", { action: Action, content: C }); C = null; };
+    $("tsave").onclick = () => Done("save");
+    $("treset").onclick = () => Done("reset");
+    $("tcancel").onclick = $("tcancel2").onclick = () => Done("cancel");
+    document.addEventListener("keydown", E => {
+        if (!C) return;
+        if (E.key === "Escape") Done("cancel");
+        else if (E.key === "Enter" && E.ctrlKey) Done("save");
+    });
+
+    window.addEventListener("message", E => {
+        const { action, data } = E.data || {};
+        if (action === "text:open") {
+            C = Object.assign({}, data.content); Max = data.max || 600;
+            $("ttitle").textContent = data.title; $("tbg").value = "#fff4a3";
+            $("text").style.display = "block"; Render(); $("ttext").focus();
+        } else if (action === "text:close") { C = null; $("text").style.display = "none"; }
+    });
+})();
+</script>
+</body>
+</html>

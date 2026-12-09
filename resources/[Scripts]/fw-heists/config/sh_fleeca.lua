@@ -65,7 +65,7 @@ Config.Fleeca = {
             Wifi = 'Fleeca_LegionSquare', -- network name in Bugger
             Trolley = vector4(150.20, -1046.00, 29.37, 70.0), -- cash trolley in the vault, spawned when the vault door opens
             Terminal = vector3(147.22, -1041.10, 29.15), -- the monitor closest to this point is the terminal (/duiprop prop_monitor_01a)
-            Notes = { -- sticky note spots, NoteCount of them get a note, one has the real password
+            Notes = { -- only read on the very first start (moved into the database): place notes with /stickynotes
                 vector4(146.68, -1038.38, 29.37, 276.23),
                 vector4(146.68, -1039.38, 29.37, 276.23),
                 vector4(145.68, -1038.38, 29.37, 276.23),

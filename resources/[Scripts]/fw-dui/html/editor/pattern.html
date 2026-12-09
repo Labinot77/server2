@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- Calibration test pattern (fw-dui /duieditor). A stretched / skewed screen shows as an oval circle, uneven grid
+     squares or a cut-off border. -->
+<style>html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1220; } canvas { display: block; }</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const C = document.getElementById("c"), X = C.getContext("2d");
+function Draw() {
+    const W = C.width = innerWidth, H = C.height = innerHeight, S = Math.min(W, H);
+    X.fillStyle = "#0b1220"; X.fillRect(0, 0, W, H);
+
+    X.strokeStyle = "rgba(120, 160, 255, .35)"; X.lineWidth = 1; // 10% grid
+    for (let i = 1; i < 10; i++) {
+        X.beginPath(); X.moveTo(W * i / 10, 0); X.lineTo(W * i / 10, H); X.stroke();
+        X.beginPath(); X.moveTo(0, H * i / 10); X.lineTo(W, H * i / 10); X.stroke();
+    }
+    X.strokeStyle = "#ffd400"; X.lineWidth = Math.max(4, S / 80); X.strokeRect(X.lineWidth / 2, X.lineWidth / 2, W - X.lineWidth, H - X.lineWidth);
+
+    X.strokeStyle = "#35e08a"; X.lineWidth = Math.max(3, S / 120); // must stay round
+    X.beginPath(); X.arc(W / 2, H / 2, S * 0.38, 0, Math.PI * 2); X.stroke();
+    X.beginPath(); X.moveTo(W / 2 - S * .05, H / 2); X.lineTo(W / 2 + S * .05, H / 2); X.moveTo(W / 2, H / 2 - S * .05); X.lineTo(W / 2, H / 2 + S * .05); X.stroke();
+
+    X.fillStyle = "#fff"; X.font = `bold ${Math.round(S / 9)}px sans-serif`;
+    const P = S / 30;
+    X.textBaseline = "top"; X.textAlign = "left"; X.fillText("TL", P, P); X.textAlign = "right"; X.fillText("TR", W - P, P);
+    X.textBaseline = "bottom"; X.textAlign = "left"; X.fillText("BL", P, H - P); X.textAlign = "right"; X.fillText("BR", W - P, H - P);
+    X.textAlign = "center"; X.textBaseline = "middle"; X.font = `${Math.round(S / 16)}px sans-serif`;
+    X.fillText(`${W} × ${H}`, W / 2, H / 2 + S * 0.2);
+}
+addEventListener("resize", Draw);
+Draw();
+</script>
+</body>
+</html>

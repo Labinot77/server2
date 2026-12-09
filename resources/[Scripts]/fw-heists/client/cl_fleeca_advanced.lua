@@ -1,7 +1,7 @@
 -- Advanced Fleeca (config/sh_fleeca_advanced.lua, server/sv_fleeca_advanced.lua)
 --   1. Power box: [E] Access (cutters) -> hack the branch WiFi with Bugger (cl_fleeca_laptop.lua): network down +
 --      the staff door keypad code
---   2. Lobby terminal (monitor DUI): Fleeca app, password from one of the sticky notes
+--   2. Lobby terminal (monitor DUI): Fleeca app, password from one of the sticky notes (cl_stickynotes.lua)
 --   3. Dashboard: generate a door code (number + instructions) -> a 2nd player types the result on the door's security panel
 --   After that the normal Fleeca flow (cl_fleeca.lua) continues: vault laptop, gate, loot.
 local Cfg = Config.FleecaAdvanced
@@ -14,8 +14,6 @@ local Apps = {
 }
 
 local Current = nil                       -- advanced bank the player is in
-local Notes = {}                          -- spawned sticky notes { Entity, Text }
-local NotesData = {}                      -- [FleecaId] = { { Coords, Text } }
 local Steps = {}                          -- [FleecaId] = 'access' | 'hack' | 'done' (cached for canInteract)
 local Busy = false
 local Interact = exports['interact']
@@ -84,55 +82,18 @@ AddEventHandler('fw-dui:Client:Shown', function(Name, Entity)
     end
 end)
 
--- ── Bank area: monitor, notes, screens ─────────────────────────────────────
-
--- Scales a frozen prop (GTA has no native scale, the matrix does it).
-local function Scale(Obj, C, S)
-    local H = math.rad(C.w or 0.0)
-    local F, R = vector3(-math.sin(H), math.cos(H), 0.0) * S, vector3(math.cos(H), math.sin(H), 0.0) * S
-    SetEntityMatrix(Obj, F.x, F.y, F.z, R.x, R.y, R.z, 0.0, 0.0, S, C.x, C.y, C.z)
-end
-
-local function ClearNotes()
-    for _, N in ipairs(Notes) do
-        Interact:RemoveInteractionByEntity(N.Entity)
-        Delete(N.Entity)
-    end
-    Notes = {}
-end
-
-local function SpawnNotes()
-    ClearNotes()
-    for i, N in ipairs(NotesData[Current] or {}) do
-        local Obj = Spawn(Cfg.Models.Note, N.Coords)
-        SetEntityCollision(Obj, false, false)
-        Scale(Obj, N.Coords, Cfg.NoteScale)
-        Notes[i] = { Entity = Obj, Text = N.Text, Service = N.Service }
-        Interact:AddLocalEntityInteraction({
-            entity = Obj, distance = 3.0, interactDst = 1.2,
-            options = { { label = 'Read note', action = function() FW.Functions.Notify(('Backdoor code, last serviced %s ago: "%s"'):format(N.Service or '?', N.Text), 'primary', 8000) end } },
-        })
-    end
-end
+-- ── Bank area: monitor, screens (sticky notes: cl_stickynotes.lua) ─────────
 
 local function Leave()
     if Term.Open then DUI:StopFocus() Term.Open = false end
-    ClearNotes()
     Current = nil
     SetScreens(false)
 end
 
 local function Enter(Id)
     Current = Id
-    NotesData[Id] = FW.SendCallback('fw-heists:Server:FleecaAdv:GetNotes', Id)
-    SpawnNotes()
     SetScreens(true)
 end
-
-RegisterNetEvent('fw-heists:Client:FleecaAdv:Notes', function(Id, Notes)
-    NotesData[Id] = Notes
-    if Id == Current then SpawnNotes() end
-end)
 
 -- ── Vault: state for the prompts (terminal, panels, loot, trolley) ─────────
 FleecaVault = {} -- [FleecaId] = { Vault, Gate, Staff, Trolley, Loot = {}, Doors = {} } (also read by cl_fleeca_keypad.lua)

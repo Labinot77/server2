@@ -37,6 +37,7 @@
     import Clothing from "../apps/Clothing/App.svelte";
     import Bennys from "../apps/Bennys/App.svelte";
     import Garage from "../apps/Garage/App.svelte";
+    import StickyNotes from "../apps/StickyNotes/App.svelte";
 
     let Restarting = false;
     let ShowCrashNotify = false;
@@ -85,6 +86,7 @@
         ["JumpScare", JumpScare],
         ["Bennys", Bennys],
         ["Garage", Garage],
+        ["StickyNotes", StickyNotes],
     ]
 
     onMount(() => {

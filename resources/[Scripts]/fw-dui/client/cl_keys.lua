@@ -26,7 +26,7 @@ local Held = {}
 for Map, Chars in pairs(Keys) do
     local Cmd = 'fwdui_key_' .. Map:lower()
     RegisterCommand('+' .. Cmd, function()
-        if not Focused or Focused.Options.Keyboard == false or Held[Map] then return end
+        if not Focused or not Focused.S or Focused.Options.Keyboard == false or Held[Map] then return end
         Held[Map] = true
         CreateThread(function()
             local Delay = Config.KeyRepeat.Delay

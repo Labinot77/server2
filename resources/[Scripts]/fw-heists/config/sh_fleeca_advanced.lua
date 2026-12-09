@@ -17,8 +17,7 @@ Config.FleecaAdvanced = {
     FakeWifis = { 'Pegasus_Guest', 'LifeInvader_5G', 'Vespucci-Free-WiFi', 'MazeBank_Staff', 'CluckinBell_Free', 'xX_Pwnd_Xx',
         'Bean Machine', 'LSPD_Surveillance_Van_3', 'Weazel-News-Mobile', 'FBI_Party_Bus', 'Burger Shot Guest', 'Tinkle_4G_Hotspot' },
     Hack = { Rounds = 3, Time = 45, Cols = 7, Rows = 5 }, -- laptop minigame (seconds per round)
-    NoteCount = 5,                                -- notes per bank (max = number of spots)
-    NoteScale = 1.6,                              -- sticky notes are scaled up so they're easy to spot
+    -- Sticky notes: config/sh_stickynotes.lua + /stickynotes. ServiceAges below = their "serviced <age> ago".
     -- "Backdoor code, last serviced <age> ago": random per robbery, the most recent one has the real password
     ServiceAges = { { '2 days', 2 }, { '5 days', 5 }, { '1 week', 7 }, { '10 days', 10 }, { '2 weeks', 14 }, { '3 weeks', 21 }, { '1 month', 30 }, { '2 months', 60 } },
     MaxAttempts = 3,                              -- wrong passwords before the terminal locks

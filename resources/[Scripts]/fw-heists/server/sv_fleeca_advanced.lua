@@ -1,6 +1,6 @@
 -- Advanced Fleeca (see config/sh_fleeca_advanced.lua). The server owns every step: box, hack, password, codes, doors.
 local Cfg = Config.FleecaAdvanced
-local Banks = {}    -- [FleecaId] = { Password, Hint, Notes, Fails, LockedUntil, Hacker, Code, Doors = { [i] = true } }
+local Banks = {}    -- [FleecaId] = { Password, Hint, Notes (codes per note, sv_stickynotes.lua), Fails, LockedUntil, Hacker, Code, Doors = { [i] = true } }
 local Sessions = {} -- [Source] = FleecaId (logged in on a terminal)
 
 local function Key(Id, Name) return GetFleecaPrefix(Id) .. Name end
@@ -14,9 +14,8 @@ local function HasItem(Source, Item)
     return Player and Player.Functions.GetItemByName(Item) ~= nil
 end
 
--- New password + notes for a bank: one note has the password, the others decoys with another first letter.
+-- New password for a bank: one note has the password, the others decoys with another first letter.
 local function Generate(Id)
-    local Adv = Config.Fleeca[Id].Advanced
     local Words, Letters = {}, {}
     for _, W in ipairs(Cfg.Words) do Words[#Words + 1] = W end
 
@@ -31,25 +30,12 @@ local function Generate(Id)
         return 'Fleeca' .. math.random(10, 99)
     end
 
-    local Spots = {}
-    for _, V in ipairs(Adv.Notes) do Spots[#Spots + 1] = V end
-
-    -- Every note: "Backdoor code, last serviced <age> ago". The most recently serviced one has the real password.
-    local Count, Ages = math.min(Cfg.NoteCount, #Spots), {}
-    for i, A in ipairs(Cfg.ServiceAges) do Ages[i] = A end
-    local Picked = {}
-    for i = 1, Count do Picked[i] = table.remove(Ages, math.random(#Ages)) end
-    table.sort(Picked, function(A, B) return A[2] < B[2] end) -- Picked[1] = most recent
-
-    local Bank = { Password = Password(), Notes = {}, Fails = 0, LockedUntil = 0, Doors = {} }
-    for i = 1, Count do
-        local Spot = table.remove(Spots, math.random(#Spots))
-        Bank.Notes[i] = { Coords = Spot, Text = i == 1 and Bank.Password or Password(), Service = Picked[i][1] }
-    end
+    -- One of the bank's {code} sticky notes (placed with /stickynotes) gets the password, the others decoys.
+    local Bank = { Password = Password(), Fails = 0, LockedUntil = 0, Doors = {} }
+    Bank.Notes = StickyNotesAssign('fleeca_' .. Id, Bank.Password, Password, Cfg.ServiceAges)
     Bank.Hint = ('Starts with "%s" and has %d characters.'):format(Bank.Password:sub(1, 1), #Bank.Password)
 
     Banks[Id] = Bank
-    TriggerClientEvent('fw-heists:Client:FleecaAdv:Notes', -1, Id, Bank.Notes)
 end
 
 local function DoorStates(Id)
@@ -94,9 +80,6 @@ AddEventHandler('playerDropped', function()
     end
 end)
 
-FW.Functions.CreateCallback('fw-heists:Server:FleecaAdv:GetNotes', function(Source, Cb, Id)
-    Cb(Valid(Id) and Banks[Id].Notes or {})
-end)
 
 -- ── Power box ──────────────────────────────────────────────────────────────
 

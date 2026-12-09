@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- fw-dui text surface (sticky notes, signs). Gets { action: "content", data: { text, align, size, bold, italic, font,
+     color, background } } (config/sh_text.lua). Text is shown as text (never HTML). Too long for the surface: the
+     font shrinks until it fits. Transparent background: the prop shows through. -->
+<style>
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+    #t { position: absolute; inset: 7%; display: flex; flex-direction: column; justify-content: center;
+        white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.15; }
+</style>
+</head>
+<body>
+<div id="t"></div>
+<script>
+const T = document.getElementById("t");
+const Fonts = {
+    hand: "'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive",
+    sans: "'Segoe UI', Arial, sans-serif", serif: "Georgia, 'Times New Roman', serif", mono: "Consolas, 'Courier New', monospace",
+};
+const Hex = (C, D) => /^#[0-9a-f]{6}$/i.test(C || "") ? C : D;
+
+function Show(C) {
+    T.textContent = String(C.text || "");
+    T.style.textAlign = ["left", "center", "right"].includes(C.align) ? C.align : "center";
+    T.style.fontFamily = Fonts[C.font] || Fonts.hand;
+    T.style.fontWeight = C.bold ? "700" : "400";
+    T.style.fontStyle = C.italic ? "italic" : "normal";
+    T.style.color = Hex(C.color, "#1b2a6b");
+    document.body.style.background = C.background === "transparent" ? "transparent" : Hex(C.background, "transparent");
+    let Px = Math.max(8, Math.min(160, +C.size || 48)) * innerHeight / 512; // size is for a 512 px high page
+    T.style.fontSize = Px + "px";
+    while (Px > 6 && (T.scrollHeight > T.clientHeight || T.scrollWidth > T.clientWidth)) T.style.fontSize = (Px *= .92) + "px";
+}
+
+window.addEventListener("message", E => {
+    let M = E.data;
+    if (typeof M === "string") { try { M = JSON.parse(M); } catch { return; } }
+    if (M && M.action === "content" && M.data) Show(M.data);
+});
+</script>
+</body>
+</html>

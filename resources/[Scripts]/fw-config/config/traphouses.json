@@ -1,67 +1,67 @@
 {
   "traphouses": [
     {
+      "cash": 0,
       "x": -534.16,
-      "w": 180.34,
+      "owner": "Unclaimed",
       "z": 27.19,
       "y": -872.06,
-      "cash": 0,
-      "owner": "Unclaimed",
-      "code": "A2B7C8"
+      "code": "A2B7C8",
+      "w": 180.34
     },
     {
+      "cash": 0,
       "x": -1132.54,
-      "w": 215.58,
+      "owner": "Unclaimed",
       "z": 5.03,
       "y": -1433.95,
-      "cash": 0,
-      "owner": "Unclaimed",
-      "code": "3X9Y4Z"
+      "code": "3X9Y4Z",
+      "w": 215.58
     },
     {
+      "cash": 0,
       "x": 183.11,
-      "w": 139.71,
+      "owner": "Unclaimed",
       "z": 28.1,
       "y": -1836.51,
-      "cash": 0,
-      "owner": "Unclaimed",
-      "code": "L6K2J1"
+      "code": "L6K2J1",
+      "w": 139.71
     },
     {
+      "cash": 0,
       "x": -264.09,
-      "w": 270.01,
+      "owner": "Unclaimed",
       "z": 69.28,
       "y": 98.93,
-      "cash": 0,
-      "owner": "Unclaimed",
-      "code": "P5Q0R9"
+      "code": "P5Q0R9",
+      "w": 270.01
     },
     {
+      "cash": 0,
       "x": -1678.71,
-      "w": 54.77,
+      "owner": "Unclaimed",
       "z": 47.53,
       "y": -401.69,
-      "cash": 0,
-      "owner": "Unclaimed",
-      "code": "M4N3O2"
+      "code": "M4N3O2",
+      "w": 54.77
     },
     {
+      "cash": 0,
       "x": 314.7,
-      "w": 249.06,
+      "owner": "Unclaimed",
       "z": 29.32,
       "y": -710.76,
-      "cash": 0,
-      "owner": "Unclaimed",
-      "code": "H7I8G6"
+      "code": "H7I8G6",
+      "w": 249.06
     },
     {
+      "cash": 0,
       "x": 478.23,
-      "w": 121.69,
+      "owner": "Unclaimed",
       "z": 24.98,
       "y": -1943.28,
-      "cash": 0,
-      "owner": "Unclaimed",
-      "code": "R7AF9T"
+      "code": "R7AF9T",
+      "w": 121.69
     }
   ]
 }
