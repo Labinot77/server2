@@ -1,8 +1,10 @@
 -- Surfaces: a page on one entity with its own content, e.g. a sticky note. Drawn by the renderer like screens (the
 -- model's corners from the config / editor), following the entity every frame. One page per surface id, created
 -- when the surface is added, freed when it's removed. Content goes to the page only when it changed.
---   exports AddSurface(Id, { Entity, Model?, Url?, Resolution?, Content? }), SetSurfaceContent(Id, Content),
---   RemoveSurface(Id), EditSurfaceText(Id, Title) (text editor, yields), CleanText(Content)
+--   exports AddSurface(Id, { Entity, Model?, Url?, Resolution?, Content?, Static? }), SetSurfaceContent(Id, Content),
+--   SendSurface(Id, Action, Data), RemoveSurface(Id), EditSurfaceText(Id, Title) (text editor, yields), CleanText(Content)
+--   FocusSurface(Id, Options) (cl_focus.lua): camera + cursor on it, like Focus for screens.
+-- Model may be a face name ('prop_gas_pump_1d:rear'). Static = true: the entity never moves (placed once per scan).
 -- Without Url the page is html/text (plain styled text, see config/sh_text.lua). Syncing the content between
 -- players is the owning resource's job (it knows who may change it): send the id + content, call SetSurfaceContent.
 
@@ -42,7 +44,7 @@ local function Add(Id, Options)
     end
 
     Sf = { Id = Id, Entity = Entity, Model = D, Url = Options.Url or TEXT_URL, Res = Options.Resolution or D.Resolution,
-        Content = Content, Owner = GetInvokingResource() or GetCurrentResourceName() }
+        Content = Content, Static = Options.Static == true, Owner = GetInvokingResource() or GetCurrentResourceName() }
     Surfaces[Id] = Sf
     CreateThread(function()
         local P = NewPage(Sf.Url, Sf.Res[1], Sf.Res[2])
@@ -64,6 +66,11 @@ end
 exports('AddSurface', Add)
 exports('SetSurfaceContent', SetContent)
 exports('RemoveSurface', Remove)
+-- A one-off message to a surface's page, not kept as content (e.g. the cursor while it's focused).
+exports('SendSurface', function(Id, Action, Data)
+    local Sf = Surfaces[Id]
+    if Sf and Sf.Page then PageMessage(Sf.Page, Action, Data) end
+end)
 exports('GetSurfaceContent', function(Id) return Surfaces[Id] and Surfaces[Id].Content end)
 exports('CleanText', CleanText)
 
