@@ -424,11 +424,7 @@ function Prewarm(Data, Near)
     end
 end
 
--- Idle content for one model's idle page (e.g. the ATM's idle screen), not mirrored: every client shows the same.
-exports('SendIdle', function(Name, Model, Action, Data)
-    local I = Idles[Model]
-    if I and I.Loaded and I.Screen == Name then SendDuiMessage(I.Dui, json.encode({ action = Action, data = Data })) end
-end)
+-- SendIdle: cl_pages.lua (this legacy copy used to override the live export).
 
 -- /duiidle <model> <texture> [dict]: try another texture / .ytd for a model's idle page live (until fw-dui restarts),
 -- then put what works in config/sh_config.lua as Idle = { Texture = ..., Dict = ... }.

@@ -99,8 +99,8 @@ function StopFocus()
     SetHud(false)
 end
 
-local function Focus(Name, Options)
-    local S = Screens[Name]
+-- S = a screen, or a surface wrapped as one (FocusSurface). Name = what Cursor / Click / Closed events carry.
+local function FocusOn(Name, S, Options)
     if Focused or not S or not S.Entity or not S.Model then return false end
     Options = Options or {}
 
@@ -133,6 +133,8 @@ local function Focus(Name, Options)
             DisplayRadar(false)
 
             local Closed = not S.Entity or not DoesEntityExist(S.Entity) or IsEntityDead(PlayerPedId())
+                or (S.Surface and not Surfaces[S.Surface]) -- the surface was removed
+                or IsBroken(S.Entity) -- blown up (Breakable models)
                 or (F.Closeable and not IsNuiFocused() -- an input dialog (fw-ui) is open: ESC is for that dialog
                     and (IsDisabledControlJustPressed(0, 200) or IsDisabledControlJustPressed(0, 25))) -- ESC / right click (Backspace types)
             if Closed then
@@ -173,7 +175,18 @@ local function Focus(Name, Options)
     return true
 end
 
+local function Focus(Name, Options) return FocusOn(Name, Screens[Name], Options) end
+
+-- Focus on a surface (cl_surfaces.lua): same camera + cursor, events carry the surface id as Name. No mirroring:
+-- the owning resource syncs the surface's content itself.
+local function FocusSurface(Id, Options)
+    local Sf = Surfaces[Id]
+    if not Sf then return false end
+    return FocusOn(Id, { Name = Id, Surface = Id, Entity = Sf.Entity, Model = Sf.Model, Active = Sf }, Options)
+end
+
 exports('Focus', Focus)
+exports('FocusSurface', FocusSurface)
 exports('StopFocus', StopFocus)
 exports('IsFocused', function() return Focused ~= nil end)
 -- false blocks ESC / Backspace / right click (e.g. while an ATM transaction runs)

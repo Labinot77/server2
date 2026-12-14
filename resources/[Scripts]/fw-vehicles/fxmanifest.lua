@@ -18,6 +18,10 @@ shared_scripts {
     --}
 }
 
+files {
+    'html/pump/index.html', -- gas pump screen (fw-dui page, client/cl_pumps.lua)
+}
+
 exports {
     'HasVehicleNosActive',
 }

@@ -2,18 +2,30 @@
 -- on the props in use, surfaces (cl_surfaces.lua, e.g. sticky notes) on their entity, the idle page on every other
 -- screen prop. The frame loop only draws those quads (front side only) and idles while there's nothing to draw.
 -- Surfaces are re-placed every frame (they follow a prop that moves); screens use the quad from the scan.
+-- A prop can carry several screens (faces, e.g. both sides of a gas pump): quads + busy state are per face.
 
 local Draws = {}   -- { { Q = world quad, Tex, Entity?, G? }, ... } built by the scan (Entity = follows it per frame)
-local Quads = {}   -- [entity] = reused world quad table
+local Quads = {}   -- [entity .. face name] = reused world quad table
 Hidden = {}        -- [entity] = true: not drawn by the renderer (the editor draws its own preview there)
+
+local function Key(Entity, D) return Entity .. D.Name end
+
+-- Breakable models (gas pumps): a prop that's blown up / broken shows no screen. A respawned prop is a new entity.
+function IsBroken(Entity)
+    local D = Config.ModelsByHash[GetEntityModel(Entity)]
+    return D ~= nil and D.Breakable == true
+        and (HasObjectBeenBroken(Entity) or (GetEntityMaxHealth(Entity) > 0 and GetEntityHealth(Entity) <= 0))
+end
+exports('IsBroken', IsBroken)
 
 local function Add(List, Entity, D, Tex, Follow)
     local G = Geometry(D)
     if not G then return end -- auto corners: the model isn't loaded yet
-    local Q = WorldQuad(Entity, G, Quads[Entity])
-    Quads[Entity] = Q
+    local K = Key(Entity, D)
+    local Q = WorldQuad(Entity, G, Quads[K])
+    Quads[K] = Q
     List[#List + 1] = { Q = Q, Tex = Tex, Entity = Follow and Entity, G = Follow and G }
-    return true
+    return K
 end
 
 CreateThread(function()
@@ -27,30 +39,37 @@ CreateThread(function()
                 local E = R.Entity
                 if not (E and DoesEntityExist(E) and #(GetEntityCoords(E) - R.Coords) < 0.35) then E = FindProp(D, R.Coords) R.Entity = E end
                 if E then
-                    Busy[E] = true -- in use: no idle page here, even while the session page loads / has no slot
-                    if R.Page and R.Page.Loaded and not Hidden[E] and Add(List, E, D, R.Page.Tex) then Seen[E] = true end
+                    Busy[Key(E, D)] = true -- in use: no idle page here, even while the session page loads / has no slot
+                    local K = R.Page and R.Page.Loaded and not Hidden[E] and not IsBroken(E) and Add(List, E, D, R.Page.Tex)
+                    if K then Seen[K] = true end
                 end
             end
         end
 
         for _, Sf in pairs(Surfaces) do
             local E = Sf.Entity
-            if Sf.Page and Sf.Page.Loaded and DoesEntityExist(E) and not Hidden[E] and #(GetEntityCoords(E) - C) <= Max then
-                Busy[E] = true
-                if Add(List, E, Sf.Model, Sf.Page.Tex, true) then Seen[E] = true end
+            if Sf.Page and Sf.Page.Loaded and DoesEntityExist(E) and not Hidden[E] and not IsBroken(E) and #(GetEntityCoords(E) - C) <= Max then
+                Busy[Key(E, Sf.Model)] = true -- until its page is loaded the idle page stays on
+                local K = Add(List, E, Sf.Model, Sf.Page.Tex, not Sf.Static)
+                if K then Seen[K] = true end
             end
         end
 
         for _, Obj in ipairs(GetGamePool('CObject')) do
-            local D = Config.ModelsByHash[GetEntityModel(Obj)]
-            if D and D.Idle and not Busy[Obj] and not Hidden[Obj] and #(GetEntityCoords(Obj) - C) <= Max then
-                local P = IdlePage(D)
-                if P and Add(List, Obj, D, P.Tex) then Seen[Obj] = true end
+            local Faces = Config.FacesByHash[GetEntityModel(Obj)]
+            if Faces and not Hidden[Obj] and #(GetEntityCoords(Obj) - C) <= Max and not IsBroken(Obj) then
+                for _, D in ipairs(Faces) do
+                    if D.Idle and not Busy[Key(Obj, D)] then
+                        local P = IdlePage(D)
+                        local K = P and Add(List, Obj, D, P.Tex)
+                        if K then Seen[K] = true end
+                    end
+                end
             end
         end
 
-        for E in pairs(Quads) do
-            if not Seen[E] then Quads[E] = nil end
+        for K in pairs(Quads) do
+            if not Seen[K] then Quads[K] = nil end
         end
         Draws = List
         Wait(Config.ScanInterval)
@@ -87,3 +106,25 @@ function PageOn(Entity)
     local D = Config.ModelsByHash[GetEntityModel(Entity)]
     return D and D.Idle and IdlePage(D)
 end
+
+-- Every face (screen) of a prop in world space: { { Name, Center, Normal }, ... }, e.g. to tell which side of a
+-- gas pump a player stands at.
+exports('GetFaces', function(Entity)
+    local Out = {}
+    for _, D in ipairs(DoesEntityExist(Entity) and Config.FacesByHash[GetEntityModel(Entity)] or {}) do
+        local G = Geometry(D)
+        if G then
+            local Q = WorldQuad(Entity, G)
+            Out[#Out + 1] = { Name = D.Name, Center = Q.Center, Normal = Q.Normal }
+        end
+    end
+    return Out
+end)
+
+-- Idle pages on / off for a model and its faces (fw-vehicles: pump screens only inside gas station zones).
+-- The idle page itself is kept (Config.SpareTimeout), so switching back on is instant.
+exports('SetModelIdle', function(Model, On)
+    for _, D in pairs(Config.Models) do
+        if D.Name == Model or D.Prop == Model then D.Idle = On and true or nil end
+    end
+end)

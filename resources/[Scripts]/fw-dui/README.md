@@ -42,6 +42,18 @@ owner can send. Sessions end on `Release`, disconnect, or 10s away from the prop
 Corners are in the prop's space (x right, y forward, z up), as seen from the front. Also: `Viewport`, `Camera`,
 `Offset`, `Aliases` (see the comment in the config). Corners saved with the editor override the config.
 
+### Faces (several screens on one prop)
+A prop with a screen on more than one side (gas pumps) gets one entry per extra side, named `prop:face`, with
+`Prop` = the prop model:
+```lua
+['prop_gas_pump_1d']      = { Corners = Rect(0.0, -0.30, 1.48, 0.40, 0.23) },
+['prop_gas_pump_1d:rear'] = { Prop = 'prop_gas_pump_1d', Corners = Rect(0.0, 0.30, 1.48, 0.40, 0.23, 0.0, true) },
+```
+Every face is calibrated and saved on its own (`/duieditor` picks the face you stand in front of, or choose it in
+the model list), all faces share the base model's idle page, and a surface can be put on any face
+(`AddSurface(Id, { Entity, Model = 'prop_gas_pump_1d:rear', ... })`). `GetFaces(Entity)` gives each face's world
+centre + normal; `SetModelIdle(Model, On)` switches a model's idle page (all faces) on / off.
+
 ## Calibration: `/duieditor` (admins: fw-core admin / god or `Config.EditorAce`)
 Stand at the prop, look at it, run `/duieditor`.
 1. **Quick fit**: aim the white dot at each corner of the screen's picture (top-left, top-right, bottom-left,
@@ -93,7 +105,7 @@ Events: `Shown (Name, Entity, PropId)`, `Hidden (Name)`, `Closed (Name)`, `Idle 
 `Focus (Focused)`, without `Mouse`: `Cursor (Name, X, Y)` / `Click (Name, X, Y)`.
 Exports: `RegisterScreen`, `Show`, `Release`, `Send(Name, Action, Data, MirrorData)`, `Focus`, `StopFocus`, `IsFocused`,
 `SetCloseable`, `SetApps`, `SendApp`, `OpenApp`, `CloseApp`, `SendIdle(Name, Model, Action, Data)`, `GetEntity`,
-`GetScreenOf`, `GetPropId`, `GetBaseModel`, `GetViewport`, `IsInUse`. `GetVariant(s)` / `RegisterSwapper` are kept
+`GetScreenOf`, `GetPropId`, `GetBaseModel`, `GetViewport`, `IsInUse`, `GetFaces`, `SetModelIdle`, `FocusSurface`, `SendSurface`. `GetVariant(s)` / `RegisterSwapper` are kept
 as no-ops for older callers.
 
 Static map props (ymap / MLO, no object): `Static = { vector4(x, y, z, heading) }` keeps a transparent local copy

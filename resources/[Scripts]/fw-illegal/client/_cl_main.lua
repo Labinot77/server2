@@ -6,6 +6,7 @@ AddEventHandler('FW:Client:OnPlayerLoaded', function()
         InitZones() InitPlants()
         InitCocaine() InitMeth()
         InitMethruns()
+        InitPlaceables() InitLabCables()
         LoggedIn = true
     end)
 end)

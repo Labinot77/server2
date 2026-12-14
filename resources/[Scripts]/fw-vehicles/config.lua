@@ -592,6 +592,34 @@ Config.DepotSpots = {
 }
 
 Config.FuelPrice = 4
+
+-- ── Gas pumps with screens, a nozzle and a hose (client/cl_pumps.lua, server/sv_pumps.lua) ──────────────
+-- Only the models listed here use it, every other pump keeps the old menu. Per model, per side:
+--   Screen = the fw-dui face of that side (corners: fw-dui config / /duieditor), Hose = where the hose leaves the
+--   pump on that side (pump space: x right, y forward, z up). Tune Hose in game with /pumpdebug.
+Config.Pumps = {
+    ['prop_gas_pump_1d'] = {
+        HoseLength = 6.0, -- metres from the hose's anchor the nozzle can go
+        Sides = {
+            { Screen = 'prop_gas_pump_1d',      Hose = vector3(0.42, -0.26, 1.15) },
+            { Screen = 'prop_gas_pump_1d:rear', Hose = vector3(-0.42, 0.26, 1.15) },
+        },
+    },
+}
+
+Config.Pump = {
+    Grade = 'Regular 95',       -- the one fuel the fuel system sells (price: Config.FuelPrice)
+    Steps = { 10, 20 },         -- quick amount buttons (litres), plus FULL
+    Step = 5,                   -- MORE / LESS
+    FuelPerSecond = 2,          -- litres per second, same pace as the old refuel (500 ms per litre)
+    Nozzle = {
+        Model = 'prop_cs_fuel_nozle',
+        Bone = 18905, Pos = vector3(0.11, 0.0, 0.03), Rot = vector3(-262.15, 53.43, 162.29), -- in the hand (fw-assets)
+        Hose = vector3(0.0, -0.12, 0.02),  -- where the hose enters the nozzle (nozzle space)
+        Vehicle = vector3(-30.0, 0.0, 90.0), -- rotation in the fuel cap (left side, mirrored on the right)
+    },
+    Rope = 1, -- rope type for the hose
+}
 Config.FuelStations = {
     -- Paleto PD, Helicopter
     {

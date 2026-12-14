@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Lab display</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap">
+<style>
+    /* Old industrial control panel: dark glass, amber / muted green / red, monospaced, no flourish. */
+    :root { --bg: #0a0b09; --panel: #121410; --line: #2a2e25; --amber: #e3a23b; --green: #7fae62; --red: #d6492f; --blue: #6c9fc4; --dim: #6d705f; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100vw; height: 100vh; overflow: hidden; background: var(--bg); color: var(--amber); font-family: "Share Tech Mono", "Courier New", monospace; }
+    body::after { content: ""; position: fixed; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,0.18) 0 1px, transparent 1px 3px); }
+    #root { position: absolute; inset: 2.5vh 2.5vw; display: flex; flex-direction: column; gap: 1.8vh; }
+    .head { display: flex; justify-content: space-between; align-items: center; border-bottom: 0.4vh solid var(--line); padding-bottom: 1.2vh; font-size: 5.2vh; letter-spacing: 0.3vw; }
+    .lamp { display: inline-block; width: 3.4vh; height: 3.4vh; border-radius: 50%; background: #222; border: 0.4vh solid #333; vertical-align: middle; margin-left: 1vw; }
+    .lamp.ok { background: var(--green); box-shadow: 0 0 1.6vh var(--green); } .lamp.warn { background: var(--amber); box-shadow: 0 0 1.6vh var(--amber); }
+    .lamp.bad { background: var(--red); box-shadow: 0 0 1.6vh var(--red); } .lamp.done { background: var(--blue); box-shadow: 0 0 1.6vh var(--blue); }
+    .ok { color: var(--green); } .warn { color: var(--amber); } .bad { color: var(--red); } .done { color: var(--blue); } .dim { color: var(--dim); }
+    .row { display: flex; gap: 3vw; }
+    .col { flex: 1; display: flex; flex-direction: column; gap: 1.6vh; }
+    .k { font-size: 4.2vh; color: var(--dim); letter-spacing: 0.2vw; }
+    .v { font-size: 11vh; line-height: 1; }
+    .v.s { font-size: 7vh; }
+    .bar { position: relative; height: 5vh; border: 0.4vh solid var(--line); background: var(--panel); display: flex; gap: 0.4vw; padding: 0.6vh; }
+    .bar i { flex: 1; background: #1c1f18; } .bar i.on { background: currentColor; }
+    .mark { position: absolute; top: -1vh; bottom: -1vh; width: 0.5vw; background: var(--red); }
+    .band { position: absolute; top: 0; bottom: 0; background: rgba(127,174,98,0.22); border-left: 0.3vw solid var(--green); border-right: 0.3vw solid var(--green); }
+    .needle { position: absolute; top: -1.2vh; bottom: -1.2vh; width: 0.6vw; background: #f2e6c9; }
+    .prompt { margin-top: auto; border: 0.4vh solid currentColor; padding: 1.2vh 1.5vw; font-size: 5vh; letter-spacing: 0.2vw; }
+    .blink { animation: blink 1.4s steps(1) infinite; } @keyframes blink { 50% { opacity: 0.35; } }
+    table { width: 100%; border-collapse: collapse; font-size: 4.2vh; }
+    td { padding: 0.9vh 0.6vw; border-bottom: 0.3vh solid var(--line); }
+    td:last-child { text-align: right; }
+    .alerts { font-size: 4vh; line-height: 1.5; }
+    /* control panel buttons (panel mode): chunky, physical-looking push buttons */
+    .btns { display: flex; gap: 1.2vw; }
+    .btn { flex: 1; padding: 1.6vh 0; text-align: center; font-size: 4.6vh; letter-spacing: 0.2vw; color: #1b1a14; cursor: pointer;
+        background: linear-gradient(#d9a14a, #a8742a); border: 0.4vh solid #5a4320; border-bottom-width: 1.2vh; border-radius: 0.6vh; }
+    .btn:active { border-bottom-width: 0.4vh; transform: translateY(0.8vh); }
+    .btn.off { background: #24271f; color: #4d5044; border-color: #1a1c16; cursor: default; }
+    .btn.flash { background: linear-gradient(#f0c070, #c8913c); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+    const $ = s => document.getElementById(s);
+    const Esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const N = (v, d = 0) => v === null || v === undefined ? "---" : Number(v).toFixed(d);
+    const Lamp = (l, on = true) => `<span class="lamp ${on ? l : ""}"></span>`;
+
+    // Segmented bar 0..1 with optional band [lo, hi] / marks (0..1) / needle.
+    function Bar(frac, cls, opts = {}) {
+        const n = opts.segments || 24, on = Math.round(Math.max(0, Math.min(1, frac)) * n);
+        let h = `<div class="bar ${cls}">` + Array.from({ length: n }, (_, i) => `<i class="${i < on && !opts.needle ? "on" : ""}"></i>`).join("");
+        if (opts.band) h += `<div class="band" style="left:${opts.band[0] * 100}%;width:${(opts.band[1] - opts.band[0]) * 100}%"></div>`;
+        (opts.marks || []).forEach(m => h += `<div class="mark" style="left:${m * 100}%"></div>`);
+        if (opts.needle) h += `<div class="needle" style="left:calc(${Math.max(0, Math.min(1, frac)) * 100}% - 0.3vw)"></div>`;
+        return h + "</div>";
+    }
+    const TMAX = 300;
+    const PANEL = location.search.includes("panel");
+
+    // Buttons only on the control panel (the always-on display is read-only).
+    const Buttons = d => !PANEL || !d.buttons ? "" : `<div class="btns">${d.buttons.map((b, i) =>
+        `<div class="btn ${b.enabled ? "" : "off"}" data-i="${i}">${Esc(b.label)}</div>`).join("")}</div>`;
+    let Current = null;
+    document.addEventListener("click", E => {
+        const El = E.target.closest(".btn");
+        if (!El || El.classList.contains("off") || !Current) return;
+        const B = Current.buttons[Number(El.dataset.i)];
+        El.classList.add("flash");
+        fetch("https://fw-illegal/labPanel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: B.id, arg: B.arg }) }).catch(() => {});
+    });
+
+    const Views = {
+        reactor: d => `
+            <div class="head"><span>${Esc(d.title)}</span><span class="${d.level}">${Esc(d.status)}${Lamp(d.level)}</span></div>
+            <div class="row">
+                <div class="col">
+                    <div class="k">TEMP °C <span class="dim">BAND ${d.band[0]}-${d.band[1]}</span></div>
+                    <div class="v ${d.temp >= d.band[0] && d.temp <= d.band[1] ? "ok" : "warn"}">${N(d.temp)}</div>
+                    ${Bar(d.temp / TMAX, "", { needle: true, band: [d.band[0] / TMAX, d.band[1] / TMAX] })}
+                </div>
+                <div class="col">
+                    <div class="k">PRESSURE BAR</div>
+                    <div class="v ${d.pressure >= d.warn ? "bad" : ""}">${N(d.pressure, 1)}</div>
+                    ${Bar(d.pressure / d.burst, d.pressure >= d.warn ? "bad" : "", { marks: [d.warn / d.burst] })}
+                </div>
+            </div>
+            <div class="row">
+                <div class="col"><div class="k">PROGRESS ${N(d.progress * 100)}%</div>${Bar(d.progress, "ok")}</div>
+                <div class="col" style="flex:0.5"><div class="k">QUALITY</div><div class="v s">${d.quality === undefined || d.quality === null ? "---" : N(d.quality) + "%"}</div></div>
+            </div>
+            <div class="prompt ${d.level} ${d.level === "bad" ? "blink" : ""}">&gt; ${Esc(d.prompt).toUpperCase()}</div>${Buttons(d)}`,
+
+        heater: d => `
+            <div class="head"><span>${Esc(d.title)}</span><span class="${d.level}">${Esc(d.status)}${Lamp(d.level)}</span></div>
+            <div class="row">
+                <div class="col"><div class="k">SETPOINT</div><div class="v">${N(d.setpoint)}°</div></div>
+                <div class="col"><div class="k">ELEMENT</div><div class="v ${d.output ? (Math.abs(d.output - d.setpoint) >= 15 ? "warn" : "ok") : "dim"}">${d.output ? N(d.output) + "°" : "OFF"}</div></div>
+            </div>
+            ${d.target ? `<div class="k">${Esc(d.target.name)} <span class="dim">${d.target.band ? "BAND " + d.target.band[0] + "-" + d.target.band[1] : ""}</span> <span class="${d.target.band && d.target.temp >= d.target.band[0] && d.target.temp <= d.target.band[1] ? "ok" : "warn"}">${N(d.target.temp)}°C</span></div>
+                ${Bar(d.target.temp / TMAX, "", { needle: true, band: d.target.band ? [d.target.band[0] / TMAX, d.target.band[1] / TMAX] : null })}`
+              : `<div class="k bad">NO HEATING LEAD CONNECTED</div>`}
+            <div class="prompt dim">PWR${Lamp("ok", d.power)} HEAT${Lamp("warn", d.on)}</div>${Buttons(d)}`,
+
+        controller: d => `
+            <div class="head"><span>${Esc(d.title)}</span><span class="${d.power ? "ok" : "bad"}">MAIN ${d.main ? "ON" : "OFF"}${Lamp(d.power ? "ok" : "bad")}</span></div>
+            <div class="row" style="flex:1;min-height:0">
+                <div class="col" style="flex:0.8">
+                    <div class="k">SUPPLY</div>
+                    <div class="v s ${d.running ? "ok" : "bad"}">${d.fuel === null || d.fuel === undefined ? "NO GENERATOR" : d.running ? "GENERATOR RUN" : "GENERATOR OFF"}</div>
+                    <div class="k">FUEL ${N(d.fuel)}%</div>${Bar((d.fuel || 0) / 100, (d.fuel || 0) > 20 ? "warn" : "bad")}
+                    <div class="k">LOAD ${N(d.load)} UNITS</div>${Bar((d.load || 0) / 5, "ok", { segments: 5 })}
+                </div>
+                <div class="col">
+                    <div class="k">CONNECTED EQUIPMENT</div>
+                    <table>${(d.machines || []).map(m => `<tr><td>${Esc(m.name)} <span class="dim">#${m.id}</span></td><td class="${m.level}">${Esc(m.status)}</td></tr>`).join("") || `<tr><td class="dim">NOTHING CONNECTED</td><td></td></tr>`}</table>
+                </div>
+            </div>
+            <div class="prompt ${(d.alerts || []).length ? "bad" : "ok"}"><div class="alerts">${(d.alerts || []).length ? d.alerts.slice(0, 2).map(a => "! " + Esc(a)).join("<br>") : "SYSTEM NORMAL"}</div></div>${Buttons(d)}`,
+    };
+
+    window.addEventListener("message", E => {
+        let M = E.data;
+        if (typeof M === "string") { try { M = JSON.parse(M); } catch { return; } }
+        if (M && M.action === "content" && M.data && Views[M.data.type]) { Current = M.data; $("root").innerHTML = Views[M.data.type](M.data); }
+    });
+
+    // Browser preview: display.html?reactor | ?heater | ?controller
+    const Mock = {
+        reactor: { type: "reactor", title: "MAIN PROCESS UNIT 01", status: "PRESSURE HIGH", level: "bad", prompt: "Vent the pressure now", temp: 184, band: [160, 200], heat: 170, pressure: 12.4, warn: 11, burst: 15, progress: 0.46, quality: 92, power: true, control: true },
+        heater: { type: "heater", title: "HEATER UNIT 03", status: "190°C", level: "ok", on: true, setpoint: 170, output: 190, power: true, control: true, target: { name: "MAIN PROCESSING UNIT", temp: 184, band: [160, 200] } },
+        controller: { type: "controller", title: "CONTROL / DISTRIBUTION", main: true, power: true, fuel: 64, running: true, load: 4, alerts: ["MAIN PROCESSING UNIT #12: PRESSURE HIGH"],
+            machines: [{ name: "GENERATOR", id: 3, status: "RUN 64%", level: "ok" }, { name: "HEATING UNIT", id: 8, status: "190°C", level: "ok" }, { name: "MAIN PROCESSING UNIT", id: 12, status: "PRESSURE HIGH", level: "bad" }, { name: "SECONDARY PROCESSING UNIT", id: 14, status: "IDLE", level: "ok" }, { name: "STORAGE UNIT", id: 15, status: "1/3", level: "ok" }] },
+    };
+    Mock.reactor.buttons = [{ id: "start", label: "START", enabled: false }, { id: "stop", label: "STOP", enabled: true }, { id: "vent", label: "VENT", enabled: true }, { id: "dump", label: "DUMP", enabled: false }];
+    Mock.heater.buttons = [{ id: "heater_off", label: "OFF", enabled: true }, { id: "setpoint", label: "-50", enabled: true, arg: -5 }, { id: "setpoint", label: "-10", enabled: true, arg: -1 }, { id: "setpoint", label: "+10", enabled: true, arg: 1 }, { id: "setpoint", label: "+50", enabled: true, arg: 5 }];
+    Mock.controller.buttons = [{ id: "main_off", label: "MAIN OFF", enabled: true }, { id: "pump", label: "PUMP > REFINER", enabled: true }, { id: "drain", label: "DRAIN > STORAGE", enabled: false }];
+    const Q = location.search.slice(1).replace("panel&", "").replace("&panel", "");
+    if (Mock[Q]) window.postMessage({ action: "content", data: Mock[Q] }, "*");
+</script>
+</body>
+</html>

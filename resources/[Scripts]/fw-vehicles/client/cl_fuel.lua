@@ -37,10 +37,35 @@ Citizen.CreateThread(function()
                 HasNozzle = false
                 exports['fw-assets']:RemoveProp()
             end
+
+            PumpsZone(Zone.name, IsInside) -- pump screens + nozzles (cl_pumps.lua)
         end)
     end
 
     for k, v in pairs(Pumps) do
+        if Config.Pumps[v] then -- screens, nozzle + hose (cl_pumps.lua)
+            exports.interact:AddModelInteraction({
+                modelData = { { model = v, offset = vec3(0.0, 0.0, 1.0) } },
+                distance = 10.0,
+                interactDst = 1.5,
+                options = {
+                    {
+                        name = 'use_pump',
+                        label = 'Use Pump',
+                        canInteract = function(entity) return NearGasStation and not HasNozzle and not PumpBroken(entity) end,
+                        action = function(entity) UsePump(entity) end,
+                    },
+                    {
+                        name = 'return_hose',
+                        label = 'Return Nozzle',
+                        canInteract = function(entity) return PumpNozzleInHand() and IsMyPump(entity) end,
+                        action = function() ReturnNozzle() end,
+                    },
+                },
+            })
+            goto Next
+        end
+
         exports.interact:AddModelInteraction({
             modelData = {
                 {
@@ -73,6 +98,8 @@ Citizen.CreateThread(function()
                 },
             },
         })
+
+        ::Next::
     end
 end)
 
@@ -80,7 +107,7 @@ end)
 -- Vehicle fuel points (interact), only while holding the nozzle
 -- ==========================================================
 local FuelPoints = {}   -- [vehicle] = { Id, VehCoords }
-local PumpEntity = nil
+local PumpEntity, PointLoop = nil, false
 
 -- 13 cycles, 14 boats, 15 helis, 16 planes, 21 trains
 local SKIP_CLASS = { [13] = true, [14] = true, [15] = true, [16] = true, [21] = true }
@@ -94,9 +121,17 @@ local MODEL_OFFSETS = {
     -- [`sultan`] = vec3(-0.95, -1.35, 0.25),
 }
 
-local function GetFuelOffset(Vehicle, FromCoords)
+-- Entity-relative fuel cap position (also where the pump nozzle goes, cl_pumps.lua).
+function GetFuelOffset(Vehicle, FromCoords)
     local Model = GetEntityModel(Vehicle)
     if MODEL_OFFSETS[Model] then return MODEL_OFFSETS[Model] end
+
+    -- Models with a fuel cap bone: exactly there
+    local Cap = GetEntityBoneIndexByName(Vehicle, 'petrolcap')
+    if Cap ~= -1 then
+        local P = GetWorldPositionOfEntityBone(Vehicle, Cap)
+        return GetOffsetFromEntityGivenWorldCoords(Vehicle, P.x, P.y, P.z)
+    end
 
     local Min, Max = GetModelDimensions(Model)
 
@@ -152,6 +187,20 @@ local function AddFuelPoint(Vehicle)
                     TriggerEvent('fw-vehicles:Client:Fuel:RefuelVehicle', { Entity = Args.Vehicle })
                 end,
             },
+            {
+                name = 'fuel:insert',
+                label = 'Insert Nozzle',
+                args = { Vehicle = Vehicle },
+                canInteract = function(_, _, Args) return PumpNozzleInHand() and DoesEntityExist(Args.Vehicle) end,
+                action = function(_, _, Args) InsertNozzle(Args.Vehicle) end,
+            },
+            {
+                name = 'fuel:remove',
+                label = 'Remove Nozzle',
+                args = { Vehicle = Vehicle },
+                canInteract = function(_, _, Args) return PumpNozzleIn(Args.Vehicle) end,
+                action = function(_, _, Args) RemoveNozzle(Args.Vehicle) end,
+            },
         },
     })
 
@@ -165,9 +214,13 @@ local function RemoveFuelPoint(Vehicle)
     FuelPoints[Vehicle] = nil
 end
 
-local function StartFuelPointLoop()
+-- While a nozzle is out (old hand nozzle, or a pump nozzle in hand / in a vehicle). Pump = where the hose comes from.
+function StartFuelPointLoop(Pump)
+    PumpEntity = Pump or PumpEntity
+    if PointLoop then return end
+    PointLoop = true
     Citizen.CreateThread(function()
-        while HasNozzle do
+        while HasNozzle or PumpNozzleOut() do
             local PedCoords = GetEntityCoords(PlayerPedId())
             local Vehicles = GetGamePool('CVehicle')
             for i = 1, #Vehicles do
@@ -191,8 +244,20 @@ local function StartFuelPointLoop()
         end
 
         ClearFuelPoints()
-        PumpEntity = nil
+        PumpEntity, PointLoop = nil, false
     end)
+end
+
+-- Refuelling with the engine running blows up (old refuel + pump fueling).
+function FuelEngineCheck(Entity)
+    if not IsVehicleEngineOn(Entity) then return end
+    AddExplosion(GetEntityCoords(Entity), EXPLOSION_CAR, 4.0, true, false, 20.0)
+    TriggerServerEvent('fw-mdw:Server:SendAlert:Explosion', GetEntityCoords(Entity), FW.Functions.GetStreetLabel())
+    FW.Functions.Notify('Refueling with the engine running doesnt sound like a good idea..', 'error')
+
+    if not exports['fw-police']:IsStatusAlreadyActive('gasoline') then
+        TriggerEvent('fw-police:Client:SetStatus', 'gasoline', 300)
+    end
 end
 
 -- Vehicle passed from interact, or fall back to what the player is looking at
@@ -374,16 +439,7 @@ AddEventHandler("fw-vehicles:Client:Fuel:StartRefuel", function(Data)
     local Fueling = true
     Citizen.CreateThread(function()
         while Fueling do
-            if IsVehicleEngineOn(Entity) then
-                AddExplosion(GetEntityCoords(Entity), EXPLOSION_CAR, 4.0, true, false, 20.0)
-                TriggerServerEvent('fw-mdw:Server:SendAlert:Explosion', GetEntityCoords(Entity), FW.Functions.GetStreetLabel())
-                FW.Functions.Notify('Refueling with the engine running doesnt sound like a good idea..', 'error')
-
-                if not exports['fw-police']:IsStatusAlreadyActive('gasoline') then
-                    TriggerEvent('fw-police:Client:SetStatus', 'gasoline', 300)
-                end
-            end
-
+            FuelEngineCheck(Entity)
             Citizen.Wait(250)
         end
     end)

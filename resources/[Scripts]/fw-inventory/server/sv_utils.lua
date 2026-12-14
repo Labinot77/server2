@@ -120,7 +120,8 @@ function GetTotalItemsWeight(InvName)
                 if v.CustomType and Shared.CustomTypes[v.Item] and Shared.CustomTypes[v.Item][v.CustomType] and Shared.CustomTypes[v.Item][v.CustomType].Weight then
                     TotalWeight = TotalWeight + (Shared.CustomTypes[v.Item][v.CustomType].Weight * v.Amount)
                 else
-                    TotalWeight = TotalWeight + (Shared.Items[v.Item].Weight * v.Amount)
+                    local ItemData = Shared.Items[v.Item] -- items removed from sh_items.lua weigh nothing instead of breaking the inventory
+                    TotalWeight = TotalWeight + ((ItemData and ItemData.Weight or 0) * v.Amount)
                 end
             end
         end

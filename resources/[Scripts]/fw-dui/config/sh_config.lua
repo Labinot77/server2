@@ -40,9 +40,11 @@ local function Corners(a, b, c, d, e, f, g, h, i, j, k, l)
     return { tl = vec3(a, b, c), tr = vec3(d, e, f), bl = vec3(g, h, i), br = vec3(j, k, l) }
 end
 
--- The same from a centre + size, for a screen facing -y, leaning back Tilt degrees.
-local function Rect(X, Y, Z, W, H, Tilt)
-    local R, U = vec3(W / 2, 0.0, 0.0), vec3(0.0, math.sin(math.rad(Tilt or 0.0)), math.cos(math.rad(Tilt or 0.0))) * (H / 2)
+-- The same from a centre + size, for a screen facing -y, leaning back Tilt degrees. Back = true: facing +y (the
+-- prop's rear side, e.g. the second screen of a gas pump), corners as seen from behind.
+local function Rect(X, Y, Z, W, H, Tilt, Back)
+    local S = Back and -1.0 or 1.0
+    local R, U = vec3(S * W / 2, 0.0, 0.0), vec3(0.0, S * math.sin(math.rad(Tilt or 0.0)), math.cos(math.rad(Tilt or 0.0))) * (H / 2)
     local C = vec3(X, Y, Z)
     return { tl = C - R + U, tr = C + R + U, bl = C - R - U, br = C + R - U }
 end
@@ -58,7 +60,10 @@ Config.Corners, Config.Rect = Corners, Rect
       Idle       = true: props nobody uses show one shared idle page (desktop: empty desktop, others: the screen's
                    page + fw-dui:Client:Idle so the resource can send idle content with SendIdle)
       Offset     = optional metres in front of the corners (default Config.SurfaceOffset)
+      Breakable  = true: no screen on a prop that's broken / blown up (e.g. gas pumps), back when it respawns
       Aliases    = other model names with the same screen (e.g. the old _dui copies some resources still spawn)
+      Prop       = faces: this entry is an extra screen on props of model Prop (name it 'prop:face'), e.g. a gas
+                   pump's rear screen. Calibrated on its own; shares the base model's idle page.
     Rect(...) entries are estimates: calibrate them with /duieditor and Save.
 ]]
 Config.Models = {
@@ -106,6 +111,11 @@ Config.Models = {
     -- Bank robbery sticky note (fw-heists): a text surface, no screen. Auto = its whole top face until calibrated.
     ['hei_prop_hei_post_note_01'] = { Auto = 'top', Inset = 0.002, Resolution = { 1024, 1024 } }, -- sharp in a close-up
 
+    -- Gas pump (fw-vehicles): the whole upper panel (screen, keypad, buttons) on both sides. Idle is switched on by
+    -- fw-vehicles inside gas station zones; Breakable: no panel on a pump that's blown up.
+    ['prop_gas_pump_1d'] = { Breakable = true, Corners = Rect(-0.07, -0.30, 1.475, 0.82, 0.37), Resolution = { 2048, 920 } },
+    ['prop_gas_pump_1d:rear'] = { Prop = 'prop_gas_pump_1d', Breakable = true, Corners = Rect(0.07, 0.30, 1.475, 0.82, 0.37, 0.0, true), Resolution = { 2048, 920 } },
+
     ['prop_fleeca_atm'] = {
         Corners = Corners(-0.285, 0.131, 1.279, 0.042, 0.131, 1.279, -0.285, 0.065, 1.023, 0.042, 0.065, 1.023),
         Resolution = { 1326, 948 }, Idle = true,
@@ -134,7 +144,15 @@ Config.Models = {
 
 -- ── Normalised (client + server) ───────────────────────────────────────────
 -- Config.ModelsByHash[hash of the model or an alias] = Data. Data.Version goes up when the corners change.
-Config.ModelsByHash = {}
+-- Config.FacesByHash[prop hash] = { Data, ... }: every screen drawn on that prop (base model + its Prop faces).
+Config.ModelsByHash, Config.FacesByHash = {}, {}
+
+local function AddFace(Hash, Data)
+    local List = Config.FacesByHash[Hash] or {}
+    Config.FacesByHash[Hash] = List
+    for _, D in ipairs(List) do if D == Data then return end end
+    List[#List + 1] = Data
+end
 
 function Config.AddModel(Name, Data)
     Data.Name, Data.Version = Name, (Data.Version or 0) + 1
@@ -144,7 +162,10 @@ function Config.AddModel(Name, Data)
     Data.DefaultResolution = Data.DefaultResolution or Data.Resolution
     Config.Models[Name] = Data
     Config.ModelsByHash[joaat(Name)] = Data
-    for _, A in ipairs(Data.Aliases or {}) do Config.ModelsByHash[joaat(A)] = Data end
+    for _, Prop in ipairs({ Data.Prop or Name, table.unpack(Data.Aliases or {}) }) do
+        if not Data.Prop then Config.ModelsByHash[joaat(Prop)] = Data end
+        AddFace(joaat(Prop), Data)
+    end
     return Data
 end
 

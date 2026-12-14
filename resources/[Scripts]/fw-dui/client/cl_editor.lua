@@ -48,20 +48,38 @@ local function Guess(Entity)
     return Config.Rect((Min.x + Max.x) / 2, Min.y, Min.z + (Max.z - Min.z) * 0.65, W, H)
 end
 
+local function HasFace(Obj, Model)
+    for _, D in ipairs(Config.FacesByHash[GetEntityModel(Obj)] or {}) do
+        if not Model or D.Name == Model then return true end
+    end
+end
+
 local function Nearest(Model, Range)
     local C, Best, BestDist = GetEntityCoords(PlayerPedId()), nil, Range
     for _, Obj in ipairs(GetGamePool('CObject')) do
-        local D = Config.ModelsByHash[GetEntityModel(Obj)]
-        local Dist = D and (not Model or D.Name == Model) and #(GetEntityCoords(Obj) - C)
+        local Dist = HasFace(Obj, Model) and #(GetEntityCoords(Obj) - C)
         if Dist and Dist < BestDist then Best, BestDist = Obj, Dist end
+    end
+    return Best
+end
+
+-- The face of Entity the camera looks at (a prop with screens on several sides: the one you stand in front of).
+local function FacingFace(Entity)
+    local Cam, Best, BestDot = GetFinalRenderedCamCoord(), nil, -math.huge
+    for _, D in ipairs(Config.FacesByHash[GetEntityModel(Entity)] or {}) do
+        local G = Geometry(D)
+        local Q = G and WorldQuad(Entity, G)
+        local Dot = Q and (Cam.x - Q.Center.x) * Q.Normal.x + (Cam.y - Q.Center.y) * Q.Normal.y + (Cam.z - Q.Center.z) * Q.Normal.z
+        if Dot and Dot > BestDot then Best, BestDot = D.Name, Dot end
     end
     return Best
 end
 
 local function Lua(Name, C, Res)
     local function P(V) return ('%.4f, %.4f, %.4f'):format(V.x, V.y, V.z) end
-    return ("    ['%s'] = { Corners = Corners(%s,  %s,  %s,  %s), Resolution = { %d, %d } },"):format(
-        Name, P(C.tl), P(C.tr), P(C.bl), P(C.br), Res[1], Res[2])
+    local D = Config.Models[Name]
+    return ("    ['%s'] = { %sCorners = Corners(%s,  %s,  %s,  %s), Resolution = { %d, %d } },"):format(
+        Name, D and D.Prop and ("Prop = '%s', "):format(D.Prop) or '', P(C.tl), P(C.tr), P(C.bl), P(C.br), Res[1], Res[2])
 end
 
 -- ── Editing ────────────────────────────────────────────────────────────────
@@ -96,9 +114,10 @@ local function SetCamera(On)
     RenderScriptCams(true, true, 300, true, true)
 end
 
-local function Target(Entity)
+-- Face = a face name of the prop ('prop_gas_pump_1d:rear'), default: the one facing the camera.
+local function Target(Entity, Face)
     if E.Entity then Hidden[E.Entity] = nil end
-    local Model = ModelName(Entity)
+    local Model = Face or FacingFace(Entity) or ModelName(Entity)
     local D = Config.Models[Model]
     if D then Geometry(D) end -- Auto models: their corners from the model's size
     E.Entity, E.Model, E.D = Entity, Model, D
@@ -173,7 +192,7 @@ local function Open()
     if E then return end
     local Hit, _, _, Entity = AimHit(6.0, 16)
     local Aimed = Hit and Entity ~= 0 and GetEntityType(Entity) == 3 and Entity or nil
-    local Start = (Aimed and Config.ModelsByHash[GetEntityModel(Aimed)] and Aimed) or Nearest(nil, 5.0) or Aimed
+    local Start = (Aimed and Config.FacesByHash[GetEntityModel(Aimed)] and Aimed) or Nearest(nil, 5.0) or Aimed
     if not Start then return TriggerEvent('chat:addMessage', { args = { 'fw-dui', 'Look at a prop (or stand within 5m of a screen prop) and try again.' } }) end
 
     E = { Sel = 'tl', Preview = 'pattern' }
@@ -245,7 +264,7 @@ end)
 On('model', function(Data)
     local Entity = Nearest(Data.name, 25.0)
     if not Entity then return { error = ('No %s within 25m'):format(Data.name) } end
-    Target(Entity)
+    Target(Entity, Data.name)
     return State()
 end)
 
@@ -256,7 +275,7 @@ On('save', function()
 end)
 
 On('revert', function() -- back to what's live (saved, else config)
-    if E.Entity then Target(E.Entity) end
+    if E.Entity then Target(E.Entity, E.Model) end
     return State()
 end)
 

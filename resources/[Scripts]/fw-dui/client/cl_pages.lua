@@ -69,7 +69,9 @@ local function ScreenFor(D) -- the screen that shows this model (desktop screens
 end
 
 -- The idle page of model D if it's ready (starts loading it otherwise). Marks it as used now.
+-- Faces (D.Prop) share their prop model's idle page: one browser for every side of every prop of that model.
 function IdlePage(D)
+    D = D.Prop and Config.Models[D.Prop] or D
     local I = Idles[D.Name]
     if I then
         I.Seen = GetGameTimer()

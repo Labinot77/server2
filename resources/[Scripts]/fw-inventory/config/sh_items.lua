@@ -4953,6 +4953,172 @@ Shared.Items["methcured"] = {
     InsertInto = {},
 }
 
+-- Industrial lab (fw-illegal: config/sh_lab.lua, config/sh_placeables.lua). Machines: use to place.
+Shared.Items["lab_reactor"] = {
+    Name = "lab_reactor",
+    Label = "Main Processing Unit",
+    Image = "methtable.png",
+    Description = "Heavy steel reaction vessel on a cabinet. Use to place.",
+    Weapon = false, Illegal = true,
+    Metal = true, NonStack = true,
+    IsBag = false, Weight = 120,
+    Price = 0,
+    Craft = {},
+    DecayRate = 0.0,
+    FullDecay = false,
+    InsertInto = {},
+}
+
+Shared.Items["lab_refiner"] = {
+    Name = "lab_refiner",
+    Label = "Secondary Processing Unit",
+    Image = "methtable.png",
+    Description = "Cone-bottom vessel on a stand. Use to place.",
+    Weapon = false, Illegal = true,
+    Metal = true, NonStack = true,
+    IsBag = false, Weight = 80,
+    Price = 0,
+    Craft = {},
+    DecayRate = 0.0,
+    FullDecay = false,
+    InsertInto = {},
+}
+
+Shared.Items["lab_heater"] = {
+    Name = "lab_heater",
+    Label = "Heating Unit",
+    Image = "methtable.png",
+    Description = "Industrial heater with a control panel. Use to place.",
+    Weapon = false, Illegal = true,
+    Metal = true, NonStack = true,
+    IsBag = false, Weight = 70,
+    Price = 0,
+    Craft = {},
+    DecayRate = 0.0,
+    FullDecay = false,
+    InsertInto = {},
+}
+
+Shared.Items["lab_collector"] = {
+    Name = "lab_collector",
+    Label = "Storage Unit",
+    Image = "methtable.png",
+    Description = "Steel tank in a frame with a collection drawer. Use to place.",
+    Weapon = false, Illegal = true,
+    Metal = true, NonStack = true,
+    IsBag = false, Weight = 80,
+    Price = 0,
+    Craft = {},
+    DecayRate = 0.0,
+    FullDecay = false,
+    InsertInto = {},
+}
+
+Shared.Items["lab_controller"] = {
+    Name = "lab_controller",
+    Label = "Control Unit",
+    Image = "methtable.png",
+    Description = "Electrical cabinet that powers and runs the equipment. Use to place.",
+    Weapon = false, Illegal = true,
+    Metal = true, NonStack = true,
+    IsBag = false, Weight = 90,
+    Price = 0,
+    Craft = {},
+    DecayRate = 0.0,
+    FullDecay = false,
+    InsertInto = {},
+}
+
+Shared.Items["lab_generator"] = {
+    Name = "lab_generator",
+    Label = "Diesel Generator",
+    Image = "methtable.png",
+    Description = "Runs on a full jerry can. Use to place.",
+    Weapon = false, Illegal = true,
+    Metal = true, NonStack = true,
+    IsBag = false, Weight = 90,
+    Price = 0,
+    Craft = {},
+    DecayRate = 0.0,
+    FullDecay = false,
+    InsertInto = {},
+}
+
+Shared.Items["lab_cable"] = {
+    Name = "lab_cable",
+    Label = "Lab Cable",
+    Image = "tripwire.png",
+    Description = "Heavy rubber cable with industrial plugs. Connects lab machines to a control unit.",
+    Weapon = false, Illegal = true,
+    Metal = true, NonStack = false,
+    IsBag = false, Weight = 3,
+    Price = 0,
+    Craft = {},
+    DecayRate = 0.0,
+    FullDecay = false,
+    InsertInto = {},
+}
+
+Shared.Items["meth_chemicals"] = {
+    Name = "meth_chemicals",
+    Label = "Chemical Drum",
+    Image = "hydrochloricacid.png",
+    Description = "Unlabelled chemicals. Handle with care.",
+    Weapon = false, Illegal = true,
+    Metal = true, NonStack = false,
+    IsBag = false, Weight = 20,
+    Price = 0,
+    Craft = {},
+    DecayRate = 0.0,
+    FullDecay = false,
+    InsertInto = {},
+}
+
+Shared.Items["meth_coolant"] = {
+    Name = "meth_coolant",
+    Label = "Coolant",
+    Image = "jerry_can.png",
+    Description = "Keeps a reaction from running away.",
+    Weapon = false, Illegal = true,
+    Metal = true, NonStack = false,
+    IsBag = false, Weight = 15,
+    Price = 0,
+    Craft = {},
+    DecayRate = 0.0,
+    FullDecay = false,
+    InsertInto = {},
+}
+
+Shared.Items["meth_reagent"] = {
+    Name = "meth_reagent",
+    Label = "Reagent",
+    Image = "hydrochloricacid.png",
+    Description = "A small bottle of something that clears things up.",
+    Weapon = false, Illegal = true,
+    Metal = true, NonStack = false,
+    IsBag = false, Weight = 5,
+    Price = 0,
+    Craft = {},
+    DecayRate = 0.0,
+    FullDecay = false,
+    InsertInto = {},
+}
+
+Shared.Items["meth_paste"] = {
+    Name = "meth_paste",
+    Label = "Meth Paste",
+    Image = "methbatch.png",
+    Description = "Thick, crystalline paste fresh out of the storage unit.",
+    Weapon = false, Illegal = true,
+    Metal = false, NonStack = false,
+    IsBag = false, Weight = 5,
+    Price = 0,
+    Craft = {},
+    DecayRate = 0.0,
+    FullDecay = false,
+    InsertInto = {},
+}
+
 Shared.Items["1gmeth"] = {
     Name = "1gmeth",
     Label = "Meth (1g)",

@@ -1,0 +1,86 @@
+-- Generated from fw_lab_equipment.json (the GLB set): attachment points in model space.
+-- x right, y forward, z up, origin = floor centre, front faces -y. Dir = outward axis of a connector.
+LabModels = {
+    generator = { Model = 'fw_lab_generator',
+        Sockets = {
+            fuel_in = { Pos = vec3(-0.1400, -0.0600, 0.6850), Dir = vec3(0.0000, 0.0000, 1.0000) },
+            power_out_1 = { Pos = vec3(0.4550, -0.2400, 0.3500), Dir = vec3(1.0000, 0.0000, -0.0000) },
+            power_out_2 = { Pos = vec3(0.4550, -0.1400, 0.3500), Dir = vec3(1.0000, 0.0000, -0.0000) },
+        },
+        Points = {
+            fuel = vec3(-0.1400, -0.2000, 0.7200),
+            controls = vec3(0.3000, -0.4000, 0.3300),
+        },
+    },
+    reactor = { Model = 'fw_lab_machine_01',
+        Sockets = {
+            power_in = { Pos = vec3(0.3000, 0.4050, 0.2700), Dir = vec3(0.0000, -1.0000, -0.0000) },
+            control = { Pos = vec3(0.1200, 0.3900, 0.2700), Dir = vec3(0.0000, -1.0000, -0.0000) },
+            heat_in = { Pos = vec3(-0.0600, 0.4050, 0.2700), Dir = vec3(0.0000, -1.0000, -0.0000) },
+            process_in = { Pos = vec3(-0.5940, -0.0500, 0.5500), Dir = vec3(-1.0000, 0.0000, -0.0000) },
+            process_out = { Pos = vec3(0.5940, 0.0500, 0.4000), Dir = vec3(1.0000, 0.0000, -0.0000) },
+        },
+        Points = {
+            input = vec3(-0.1700, -0.0700, 1.6200),
+            controls = vec3(0.2500, -0.4000, 0.5500),
+            window = vec3(-0.1700, -0.3200, 1.0900),
+            gauges = vec3(0.3300, -0.2000, 1.0600),
+        },
+        Screen = { Name = 'screen_main', Resolution = { 512, 320 }, TL = vec3(0.1200, -0.3620, 0.6900), TR = vec3(0.3800, -0.3620, 0.6900), BR = vec3(0.3800, -0.3620, 0.5300), BL = vec3(0.1200, -0.3620, 0.5300) },
+    },
+    refiner = { Model = 'fw_lab_machine_02',
+        Sockets = {
+            process_in = { Pos = vec3(-0.3940, -0.0200, 1.0000), Dir = vec3(-1.0000, 0.0000, -0.0000) },
+            process_out = { Pos = vec3(0.3940, 0.0000, 0.3400), Dir = vec3(1.0000, 0.0000, -0.0000) },
+            power_in = { Pos = vec3(0.1900, 0.2650, 0.9400), Dir = vec3(0.0000, -1.0000, -0.0000) },
+            control = { Pos = vec3(0.3100, 0.2500, 0.9400), Dir = vec3(0.0000, -1.0000, -0.0000) },
+            heat_in = { Pos = vec3(0.2500, 0.2650, 1.0800), Dir = vec3(0.0000, -1.0000, -0.0000) },
+        },
+        Points = {
+            input = vec3(0.0800, -0.1800, 1.4200),
+            controls = vec3(0.2500, -0.3800, 1.0000),
+            valve = vec3(0.0500, -0.1500, 0.4700),
+        },
+    },
+    heater = { Model = 'fw_lab_machine_03',
+        Sockets = {
+            power_in = { Pos = vec3(0.1200, 0.2770, 0.3500), Dir = vec3(0.0000, -1.0000, -0.0000) },
+            heat_out = { Pos = vec3(0.0000, 0.2770, 0.3500), Dir = vec3(0.0000, -1.0000, -0.0000) },
+            control = { Pos = vec3(-0.1200, 0.2620, 0.3500), Dir = vec3(0.0000, -1.0000, -0.0000) },
+        },
+        Points = {
+            controls = vec3(0.0000, -0.3800, 0.7000),
+            element = vec3(0.0000, -0.3600, 0.3500),
+        },
+        Screen = { Name = 'screen_heater', Resolution = { 512, 332 }, TL = vec3(-0.2050, -0.2340, 0.7950), TR = vec3(-0.0350, -0.2340, 0.7950), BR = vec3(-0.0350, -0.2340, 0.6850), BL = vec3(-0.2050, -0.2340, 0.6850) },
+    },
+    collector = { Model = 'fw_lab_machine_04',
+        Sockets = {
+            process_in = { Pos = vec3(0.1200, 0.0200, 1.1740), Dir = vec3(0.0000, 0.0000, 1.0000) },
+            process_out = { Pos = vec3(0.4040, 0.1200, 0.5000), Dir = vec3(1.0000, 0.0000, -0.0000) },
+        },
+        Points = {
+            collect = vec3(0.0000, -0.4200, 0.2500),
+            hatch = vec3(-0.0800, -0.2000, 1.1200),
+            gauge = vec3(-0.1000, -0.4000, 0.8200),
+        },
+    },
+    controller = { Model = 'fw_lab_machine_05',
+        Sockets = {
+            power_in = { Pos = vec3(-0.4700, 0.0800, 0.7800), Dir = vec3(-1.0000, 0.0000, -0.0000) },
+            power_out_1 = { Pos = vec3(-0.4700, -0.0600, 0.3000), Dir = vec3(-1.0000, 0.0000, -0.0000) },
+            power_out_2 = { Pos = vec3(-0.4700, -0.0600, 0.4300), Dir = vec3(-1.0000, 0.0000, -0.0000) },
+            power_out_3 = { Pos = vec3(-0.4700, -0.0600, 0.5600), Dir = vec3(-1.0000, 0.0000, -0.0000) },
+            power_out_4 = { Pos = vec3(-0.4700, -0.0600, 0.6900), Dir = vec3(-1.0000, 0.0000, -0.0000) },
+            control_1 = { Pos = vec3(0.1800, 0.2650, 0.3000), Dir = vec3(0.0000, -1.0000, -0.0000) },
+            control_2 = { Pos = vec3(0.0600, 0.2650, 0.3000), Dir = vec3(0.0000, -1.0000, -0.0000) },
+            control_3 = { Pos = vec3(-0.0600, 0.2650, 0.3000), Dir = vec3(0.0000, -1.0000, -0.0000) },
+            control_4 = { Pos = vec3(-0.1800, 0.2650, 0.3000), Dir = vec3(0.0000, -1.0000, -0.0000) },
+        },
+        Points = {
+            controls = vec3(0.0000, -0.5500, 1.1000),
+            isolator = vec3(0.2700, -0.4500, 0.7000),
+        },
+        Screen = { Name = 'screen_control', Resolution = { 1024, 646 }, TL = vec3(-0.2300, -0.2420, 1.3450), TR = vec3(0.2300, -0.2420, 1.3450), BR = vec3(0.2300, -0.2420, 1.0550), BL = vec3(-0.2300, -0.2420, 1.0550) },
+    },
+}
