@@ -1,68 +1,38 @@
 <script>
-    import { onMount } from "svelte";
     import { FocusedApp, CurrentApps } from "../../../../stores";
-
-    import Ripple from '@smui/ripple';
+    import { LaptopApps } from "../../../../config";
+    import AppIcon from "../../components/AppIcon.svelte";
 
     export let AppId = "";
     export let App = "";
     export let HideTopbar = false;
 
+    const AppData = LaptopApps.find(Val => Val.Id == AppId);
+
+    let X = 0, Y = 0, Dragging = false;
+
     const CloseApp = () => {
         CurrentApps.set($CurrentApps.filter(Val => Val.Id != AppId));
-        if ($CurrentApps.length > 0) {
-            FocusedApp.set($CurrentApps[$CurrentApps.length - 1].Id)
-        } else {
-            FocusedApp.set(false);
-        };
+        FocusedApp.set($CurrentApps.length > 0 ? $CurrentApps[$CurrentApps.length - 1].Id : false);
     };
 
-    const SetFocusedApp = () => {
-        FocusedApp.set(AppId)
-    }
-
-    let innerWidth = 0
-    let innerHeight = 0
-    
-    let DraggingApp = false;
-    let Left = 0;
-    let Top = 0;
-
-    // center shit dud
-    onMount(() => {
-        Left = innerWidth * 0.0753749999;
-        Top = innerHeight * 0.0851851852;
-    })
-
-	const onMouseDown = () => {
-		DraggingApp = true;
-	}
-	
-	const onMouseMove = e => {
-		if (!DraggingApp) return;
-
-        Left += e.movementX;
-        Top += e.movementY;
-
-        if (Left < 0) Left = 0;
-        if (Top < 0) Top = 0;
-	}
-	
-	const onMouseUp = () => {
-		DraggingApp = false;
-	}
+    const OnMouseMove = e => {
+        if (!Dragging) return;
+        X += e.movementX;
+        Y += e.movementY;
+    };
 </script>
 
-<svelte:window bind:innerWidth bind:innerHeight />
+<svelte:window on:mousemove={OnMouseMove} on:mouseup={() => Dragging = false}/>
 
-<div {...$$restProps} on:mousedown={SetFocusedApp} class="laptop-app-container {$$restProps?.class}" style="left: {Left}px; top: {Top}px; z-index: {$FocusedApp == AppId ? 10 : 1}; {$$restProps?.style}">
+<div {...$$restProps} on:mousedown={() => FocusedApp.set(AppId)} class="laptop-app-container {$$restProps?.class || ''}" style="transform: translate({X}px, {Y}px); z-index: {$FocusedApp == AppId ? 10 : 1}; {$$restProps?.style || ''}">
     {#if !HideTopbar}
-        <div class="app-topbar" on:mousedown={onMouseDown} on:mouseup={onMouseUp} on:mouseleave={onMouseUp} on:mousemove={onMouseMove}>
-            <p>{App}</p>
-            <div style="display: flex;">
-                <div use:Ripple={{ surface: true, active: true }} style="background-color: #ffbe68;" class="app-topbar-button"></div>
-                <div use:Ripple={{ surface: true, active: true }} on:keyup on:click={CloseApp} style="background-color: #fc6359;" class="app-topbar-button"></div>
+        <div class="app-topbar" on:mousedown={() => Dragging = true}>
+            <div class="app-title">
+                {#if AppData}<AppIcon App={AppData} Small/>{/if}
+                <p>{App}</p>
             </div>
+            <button class="app-close" on:mousedown|stopPropagation on:click={CloseApp}><i class="fas fa-times"></i></button>
         </div>
     {/if}
 
@@ -72,48 +42,50 @@
 <style>
     .laptop-app-container {
         position: absolute;
-        top: 92px;
-        left: 162px;
+        top: 2.5vh;
+        left: calc(50% - 60.15vh);
 
         width: 120.3vh;
         height: 67.3vh;
 
+        overflow: hidden;
+        border-radius: .6vh;
+        border: .28vh solid rgba(255, 255, 255, .16);
         background-color: white;
-        box-shadow: 0 0 2vh 0 rgba(0,0,0,0.75);
+        box-shadow: 0 1.5vh 4vh rgba(0, 0, 0, .55);
     }
 
     .app-topbar {
         display: flex;
+        align-items: center;
         justify-content: space-between;
         height: 3vh;
-        width: 100%;
-        background-color: #21211f;
-
+        padding: 0 .4vh 0 .8vh;
+        background: rgba(16, 23, 41, .96);
+        border-bottom: .1vh solid rgba(255, 255, 255, .08);
         cursor: grab;
     }
 
-    .app-topbar > p {
-        padding-left: 1vh;
-        
-        font-family: Roboto;
-        font-weight: bold;
+    .app-title { display: flex; align-items: center; gap: .8vh; }
+
+    .app-title > p {
+        font-family: var(--font);
+        font-weight: 600;
         font-size: 1.25vh;
-        
-        color: white;
-        line-height: 3vh;
+        color: #fff;
     }
 
-    .app-topbar .app-topbar-button {
-        padding: .8vh 1vh;
-
-        height: 0;
-        width: .1vh;
-        
+    .app-close {
+        width: 2.2vh;
+        height: 2.2vh;
+        border: none;
+        border-radius: .4vh;
+        font-size: 1.1vh;
+        color: rgba(255, 255, 255, .7);
+        background: transparent;
         cursor: pointer;
-
-        margin: auto 0;
-        margin-right: 1vh;
-
-        border-radius: 1vh;
+        transition: background .15s, color .15s;
     }
+
+    .app-close:hover { color: #fff; background: #fc6359; }
 </style>

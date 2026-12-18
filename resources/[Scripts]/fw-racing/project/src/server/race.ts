@@ -1,7 +1,7 @@
 import { Vector3 } from "../shared/classes/math";
 import { Config } from "../shared/config";
 import type { CreateRaceData, Race, RaceMessage, Racer, RacerPosition, Track } from "../shared/types";
-import { CalculateDistance } from "../shared/utils";
+import { CalculateDistance, GetRacingAlias } from "../shared/utils";
 import { UpdateTrackLeaderboard } from "./leaderboard";
 import { FW } from "./server";
 import { GetTrackById } from "./tracks";
@@ -53,10 +53,9 @@ FW.Functions.CreateCallback("fw-racing:Server:CreateRace", async (Source: number
 
     let PlayerAlias = `${Player.PlayerData.charinfo.firstname} ${Player.PlayerData.charinfo.lastname}`
     if (!IsGov) {
-        const Item = Player.Functions.GetItemByName('racing-usb')
-        if (!Item) return;
-        if (!Item.Info.Alias || Item.Info?._Owner != Player.PlayerData.citizenid) return;
-        PlayerAlias = Item.Info.Alias;
+        const Alias = GetRacingAlias(Player.PlayerData.inventory, Player.PlayerData.citizenid);
+        if (!Alias) return;
+        PlayerAlias = Alias;
     };
 
     const RaceId = Races.length;
@@ -144,10 +143,9 @@ FW.Functions.CreateCallback("fw-racing:Server:JoinRace", async (Source: number, 
 
     let PlayerAlias = `${Player.PlayerData.charinfo.firstname} ${Player.PlayerData.charinfo.lastname}`
     if (!Race.IsGov) {
-        const Item = Player.Functions.GetItemByName('racing-usb')
-        if (!Item) return;
-        if (!Item.Info.Alias || Item.Info?._Owner != Player.PlayerData.citizenid) return;
-        PlayerAlias = Item.Info.Alias;
+        const Alias = GetRacingAlias(Player.PlayerData.inventory, Player.PlayerData.citizenid);
+        if (!Alias) return;
+        PlayerAlias = Alias;
     };
 
     if (Race.Racers.findIndex(Val => Val.Cid == Player.PlayerData.citizenid) > -1) {
@@ -288,10 +286,9 @@ FW.RegisterServer("fw-racing:Server:SendRacingMessage", (Source: number, {RaceId
 
     let PlayerAlias = `${Player.PlayerData.charinfo.firstname} ${Player.PlayerData.charinfo.lastname}`
     if (!Race.IsGov) {
-        const Item = Player.Functions.GetItemByName('racing-usb')
-        if (!Item) return;
-        if (!Item.Info.Alias || Item.Info?._Owner != Player.PlayerData.citizenid) return;
-        PlayerAlias = Item.Info.Alias;
+        const Alias = GetRacingAlias(Player.PlayerData.inventory, Player.PlayerData.citizenid);
+        if (!Alias) return;
+        PlayerAlias = Alias;
     };
 
     if (Race.Racers.findIndex(Val => Val.Cid == Player.PlayerData.citizenid) == -1) {

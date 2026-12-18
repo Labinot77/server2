@@ -18,3 +18,11 @@ export const CalculateDistance = (Checkpoints: Checkpoint[]): number => {
 
     return totalDistance;
 };
+
+// Racing USBs in the pockets, or inserted into a laptop (fw-laptop attachments).
+const GetRacingUsbs = (Inventory: any): any[] => Object.values(Inventory || {})
+    .map((Slot: any) => Slot?.Item == "laptop" ? Slot.Info?.Attachments?.USB : Slot)
+    .filter((Item: any) => Item?.Item == "racing-usb");
+
+export const GetRacingAlias = (Inventory: any, Cid: string): string | undefined =>
+    GetRacingUsbs(Inventory).find(Usb => Usb.Info?.Alias && Usb.Info._Owner == Cid)?.Info.Alias;

@@ -2,19 +2,19 @@ import { Vector3, Radians, Vector3Format } from "../shared/classes/math"
 import { Checkpoint } from "../shared/types";
 import { Config } from "../shared/config";
 import { FW } from "./client";
+import { GetRacingAlias } from "../shared/utils";
 
 export const HasRacingUsb = () => {
     const Cid = FW.Functions.GetPlayerData().citizenid;
-    const RacingUsbItem = global.exports['fw-inventory'].GetItemByName('racing-usb');
+    const RacingAlias = GetRacingAlias(FW.Functions.GetPlayerData().inventory, Cid);
     const PdRacingUsbItem = global.exports['fw-inventory'].GetItemByName('racing-usb-pd');
 
-    const HasRacingUsb = RacingUsbItem && RacingUsbItem.Info.Alias && RacingUsbItem.Info._Owner == Cid;
     const HasPdRacingUsb = PdRacingUsbItem && IsGov();
 
     return [
-        HasRacingUsb,
+        !!RacingAlias,
         HasPdRacingUsb,
-        RacingUsbItem?.Info?.Alias
+        RacingAlias
     ];
 };
 global.exports("HasRacingUsb", HasRacingUsb);

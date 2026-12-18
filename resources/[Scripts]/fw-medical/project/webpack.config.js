@@ -4,12 +4,9 @@ const WebpackObfuscator = require('webpack-obfuscator');
 module.exports = (env, argv) => {
     const isProduction = argv.mode === 'production';
 
-    return {
+    const Build = (Name) => ({
         mode: isProduction ? 'production' : 'development',
-        entry: {
-            client: './src/client/client.ts',
-            server: './src/server/server.ts',
-        },
+        entry: { [Name]: Name == 'ui' ? './src/ui/app.ts' : `./src/${Name}/${Name}.ts` },
         output: {
             path: path.resolve(__dirname, '../dist'),
             filename: '[name].js',
@@ -21,12 +18,13 @@ module.exports = (env, argv) => {
             rules: [
                 {
                 test: /\.ts$/,
-                use: 'ts-loader',
+                loader: 'ts-loader',
+                options: { configFile: path.resolve(__dirname, `src/${Name}/tsconfig.json`), instance: Name },
                 exclude: /node_modules/,
                 },
             ],
         },
-        plugins: isProduction ? [ new WebpackObfuscator({
+        plugins: Name != 'client' ? [] : isProduction ? [ new WebpackObfuscator({
             compact: true,
             controlFlowFlattening: true,
             controlFlowFlatteningThreshold: 0.75,
@@ -58,5 +56,7 @@ module.exports = (env, argv) => {
             transformObjectKeys: true,
             unicodeEscapeSequence: false
         }, ['server.js'])] : [],
-    };
+    });
+
+    return ['client', 'server', 'ui'].map(Build);
 };

@@ -1,38 +1,6 @@
 import { exp } from "../shared/utils";
 import { FW } from "./server";
 
-FW.RegisterServer("fw-medical:Server:HealPlayer", async (Source: number, TargetSource: number) => {
-    const Player = FW.Functions.GetPlayer(Source);
-    if (!Player) return;
-
-    const Target = FW.Functions.GetPlayer(TargetSource);
-    if (!Target) return;
-
-    if (await Player.Functions.RemoveItemByName('medkit', 1, true)) {
-        emitNet("fw-medical:Client:ClearBoneDamage", TargetSource);
-        emitNet("fw-medical:Client:ResetBleeding", TargetSource);
-        emitNet("fw-medical:Client:HealPlayer", TargetSource);
-        Target.Functions.Notify("Je wonden zijn verholpen..", "success");
-    };
-});
-
-FW.RegisterServer("fw-medical:Server:RevivePlayer", async (Source: number, TargetSource: number) => {
-    const Player = FW.Functions.GetPlayer(Source);
-    if (!Player) return;
-
-    const Target = FW.Functions.GetPlayer(TargetSource);
-    if (!Target) return;
-
-    if (await Player.Functions.RemoveItemByName('medkit', 1, true)) {
-        emitNet("fw-medical:Client:ClearBoneDamage", TargetSource);
-        emitNet("fw-medical:Client:ResetBleeding", TargetSource);
-        emitNet("fw-medical:Client:Revive", TargetSource, true);
-
-        if (Target.PlayerData.metadata.hunger < 5) Target.Functions.SetMetaData("hunger", 5);
-        if (Target.PlayerData.metadata.thirst < 5) Target.Functions.SetMetaData("thirst", 5);
-    }
-});
-
 FW.RegisterServer("fw-medical:Server:TakeBlood", (Source: number, TargetSource: number) => {
     const Player = FW.Functions.GetPlayer(Source);
     if (!Player) return;

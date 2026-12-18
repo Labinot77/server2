@@ -25,7 +25,7 @@ AddEventHandler("fw-ui:Ready", function()
                     local TaskId = exports['fw-jobmanager']:GetCurrentTaskId()
                     if TaskId ~= 2 then return false end
 
-                    return (exports['fw-inventory']:HasEnoughOfItem('vpn', 1) or exports['fw-inventory']:HasEnoughOfItem('darkmarketdeliveries', 1))
+                    return (exports['fw-laptop']:HasVPN() or exports['fw-inventory']:HasEnoughOfItem('darkmarketdeliveries', 1))
                 end,
             },
         }

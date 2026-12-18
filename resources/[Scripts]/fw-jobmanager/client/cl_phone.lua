@@ -47,6 +47,12 @@ AddEventHandler("fw-jobmanager:Client:SetGroupData", function(Data)
     TriggerEvent("fw-phone:Client:SetJobData")
 end)
 
+RegisterNetEvent("fw-jobmanager:Client:SetCurrentJob")
+AddEventHandler("fw-jobmanager:Client:SetCurrentJob", function(JobId)
+    MyJob.CurrentJob = JobId
+    TriggerEvent("fw-phone:Client:SetJobData")
+end)
+
 function GetMyJob()
     return MyJob
 end

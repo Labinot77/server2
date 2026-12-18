@@ -1,127 +1,82 @@
 <script>
+    import { fly } from "svelte/transition";
+    import { Notifications, TempNotifications } from "../../../utils/Utils";
+    import Panel from "../components/Panel.svelte";
+
     export let ShowContainer = false;
 
-    import { Notifications, TempNotifications } from "../../../utils/Utils";
-    import NotificationCard from "../components/NotificationCard.svelte";
-    import NotificationCardLogo from "../components/NotificationCard.Logo.svelte";
-    import NotificationCardText from "../components/NotificationCard.Text.svelte";
-
-    if (ShowContainer) TempNotifications.set({});
+    const Remove = Id => Notifications.set($Notifications.filter(Val => Val.Id != Id));
+    const IsImage = Icon => Icon.endsWith('.svg') || Icon.endsWith('.png');
 </script>
 
 {#if ShowContainer}
-    <div class="laptop-notifications-history">
-        <p>Notificaties</p>
-        <div class="actual-notifications">
-            {#each $Notifications as Data (Data.Id)}
-                <NotificationCard style="background-color: rgba(10, 10, 10, 0.1); backdrop-filter: none;">
-                    <div on:keyup on:click={() => {
-                        let NewNotifications = $Notifications.filter(Val => Val.Id != Data.Id);
-                        Notifications.set(NewNotifications);
-                    }} style="cursor: pointer; position: absolute; top: .5vh; right: .5vh; color: white; font-size: 1.5vh;">
-                        <i class="fas fa-times"></i>
-                    </div>
-                    {#if Data.Icon.endsWith('.svg') || Data.Icon.endsWith('.png')}
-                        <NotificationCardLogo style="background-color: transparent;">
-                            <div class="laptop-app-icon" style="background-image: url(./images/app-icons/{Data.Icon}); width: 3vh; height: 3vh; margin-bottom: 0;"></div>
-                        </NotificationCardLogo>
-                    {:else}
-                        <NotificationCardLogo style="background-color: {Data.Colors[0]}; color: {Data.Colors[1]};">
-                            <i class="fas fa-{Data.Icon}"></i>
-                        </NotificationCardLogo>
-                    {/if}
-                    <NotificationCardText Header={Data.Header} Text={Data.Text} />
-                </NotificationCard>
-            {/each}
-        </div>
-    </div>
+    <Panel Icon="bell" Title="Notifications" Description="Everything that happened while you were away.">
+        {#each $Notifications as Data (Data.Id)}
+            <div class="note">
+                <div class="icon" style="background: {IsImage(Data.Icon) ? '' : Data.Colors[0]}; color: {Data.Colors[1]};">
+                    {#if IsImage(Data.Icon)}<img alt="" src="./images/app-icons/{Data.Icon}"/>{:else}<i class="fas fa-{Data.Icon}"></i>{/if}
+                </div>
+                <div class="text"><p class="title">{Data.Header}</p><p class="t-muted">{Data.Text}</p></div>
+                <i class="fas fa-times close" on:keyup on:click={() => Remove(Data.Id)}></i>
+            </div>
+        {:else}
+            <p class="t-muted">No notifications.</p>
+        {/each}
+
+        <button slot="footer" class="t-btn ghost" disabled={$Notifications.length == 0} on:click={() => Notifications.set([])}>Clear All</button>
+    </Panel>
 {:else}
-    <div class="laptop-notifications">
+    <div class="toasts">
         {#each $TempNotifications as Data (Data.Id)}
-            <NotificationCard class="animate-{Data.AnimateState}">
-                {#if Data.Icon.endsWith('.svg') || Data.Icon.endsWith('.png')}
-                    <NotificationCardLogo style="background-color: transparent;">
-                        <div class="laptop-app-icon" style="background-image: url(./images/app-icons/{Data.Icon}); width: 3vh; height: 3vh; margin-bottom: 0;"></div>
-                    </NotificationCardLogo>
-                {:else}
-                    <NotificationCardLogo style="background-color: {Data.Colors[0]}; color: {Data.Colors[1]};">
-                        <i class="fas fa-{Data.Icon}"></i>
-                    </NotificationCardLogo>
-                {/if}
-                <NotificationCardText Header={Data.Header} Text={Data.Text} />
-            </NotificationCard>
+            <div class="note toast" transition:fly={{ x: 300, duration: 250 }}>
+                <div class="icon" style="background: {IsImage(Data.Icon) ? '' : Data.Colors[0]}; color: {Data.Colors[1]};">
+                    {#if IsImage(Data.Icon)}<img alt="" src="./images/app-icons/{Data.Icon}"/>{:else}<i class="fas fa-{Data.Icon}"></i>{/if}
+                </div>
+                <div class="text"><p class="title">{Data.Header}</p><p class="t-muted">{Data.Text}</p></div>
+            </div>
         {/each}
     </div>
 {/if}
 
 <style>
-    .laptop-notifications {
+    .toasts {
+        position: absolute;
+        right: 2.78vh;
+        bottom: 12.5vh;
+        z-index: 1000;
         display: flex;
-        flex-direction: column-reverse;
-
-        position: absolute;
-        top: 1%;
-        right: .1%;
-
+        flex-direction: column;
+        gap: .93vh;
         pointer-events: none;
-
-        overflow-y: auto;
-        overflow-x: hidden;
-
-        z-index: 999;
-
-        height: 92%;
-        width: 25%;
     }
 
-    .laptop-notifications-history {
-        position: absolute;
-        top: 1.7%;
-        right: 1%;
-        border-radius: 1vh;
-
-        overflow-y: auto;
-
-        z-index: 999;
-
-        height: 85%;
-        width: 25%;
-
-        background-color: rgba(0, 0, 0, 0.5);
-        backdrop-filter: blur(1.5vh);
-
-        animation: historyFadeIn 250ms ease-in-out;
+    .note {
+        position: relative;
+        display: flex;
+        gap: 1.2vh;
+        padding: 1.2vh;
+        border-radius: .46vh;
+        background: radial-gradient(116.96% 90.47% at 50.42% 13.87%, rgba(255, 255, 255, .22) 0%, rgba(255, 255, 255, .055) 100%);
     }
 
-    .laptop-notifications-history > p {
-        width: 100%;
+    .toast { width: 27.78vh; backdrop-filter: blur(1.39vh); background-color: rgba(16, 23, 41, .6); }
 
-        font-family: Roboto;
-        font-size: 2vh;
-
-        color: white;
-        text-align: center;
-        margin-top: 1.7vh;
+    .icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 3.7vh;
+        height: 3.7vh;
+        border-radius: .74vh;
+        font-size: 1.5vh;
     }
 
-    .laptop-notifications-history > .actual-notifications {
-        margin: 0 auto;
-        margin-top: 1.6vh;
-        width: 90%;
-        height: 61vh;
-    }
+    .icon img { width: 2.6vh; height: 2.6vh; object-fit: contain; }
 
-    @keyframes historyFadeIn {
-        0% {
-            transform: translateX(100%);
-        }
-        100% {
-            transform: translateX(0%);
-        }
-    }
+    .text { min-width: 0; padding-right: 1.4vh; }
+    .title { font-family: var(--font); font-weight: 600; font-size: 1.48vh; color: #fff; margin-bottom: .28vh; }
 
-    .laptop-notifications-history::-webkit-scrollbar,
-    .laptop-notifications::-webkit-scrollbar {
-        display: none;
-    }
+    .close { position: absolute; top: 1vh; right: 1vh; font-size: 1.2vh; color: rgba(255, 255, 255, .55); cursor: pointer; }
+    .close:hover { color: #fff; }
 </style>

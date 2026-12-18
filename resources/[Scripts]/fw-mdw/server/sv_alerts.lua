@@ -312,6 +312,11 @@ end)
 --     }, false, false, false)
 -- end)
 
+-- Server-only (not a net event): medical down/died alerts from fw-medical.
+AddEventHandler("fw-mdw:Server:MedicalAlert", function(Data, HighPrio)
+    AddAlert(Data, false, HighPrio, true)
+end)
+
 RegisterNetEvent("fw-mdw:Server:SendAlert:Dead")
 AddEventHandler("fw-mdw:Server:SendAlert:Dead", function(Coords, StreetName)
     local Source = source

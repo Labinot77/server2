@@ -177,7 +177,7 @@ Config.Menu = {
                 return true
             end
         end,
-        SubMenus = {"ambulance:heal", "ambulance:revive", "police:tablet", "ambulance:blood", "ambulance:dna", "police:dispatch"}
+        SubMenus = {"ambulance:inspect", "ambulance:inspectself", "police:tablet", "ambulance:blood", "ambulance:dna", "police:dispatch"}
     },
     {
         Id = "vehicle",
@@ -389,15 +389,6 @@ Config.Menu = {
     --     SubMenus = {"vehicle:extra", "vehicle:extra2", "vehicle:extra3", "vehicle:extra4", "vehicle:extra5", "vehicle:extra6", "vehicle:extra7", "vehicle:extra8", "vehicle:extra9", "vehicle:extra10", "vehicle:extra11", "vehicle:extra12"}
     -- },
     {
-        Id = "toggle-clothes",
-        Title = "Toggle Clothing",
-        Icon = "#global-shirt",
-        Enabled = function()
-            return true
-        end,
-        SubMenus = {"clothes:pants", "clothes:shirt", "clothes:shoes", "clothes:vest", "clothes:visor", "clothes:bag", "clothes:gloves", "clothes:neck"}
-    },
-    {
         Id = "police-closed-compartment",
         Title = "Closed Compartment",
         Icon = "#police-rack",
@@ -588,6 +579,18 @@ Config.SubMenus = {
         Event = "fw-prison:Client:CheckInmateInformation"
     },
 
+    ['ambulance:inspect'] = {
+        Title = "Inspect Health",
+        Icon = "#ambulance-action-heal",
+        Close = true,
+        Event = "fw-medical:Client:Medic:Inspect"
+    },
+    ['ambulance:inspectself'] = {
+        Title = "Inspect Self",
+        Icon = "#ambulance-action-heal",
+        Close = true,
+        Event = "fw-medical:Client:Medic:InspectSelf"
+    },
     ['ambulance:heal'] = {
         Title = "Heal",
         Icon = "#ambulance-action-heal",

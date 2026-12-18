@@ -13,6 +13,7 @@ files {
 shared_scripts {
     "config.lua",
     "locale.lua",
+    "shared/**/*",
 }
 
 client_scripts {

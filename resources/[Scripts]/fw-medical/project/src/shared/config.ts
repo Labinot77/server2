@@ -5,11 +5,9 @@ export const Config: any = {
     AdrenalineTimer: 10, // Amount of seconds of adrenaline effect.
     MedicalFee: 125,
     FeeMultiplier: 2.0, // If checked in dead, multiply by x (must be above 1.0)
-    RespawnTimer: 300,
-    MinorTimer: 60,
-    EnableGovTimer: true, // Use MinorTimer instead of RespawnTimer for gov employees (pd/ems).
-    OxyBloodThreshold: 65, // If 1-100 number is generated above this value, it will not bleed for that time.
-    RagdollBones: [ 'LLEG', 'RLEG', 'LFOOT', 'RFOOT' ],
+    OxyBloodThreshold: 65, // While on oxy, a 1-100 roll above this skips a bleed tick.
+    CheckInRange: 30.0, // Max distance from a hospital center to check in.
+    BedHealTime: 10000, // ms in bed before getting up.
     VehicleCerts: {
         emsspeedo: 'SPEEDO',
         emstau: 'TAURUS',

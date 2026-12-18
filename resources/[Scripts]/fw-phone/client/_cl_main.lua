@@ -273,7 +273,7 @@ function OpenPhone(IsPressed, IsBurner)
     IsPhoneOpen = true
     exports['fw-ui']:SendUIMessage("Hud", "SetPhoneOpen", true)
     exports['fw-hud']:SetHudBlocked('vehicle')
-    local HasVPN = exports['fw-inventory']:HasEnoughOfItem('vpn', 1) and PlayerData.job.name ~= 'police'
+    local HasVPN = exports['fw-laptop']:HasVPN() and PlayerData.job.name ~= 'police'
     local HasRacingUsb, HasPDRacingUsb, RacingAlias = table.unpack(exports['fw-racing']:HasRacingUsb())
 
     local DisableMovement = exports['fw-hud']:GetPreferenceById('Phone.DisableMovement')

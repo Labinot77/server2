@@ -1,416 +1,225 @@
-import type { Injury } from "../../shared/types";
-import { Thread } from "../../shared/classes/thread";
-import { Config } from "../../shared/config";
-import { DrawTxt, FW, GetHospitalBed, InBed, SaveHealth } from "../client";
+import { InjuryConfig as C, DownState } from "../../shared/injuries";
+import { _L } from "../../shared/locale";
 import { Delay, exp } from "../../shared/utils";
-import { LoadAnimDict } from "../utils";
-import { ClearBoneDamage, ResetBleeding } from "./wounds";
-const DeathThread = new Thread("tick", 100);
-const AnimThread = new Thread("tick", 800);
-const ControlsThread = new Thread("tick", 4);
-let IsEventActive = false;
-let handlingDeath = false;
-DeathThread.start();
+import { FW, GetHospitalBed, InBed, SaveHealth } from "../client";
+import { State, Nui, LoadDict } from "../state";
+import { ResetLastHealth } from "./wounds";
 
-const InjuryList: { [key: number]: Injury } = {
-    [-1327835241]: { Id: "WEAPON_HUNTINGRIFLE",          IsMinor: false },
-    [729709444]:   { Id: "WEAPON_EMPGUN",                IsMinor: false },
-    [1284630847]:  { Id: "WEAPON_REMINGTON",             IsMinor: false },
-    [1482613441]:  { Id: "WEAPON_EXPEDITE",              IsMinor: false },
-    [1711016281]:  { Id: "WEAPON_RUBBERSLUG",            IsMinor: false },
-    [1192676223]:  { Id: "WEAPON_M4",                    IsMinor: false },
-    [1557464852]:  { Id: "WEAPON_SCAR",                  IsMinor: false },
-    [65585768]:    { Id: "WEAPON_GROZA",                 IsMinor: false },
-    [562051835]:   { Id: "WEAPON_M70",                   IsMinor: false },
-    [-2093904652]: { Id: "WEAPON_AK47",                  IsMinor: false },
-    [-1510913797]: { Id: "WEAPON_AK74",                  IsMinor: false },
-    [1744364559]:  { Id: "WEAPON_RPK",                   IsMinor: false },
-    [506038341]:   { Id: "WEAPON_MPX",                   IsMinor: false },
-    [-84807383]:   { Id: "WEAPON_DRACO",                 IsMinor: false },
-    [-634552258]:  { Id: "WEAPON_MP5",                   IsMinor: false },
-    [1861495241]:  { Id: "WEAPON_MP7",                   IsMinor: false },
-    [199456042]:   { Id: "WEAPON_MAC10",                 IsMinor: false },
-    [734278471]:   { Id: "WEAPON_UZI",                   IsMinor: false },
-    [-353394660]:  { Id: "WEAPON_COLT",                  IsMinor: false },
-    [-913164776]:  { Id: "WEAPON_BERETTA",               IsMinor: false },
-    [-1468825014]: { Id: "WEAPON_PYTHON",                IsMinor: false },
-    [1449174232]:  { Id: "WEAPON_DIAMOND",               IsMinor: false },
-    [-771403250]:  { Id: "WEAPON_HEAVYPISTOL",           IsMinor: false },
-    [-120179019]:  { Id: "WEAPON_GLOCK",                 IsMinor: false },
-    [-1643818590]: { Id: "WEAPON_FN57",                  IsMinor: false },
-    [-1492716787]: { Id: "WEAPON_FN502",                 IsMinor: false },
-    [1303514201]:  { Id: "WEAPON_GLOCK18C",              IsMinor: false },
-    [-820634585]:  { Id: "WEAPON_TASER",                 IsMinor: false },
-    [959234284]:   { Id: "WEAPON_PAINTBALL",             IsMinor: true },
-    [-1239161099]: { Id: "WEAPON_KATANA",                IsMinor: true },
-    [-1786099057]: { Id: "WEAPON_BAT",                   IsMinor: true },
-    [1923739240]:  { Id: "WEAPON_SLEDGEHAM",             IsMinor: true },
-    [-1951375401]: { Id: "WEAPON_FLASHLIGHT",            IsMinor: true },
-    [1737195953]:  { Id: "WEAPON_NIGHTSTICK",            IsMinor: true },
-    [-538741184]:  { Id: "WEAPON_SWITCHBLADE",           IsMinor: false },
-    [-262696221]:  { Id: "WEAPON_SHIV",                  IsMinor: false },
-    [-1024456158]: { Id: "WEAPON_BATS",                  IsMinor: false },
-    [-828058162]:  { Id: "WEAPON_SHOE",                  IsMinor: true },
-    [181559993]:   { Id: "weapon_banana",                IsMinor: true },
-    [-1813897027]: { Id: "WEAPON_GRENADE",               IsMinor: false },
-    [741814745]:   { Id: "WEAPON_STICKYBOMB",            IsMinor: false },
-    [465894841]:   { Id: "WEAPON_PISTOLXM3",             IsMinor: false },
-    [-135142818]:  { Id: "WEAPON_ACIDPACKAGE",           IsMinor: false },
-    [1703483498]:  { Id: "WEAPON_CANDYCANE",             IsMinor: true },
-    [1064738331]:  { Id: "WEAPON_BRICK",                 IsMinor: true },
-    [-1569615261]: { Id: "WEAPON_UNARMED",               IsMinor: true },
-    [-100946242]:  { Id: "WEAPON_ANIMAL",                IsMinor: true },
-    [148160082]:   { Id: "WEAPON_COUGAR",                IsMinor: false },
-    [-1716189206]: { Id: "WEAPON_KNIFE",                 IsMinor: false },
-    [1317494643]:  { Id: "WEAPON_HAMMER",                IsMinor: true },
-    [1141786504]:  { Id: "WEAPON_GOLFCLUB",              IsMinor: true },
-    [-2067956739]: { Id: "WEAPON_CROWBAR",               IsMinor: true },
-    [419712736]:   { Id: "WEAPON_WRENCH",                IsMinor: true },
-    [453432689]:   { Id: "WEAPON_PISTOL",                IsMinor: false },
-    [1593441988]:  { Id: "WEAPON_COMBATPISTOL",          IsMinor: false },
-    [584646201]:   { Id: "WEAPON_APPISTOL",              IsMinor: false },
-    [-1716589765]: { Id: "WEAPON_PISTOL50",              IsMinor: false },
-    [324215364]:   { Id: "WEAPON_MICROSMG",              IsMinor: false },
-    [736523883]:   { Id: "WEAPON_SMG",                   IsMinor: false },
-    [-270015777]:  { Id: "WEAPON_ASSAULTSMG",            IsMinor: false },
-    [-1074790547]: { Id: "WEAPON_ASSAULTRIFLE",          IsMinor: false },
-    [-2084633992]: { Id: "WEAPON_CARBINERIFLE",          IsMinor: false },
-    [-1357824103]: { Id: "WEAPON_ADVANCEDRIFLE",         IsMinor: false },
-    [-1660422300]: { Id: "WEAPON_MG",                    IsMinor: false },
-    [2144741730]:  { Id: "WEAPON_COMBATMG",              IsMinor: false },
-    [487013001]:   { Id: "WEAPON_PUMPSHOTGUN",           IsMinor: false },
-    [2017895192]:  { Id: "WEAPON_SAWNOFFSHOTGUN",        IsMinor: false },
-    [-494615257]:  { Id: "WEAPON_ASSAULTSHOTGUN",        IsMinor: false },
-    [-1654528753]: { Id: "WEAPON_BULLPUPSHOTGUN",        IsMinor: false },
-    [911657153]:   { Id: "WEAPON_STUNGUN",               IsMinor: true },
-    [100416529]:   { Id: "WEAPON_SNIPERRIFLE",           IsMinor: false },
-    [205991906]:   { Id: "WEAPON_HEAVYSNIPER",           IsMinor: false },
-    [856002082]:   { Id: "WEAPON_REMOTESNIPER",          IsMinor: false },
-    [-1568386805]: { Id: "WEAPON_GRENADELAUNCHER",       IsMinor: false },
-    [1305664598]:  { Id: "WEAPON_GRENADELAUNCHER_SMOKE", IsMinor: false },
-    [-1312131151]: { Id: "WEAPON_RPG",                   IsMinor: false },
-    [1752584910]:  { Id: "WEAPON_STINGER",               IsMinor: false },
-    [1119849093]:  { Id: "WEAPON_MINIGUN",               IsMinor: false },
-    [-37975472]:   { Id: "WEAPON_SMOKEGRENADE",          IsMinor: false },
-    [-1600701090]: { Id: "WEAPON_BZGAS",                 IsMinor: true },
-    [615608432]:   { Id: "WEAPON_MOLOTOV",               IsMinor: false },
-    [101631238]:   { Id: "WEAPON_FIREEXTINGUISHER",      IsMinor: false },
-    [883325847]:   { Id: "WEAPON_PETROLCAN",             IsMinor: false },
-    [1233104067]:  { Id: "WEAPON_FLARE",                 IsMinor: false },
-    [1223143800]:  { Id: "WEAPON_BARBED_WIRE",           IsMinor: false },
-    [-10959621]:   { Id: "WEAPON_DROWNING",              IsMinor: false },
-    [1936677264]:  { Id: "WEAPON_DROWNING_IN_VEHICLE",   IsMinor: false },
-    [-1955384325]: { Id: "WEAPON_BLEEDING",              IsMinor: false },
-    [-1833087301]: { Id: "WEAPON_ELECTRIC_FENCE",        IsMinor: true },
-    [539292904]:   { Id: "WEAPON_EXPLOSION",             IsMinor: false },
-    [-842959696]:  { Id: "WEAPON_FALL",                  IsMinor: false },
-    [910830060]:   { Id: "WEAPON_EXHAUSTION",            IsMinor: true },
-    [-868994466]:  { Id: "WEAPON_HIT_BY_WATER_CANNON",   IsMinor: false },
-    [133987706]:   { Id: "WEAPON_RAMMED_BY_CAR",         IsMinor: true },
-    [-1553120962]: { Id: "WEAPON_RUN_OVER_BY_CAR",       IsMinor: false },
-    [341774354]:   { Id: "WEAPON_HELI_CRASH",            IsMinor: false },
-    [-544306709]:  { Id: "WEAPON_FIRE",                  IsMinor: false },
-    [4024951519]:  { Id: "WEAPON_ASSAULTSMG",            IsMinor: false },
-    [1627465347]:  { Id: "WEAPON_GUSENBERG",             IsMinor: false },
-    [171789620]:   { Id: "WEAPON_COMBATPDW",             IsMinor: false },
-    [984333226]:   { Id: "WEAPON_HEAVYSHOTGUN",          IsMinor: false },
-    [317205821]:   { Id: "WEAPON_AUTOSHOTGUN",           IsMinor: false },
-    [2640438543]:  { Id: "WEAPON_BULLPUPSHOTGUN",        IsMinor: false },
-    [3800352039]:  { Id: "WEAPON_ASSAULTSHOTGUN",        IsMinor: false },
-    [2132975508]:  { Id: "WEAPON_BULLPUPRIFLE",          IsMinor: false },
-    [3220176749]:  { Id: "WEAPON_ASSAULTRIFLE",          IsMinor: false },
-    [3219281620]:  { Id: "WEAPON_PISTOL_MK2",            IsMinor: false },
-}
+export let Dead = false;     // true while incapacitated or dead (legacy name)
+export let IsMinor = false;  // true while incapacitated (legacy name)
 
-export let Dead: boolean = false;
-export let IsMinor: boolean = false;
+let Handling = false, IsEventActive = false, EndsAt = 0, DownTick = 0, BleedEvidence = 0;
+const FullHealth = 200;
 
-let LastDamageTaken: { DamageHash: number, Source: number, Melee: boolean } = {
-    DamageHash: 0,
-    Source: -1,
-    Melee: false,
+const CarAnim: [string, string] = ['random@crash_rescue@car_death@std_car', 'loop'];
+const DeadAnim: [string, string] = ['dead', 'dead_d'];
+const CrawlFwd: [string, string] = ['move_crawl', 'onfront_fwd'];
+const CrawlBwd: [string, string] = ['move_crawl', 'onfront_bwd'];
+
+const Playing = (Ped: number, [D, N]: [string, string]) => IsEntityPlayingAnim(Ped, D, N, 3);
+const Play = async (Ped: number, [D, N]: [string, string], Flag = 1) => {
+    await LoadDict(D);
+    TaskPlayAnim(Ped, D, N, 8.0, -8.0, -1, Flag, 0, false, false, false);
 };
 
-DeathThread.addHook('active', () => {
-    const PlayerPed = PlayerPedId();
+// ---------- Going down ----------
 
-    if (!IsEntityDead(PlayerPed)) return;
+const Resurrect = async () => {
+    const Ped = PlayerPedId();
+    await Delay(300);
+    while (GetEntitySpeed(PlayerPedId()) > 0.5) await Delay(10);
 
-    emit("fw-inventory:Client:ResetWeapon");
+    const Vehicle = GetVehiclePedIsIn(Ped, false);
+    let Seat = -1;
+    if (Vehicle) for (let i = -1; i < GetVehicleModelNumberOfSeats(GetEntityModel(Vehicle)); i++) if (GetPedInVehicleSeat(Vehicle, i) == Ped) Seat = i;
 
-    let DeathHash = GetPedCauseOfDeath(PlayerPed);
-    if (!DeathHash || DeathHash == 0) DeathHash = LastDamageTaken.DamageHash;
-    
-    let DeathSource = GetPedSourceOfDeath(PlayerPed);
-    if (!DeathSource || DeathSource == 0) DeathSource = LastDamageTaken.Source;
-
-    IsMinor = IsDeathCauseMinor(DeathHash);
-
-    HandleDeath(DeathSource);
-
-    if (!Dead) {
-        const Coords = GetEntityCoords(PlayerPedId(), false);
-        Dead = true;
-
-        let KillerName: string | number = DeathSource;
-        if (NetworkGetPlayerIndexFromPed(DeathSource)) {
-            KillerName = GetPlayerName(NetworkGetPlayerIndexFromPed(DeathSource));
-        }
-
-        const PlayerData = FW.Functions.GetPlayerData();
-        emitNet("fw-logs:Server:Log", "ems", "Player Died", `User: [${PlayerData.source}] - ${PlayerData.citizenid} - ${PlayerData.charinfo.firstname} ${PlayerData.charinfo.lastname}\nCause Hash: ${DeathHash}\nKiller Source: ${KillerName}`)
-
-        emit('fw-phone:Client:ClosePhone')
-        emit('fw-inventory:Client:CloseInventory')
-        emit('fw-menu:client:force:close')
-
-        StartDeathTimer();
-        emitNet("fw-medical:Server:SetDeathState", true)
-
-        if (!exp['fw-arcade'].IsInTDM() && ((IsEntityAPed(DeathSource) && IsPedAPlayer(DeathSource) && DeathSource != PlayerPed) || !IsMinor)) {
-            const PlayerData = FW.Functions.GetPlayerData()
-            if (PlayerData.job.name == 'police' || PlayerData.job.name == 'doc' || PlayerData.job.name == 'ems') {
-                const Info = {
-                    Firstname: PlayerData.charinfo.firstname,
-                    Lastname: PlayerData.charinfo.lastname,
-                    Callsign: PlayerData.metadata.callsign
-                };
-
-                emitNet('fw-mdw:Server:SendAlert:OfficerDown', {x: Coords[0], y: Coords[1], z: Coords[2]}, FW.Functions.GetStreetLabel(), Info, 2)
-            } else {
-                emitNet("fw-mdw:Server:SendAlert:Dead", {x: Coords[0], y: Coords[1], z: Coords[2]}, FW.Functions.GetStreetLabel());
-            }
-        };
-    };
-});
-
-AnimThread.addHook('active', async () => {
-    const InVehicle = IsPedSittingInAnyVehicle(PlayerPedId());
-    if (IsPedRagdoll(PlayerPedId())) return;
-
-    const IsCarried = exp['fw-misc'].IsCarried();
-
-    if (InVehicle && !IsEntityPlayingAnim(PlayerPedId(), "random@crash_rescue@car_death@std_car", "loop", 3)) {
-        await LoadAnimDict("random@crash_rescue@car_death@std_car");
-        TaskPlayAnim(PlayerPedId(), "random@crash_rescue@car_death@std_car", "loop", 8, -8, -1, 1, 0, false, false, false);
-    } else if (!InVehicle && !IsCarried && !IsPlayingDeadAnim() && !IsPedFalling(PlayerPedId())) {
-        const [Dict, Name] = IsMinor ? ["mini@cpr@char_b@cpr_def", "cpr_pumpchest_idle"] : ["dead", "dead_d"]
-        await LoadAnimDict(Dict);
-        TaskPlayAnim(PlayerPedId(), Dict, Name, 8, -8, -1, 1, 0, false, false, false);
-    };
-});
-
-AnimThread.addHook("afterStop", () => {
-    const InVehicle = IsPedSittingInAnyVehicle(PlayerPedId());
-    const [Dict, Name] = InVehicle ? ["random@crash_rescue@car_death@std_car", "loop"] : (IsMinor ? ["mini@cpr@char_b@cpr_def", "cpr_pumpchest_idle"] : ["dead", "dead_d"])
-    StopAnimTask(PlayerPedId(), Dict, Name, 99.0);
-})
-
-ControlsThread.addHook("active", () => {
-    DisableInputGroup(0);
-    DisableInputGroup(1);
-    DisableInputGroup(2);
-    DisableControlAction(1, 19, true);
-    DisableControlAction(0, 34, true);
-    DisableControlAction(0, 9, true);
-    DisableControlAction(0, 32, true);
-    DisableControlAction(0, 8, true);
-    DisableControlAction(2, 31, true);
-    DisableControlAction(2, 32, true);
-    DisableControlAction(1, 33, true);
-    DisableControlAction(1, 34, true);
-    DisableControlAction(1, 35, true);
-    DisableControlAction(1, 21, true);  // space
-    DisableControlAction(1, 22, true);  // space
-    DisableControlAction(1, 23, true);  // F
-    DisableControlAction(1, 24, true);  // F
-    DisableControlAction(1, 25, true);  // F
-    DisableControlAction(1, 106, true); // VehicleMouseControlOverride
-    DisableControlAction(1, 140, true); // Disables Melee Actions
-    DisableControlAction(1, 141, true); // Disables Melee Actions
-    DisableControlAction(1, 142, true); // Disables Melee Actions 
-    DisableControlAction(1, 37, true); // Disables INPUT_SELECT_WEAPON (tab) Actions
-    DisablePlayerFiring(PlayerPedId(), true); // Disable weapon firing
-    SetPedCanRagdoll(PlayerPedId(), false);
-
-    const Vehicle = GetVehiclePedIsIn(PlayerPedId(), false);
-    if (Vehicle && GetPedInVehicleSeat(Vehicle, -1) == PlayerPedId()) {
-        SetVehicleUndriveable(Vehicle, true)
-    }
-})
-
-ControlsThread.addHook("afterStop", () => {
-    DisablePlayerFiring(PlayerPedId(), false);
-    SetPedCanRagdoll(PlayerPedId(), true);
-})
-
-const IsPlayingDeadAnim = () => {
-    return IsEntityPlayingAnim(PlayerPedId(), "dead", "dead_d", 3) || IsEntityPlayingAnim(PlayerPedId(), "mini@cpr@char_b@cpr_def", "cpr_pumpchest_idle", 3)
-};
-
-const IsDeathCauseMinor = (DeathHash: number) => {
-    if (!InjuryList[DeathHash]) return false;
-    return InjuryList[DeathHash].IsMinor;
-};
-
-const IsGov = (): boolean => {
-    const PlayerData = FW.Functions.GetPlayerData();
-    return (PlayerData.job.name == 'police' || PlayerData.job.name == 'ems') && PlayerData.job.onduty;
-};
-
-const HandleDeath = async (DeathSource: number) => {
-    if (handlingDeath) return;
-    if (!ControlsThread.running) ControlsThread.start();
-
-    handlingDeath = true;
-
-    await Delay(300);// death animation yeet.
-
-    // Wait for ragdoll to stop
-    while (GetEntitySpeed(PlayerPedId()) > 0.5) {
-        await Delay(1)
-    };
-
-    // Get player vehicle seat, if in a vehicle.
-    let Vehicle = GetVehiclePedIsIn(PlayerPedId(), false);
-    let Seat = 0;
-
-    if (Vehicle && DoesEntityExist(Vehicle)) {
-        const Model = GetEntityModel(Vehicle);
-        for (let i = -1; i < GetVehicleModelNumberOfSeats(Model); i++) {
-            if (GetPedInVehicleSeat(Vehicle, i) == PlayerPedId()) {
-                Seat = i;
-            };
-        };
-    };
-
-    const [x, y, z] = GetEntityCoords(PlayerPedId(), true);
-    NetworkResurrectLocalPlayer(x, y, z, 0, true, false);
-
+    const [x, y, z] = GetEntityCoords(Ped, true);
+    NetworkResurrectLocalPlayer(x, y, z, GetEntityHeading(Ped), true, false);
     await Delay(100);
-
     if (Vehicle) TaskWarpPedIntoVehicle(PlayerPedId(), Vehicle, Seat);
 
-    SetEntityInvincible(PlayerPedId(), true);
-    SetEntityHealth(PlayerPedId(), GetEntityMaxHealth(PlayerPedId()));
-
-    if (!AnimThread.running) AnimThread.start();
-    emit('fw-medical:Client:PlayerDied', GetPlayerServerId(NetworkGetPlayerIndexFromPed(DeathSource)))
-
-    handlingDeath = false;
+    SetEntityHealth(PlayerPedId(), FullHealth);
+    ResetLastHealth();
 };
 
-const StartDeathTimer = async () => {
-    let Timer = (IsGov() || IsMinor) ? Config.MinorTimer : Config.RespawnTimer;
-    let PressTimer = 5;
-    let BleedTime = 0;
+const Timer = (S: DownState) => (IsEventActive && S == 'dead' ? C.EventDeadTime : S == 'dead' ? C.DeadTime : C.IncapacitatedTime) * 1000;
 
-    if (IsEventActive) Timer = 60;
+const EnterState = async (S: DownState, Opts: { restore?: boolean; endsIn?: number; died?: boolean } = {}) => {
+    const FirstDown = State.down == 'alive';
+    State.down = S;
+    Dead = true;
+    IsMinor = S == 'incapacitated';
+    EndsAt = GetGameTimer() + (Opts.endsIn ?? Timer(S));
 
-    while (Dead) {
-        if (!InBed) {
-            if (Timer > 0) {
-                Timer--;
-                if (IsMinor) {
-                    DrawTxt(true, `BEWUSTELOOS: ~r~${Timer}~w~ SECONDEN OVER`);
-                } else {
-                    DrawTxt(true, `DOOD: ~r~${Timer}~w~ SECONDEN OVER`);
-                }
-            } else {
-                if (IsEventActive) {
-                    DrawTxt(true, `HOUDT ~r~E~w~ (${PressTimer}) INGEDRUKT OM ~r~OP TE STAAN~w~`);
-                } else {
-                    if (IsMinor) {
-                        DrawTxt(true, `HOUDT ~r~E~w~ (${PressTimer}) INGEDRUKT OM ~r~OP TE STAAN~w~`);
-                    } else {
-                        DrawTxt(true, `HOUDT ~r~E~w~ (${PressTimer}) INGEDRUKT OM TE ~r~RESPAWNEN~w~ OF WACHT OP ~r~EMS~w~`);
-                    }
-                }
-            };
-    
-            if (Timer == 0 && IsControlPressed(0, 38)) {
-                PressTimer--;
-    
-                if (PressTimer < 0) {
-                    if (IsEventActive) {
-                        IsMinor = false;
-                        RevivePlayer(false);
-                        emit("fw-events:Client:RespawnAsZombie")
-                    } else {
-                        if (IsMinor) {
-                            RevivePlayer(true);
-                        } else {
-                            FW.TriggerServer("fw-medical:Server:ClearInventory")
-                            GetHospitalBed();
-                        };
-                    }
-                };
-            } else {
-                PressTimer = 5;
-            };
-        };
+    if (FirstDown) {
+        emit('fw-inventory:Client:ResetWeapon');
+        emit('fw-phone:Client:ClosePhone');
+        emit('fw-inventory:Client:CloseInventory');
+        emit('fw-menu:client:force:close');
 
-        BleedTime++;
-        if (BleedTime >= 30) {
-            BleedTime = 0;
-            if (!exp['fw-arcade'].IsInTDM()) {
-                emitNet("fw-police:Server:CreateEvidence", "Blood");
-            };
+        const Attacker = State.lastAttacker;
+        const Killer = Attacker && IsPedAPlayer(Attacker) ? GetPlayerServerId(NetworkGetPlayerIndexFromPed(Attacker)) : 0;
+        emit('fw-medical:Client:PlayerDied', Killer);
+    }
+
+    if (!Opts.restore) FW.TriggerServer('fw-medical:Server:SetDownState', S, { street: FW.Functions.GetStreetLabel(), silent: exp['fw-arcade'].IsInTDM() });
+
+    if (Opts.died || Opts.restore) {
+        Handling = true;
+        await Resurrect();
+        Handling = false;
+    }
+
+    SetEntityInvincible(PlayerPedId(), S == 'dead');
+    SetPedCanRagdoll(PlayerPedId(), false);
+    StartDownLoop();
+};
+
+// Watches for death, headshots and extra damage while incapacitated.
+setInterval(() => {
+    if (Handling || InBed) return;
+    const Ped = PlayerPedId();
+
+    if (!IsEntityDead(Ped)) {
+        if (State.down == 'incapacitated' && GetEntityHealth(Ped) <= FullHealth - C.IncapDamageToDie) EnterState('dead');
+        return;
+    }
+
+    const Hit = State.lastHit;
+    const Headshot = C.HeadshotInstantDeath && Hit.part == 'HEAD' && Hit.type == 'bullet' && GetGameTimer() - Hit.at < 2000;
+    if (State.down == 'alive') EnterState(Headshot ? 'dead' : 'incapacitated', { died: true });
+    else EnterState('dead', { died: true });
+}, 100);
+
+// ---------- While down ----------
+
+const CombatControls = [24, 25, 37, 44, 45, 47, 58, 140, 141, 142, 143, 257, 263, 264, 21, 22, 23, 75, 36, 106];
+const MoveControls = [30, 31, 32, 33, 34, 35];
+
+const Pad = (N: number) => String(Math.floor(N)).padStart(2, '0');
+const Clock = (Ms: number) => `${Pad(Ms / 60000)}:${Pad((Ms / 1000) % 60)}`;
+
+const Banner = () => {
+    const Left = Math.max(0, EndsAt - GetGameTimer());
+    const IsDead = State.down == 'dead';
+    Nui('banner', {
+        visible: !InBed,
+        dead: IsDead,
+        title: _L(IsDead ? 'title_dead' : 'title_incapacitated'),
+        sub: _L('banner_sub'),
+        timer: Clock(Left),
+        hint: IsDead && Left <= 0 ? (IsEventActive ? _L('respawn_hint_event') : _L('respawn_hint', C.RespawnFee)) : '',
+    });
+};
+
+let Respawning = false;
+const Respawn = async () => {
+    if (Respawning) return;
+    Respawning = true;
+    if (IsEventActive) {
+        await RevivePlayer(false, FullHealth);
+        emit('fw-events:Client:RespawnAsZombie');
+    } else if (await FW.SendCallback('fw-medical:Server:Respawn')) {
+        await GetHospitalBed();
+    }
+    Respawning = false;
+};
+
+const Crawl = (Ped: number) => {
+    const Fwd = IsDisabledControlPressed(0, 32), Bwd = IsDisabledControlPressed(0, 33);
+    if (IsDisabledControlPressed(0, 34)) SetEntityHeading(Ped, GetEntityHeading(Ped) + 1.2);
+    if (IsDisabledControlPressed(0, 35)) SetEntityHeading(Ped, GetEntityHeading(Ped) - 1.2);
+
+    const Anim = Bwd && !Fwd ? CrawlBwd : CrawlFwd;
+    if (!Playing(Ped, Anim)) Play(Ped, Anim);
+    SetEntityAnimSpeed(Ped, Anim[0], Anim[1], Fwd || Bwd ? C.CrawlSpeed : 0.0);
+};
+
+const StartDownLoop = () => {
+    if (DownTick) return;
+    let NextBanner = 0, NextAnim = 0;
+
+    DownTick = setTick(() => {
+        const Ped = PlayerPedId(), Now = GetGameTimer();
+        const Vehicle = GetVehiclePedIsIn(Ped, false);
+        const Carried = exp['fw-misc'].IsCarried();
+
+        for (const Ctrl of CombatControls) DisableControlAction(0, Ctrl, true);
+        for (const Ctrl of MoveControls) DisableControlAction(0, Ctrl, true);
+        DisableControlAction(0, 38, true);
+        DisablePlayerFiring(PlayerId(), true);
+        if (Vehicle && GetPedInVehicleSeat(Vehicle, -1) == Ped) SetVehicleUndriveable(Vehicle, true);
+
+        // Incapacitated runs out -> dead
+        if (State.down == 'incapacitated' && Now >= EndsAt) EnterState('dead');
+
+        if (State.down == 'dead' && Now >= EndsAt && IsDisabledControlJustPressed(0, 38)) Respawn();
+
+        if (State.down == 'incapacitated' && !Vehicle && !Carried && !IsPedRagdoll(Ped)) Crawl(Ped);
+
+        if (Now >= NextAnim) {
+            NextAnim = Now + 800;
+            if (Vehicle && !Playing(Ped, CarAnim)) Play(Ped, CarAnim);
+            else if (!Vehicle && !Carried && State.down == 'dead' && !Playing(Ped, DeadAnim) && !IsPedFalling(Ped)) Play(Ped, DeadAnim);
         }
 
-        await Delay(1000);
-    };
+        if (Now >= NextBanner) {
+            NextBanner = Now + 250;
+            Banner();
+            if (++BleedEvidence >= 120) { // ~30s
+                BleedEvidence = 0;
+                if (!exp['fw-arcade'].IsInTDM()) emitNet('fw-police:Server:CreateEvidence', 'Blood');
+            }
+        }
+    });
 };
 
-export const RevivePlayer = async (PlayAnimation: boolean = false) => {
-    SetEntityInvincible(PlayerPedId(), false);
-    SetEntityHealth(PlayerPedId(), GetEntityMaxHealth(PlayerPedId()));
-    ClearPedBloodDamage(PlayerPedId());
-    AnimThread.stop();
-    ControlsThread.stop();
+const StopDownLoop = () => {
+    if (DownTick) clearTick(DownTick);
+    DownTick = 0;
+    Nui('banner', { visible: false });
+};
 
-    const InVehicle = IsPedSittingInAnyVehicle(PlayerPedId());
-    const [Dict, Name] = InVehicle ? ["random@crash_rescue@car_death@std_car", "loop"] : (IsMinor ? ["mini@cpr@char_b@cpr_def", "cpr_pumpchest_idle"] : ["dead", "dead_d"])
-    StopAnimTask(PlayerPedId(), Dict, Name, 99.0);
+// ---------- Revive ----------
 
-    DrawTxt(false, "");
+export const RevivePlayer = async (PlayAnimation = false, Health = FullHealth, FromServer = false) => {
+    const WasDown = State.down != 'alive';
+    StopDownLoop();
 
-    if (!IsMinor) {
-        ClearBoneDamage();
-        ResetBleeding();
-    }
+    const Ped = PlayerPedId();
+    SetEntityInvincible(Ped, false);
+    SetPedCanRagdoll(Ped, true);
+    DisablePlayerFiring(PlayerId(), false);
+    SetEntityHealth(Ped, Math.min(GetEntityMaxHealth(Ped), Health));
+    ClearPedBloodDamage(Ped);
+    for (const A of [CarAnim, DeadAnim, CrawlFwd, CrawlBwd]) StopAnimTask(Ped, A[0], A[1], 99.0);
+    ResetLastHealth();
 
     Dead = false;
     IsMinor = false;
+    State.down = 'alive';
 
-    FW.Functions.Notify("Je bent geholpen..");
-    emitNet("fw-medical:Server:SetDeathState", false)
+    // Local revives (arcade, events) tell the server; server revives already updated it.
+    if (WasDown && !FromServer) FW.TriggerServer('fw-medical:Server:SetDownState', 'alive');
     emit('fw-medical:Client:PlayerRevived');
 
-    if (PlayAnimation) {
-        await LoadAnimDict("random@crash_rescue@help_victim_up")
-        TaskPlayAnim(PlayerPedId(), "random@crash_rescue@help_victim_up", "helping_victim_to_feet_victim", 8.0, 1.0, -1, 49, 0, false, false, false)
-        await Delay(3000)
-        StopAnimTask(PlayerPedId(), "random@crash_rescue@help_victim_up", "helping_victim_to_feet_victim", 1.0)
-    };
+    if (PlayAnimation && !IsPedInAnyVehicle(Ped, false)) {
+        await Play(Ped, ['random@crash_rescue@help_victim_up', 'helping_victim_to_feet_victim'], 49);
+        await Delay(3000);
+        StopAnimTask(Ped, 'random@crash_rescue@help_victim_up', 'helping_victim_to_feet_victim', 1.0);
+    }
     SaveHealth();
 };
 
-on("DamageEvents:EntityDamaged", (Victim: number, Attacker: number, Weapon: number, IsMelee: boolean) => {
-    const PlayerPed = PlayerPedId();
-    if (Victim != PlayerPed) return;
+// Restore a down state after relog / resource restart.
+export const RestoreDown = (S: DownState, EndsIn: number) => {
+    if (S == 'alive' || State.down == S) return;
+    EnterState(S, { restore: true, endsIn: EndsIn });
+};
 
-    LastDamageTaken = {
-        DamageHash: Weapon,
-        Source: Attacker,
-        Melee: IsMelee
-    }
-});
+onNet('fw-medical:Client:ServerRevive', (Health: number) => RevivePlayer(true, Health, true));
+onNet('fw-medical:Client:Revive', () => RevivePlayer(false, FullHealth)); // legacy local revive (arcade)
+on('fw-events:Client:OnEventStart', () => { IsEventActive = true; });
 
-onNet("fw-medical:Client:Revive", RevivePlayer);
-
-on("fw-events:Client:OnEventStart", () => {
-    IsEventActive = true;
-})
-
-exp("GetDeathStatus", () => Dead);
+exp('GetDeathStatus', () => Dead);
+exp('GetDownState', () => State.down);

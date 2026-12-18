@@ -181,7 +181,7 @@ AddEventHandler("fw-inventory:Client:Cock", function()
     end
 
     local Job = FW.SendCallback("fw-jobmanager:Server:GetJobById", MyJob.CurrentJob)
-    if Job.VPNRequired and not exports['fw-inventory']:HasEnoughOfItem('vpn', 1) then
+    if Job.VPNRequired and not exports['fw-laptop']:HasVPN() then
         TriggerEvent('fw-jobmanager:Client:SignOut')
     end
 end)

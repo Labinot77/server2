@@ -1,7 +1,7 @@
 import { Config } from "../../shared/config";
 import { Delay, exp } from "../../shared/utils";
 import { FW } from "../client";
-import { Bleeding, ClearBoneDamage, HealBoneDamage, ResetBleeding } from "./wounds";
+import { ClearBoneDamage, HealBoneDamage } from "./wounds";
 
 export let OnOxy = false;
 export let OnAdrenaline = false;
@@ -28,18 +28,10 @@ onNet("fw-medical:Client:UsedHeal", async (ItemName: string) => {
 
     if (!Finished) return;
 
-    const DidRemove = await FW.SendCallback("FW:RemoveItem", ItemName, 1);
-    if (!DidRemove) return;
+    // The server consumes the item and updates the injury record.
+    if (!await FW.SendCallback("fw-medical:Server:SelfTreat", ItemName)) return;
 
-    await Delay(1500);
-
-    if (ItemName == 'ifak') {
-        ClearBoneDamage();
-    } else {
-        HealBoneDamage();
-    };
-
-    if (Bleeding) ResetBleeding();
+    HealBoneDamage();
 
     for (let i = 0; i < 6; i++) {
         await Delay(3500)

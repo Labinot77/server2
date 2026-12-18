@@ -1,27 +1,33 @@
 import type { HospitalBed } from "../shared/types";
+import type { InjuryRecord } from "../shared/injuries";
 import { Delay, exp } from "../shared/utils"
+import { _L } from "../shared/locale";
 export const FW = exp['fw-core'].GetCoreObject();
 
 import './zones';
 import './handlers/wounds';
+import './handlers/inspect';
+import './handlers/testpeds';
 import './handlers/interactions';
 import './handlers/medic';
 import './handlers/garage';
 
-import { Dead, IsMinor, RevivePlayer } from "./handlers/death";
+import { Dead, IsMinor, RevivePlayer, RestoreDown } from "./handlers/death";
 import { LoadAnimDict } from "./utils";
 import { Thread } from "../shared/classes/thread";
+import { State } from "./state";
 
 const HealthThread = new Thread("tick", 3000)
 
-onNet("FW:Client:OnPlayerLoaded", () => {
-    const PlayerData = FW.Functions.GetPlayerData();
-    if (PlayerData.metadata.isdead) SetEntityHealth(PlayerPedId(), 0);
-})
-
-export const DrawTxt = (Visible: boolean, Text?: string) => {
-    exp['fw-ui'].SendUIMessage("DeathText", "Set", { Visible, Text })
+// Pull persisted injuries (and a persisted down state) from the server.
+const LoadInjuries = async () => {
+    const Record: InjuryRecord | null = await FW.SendCallback("fw-medical:Server:LoadInjuries");
+    if (!Record) return;
+    emit("fw-medical:Client:SyncInjuries", Record);
+    RestoreDown(Record.state, Record.downEndsIn);
 };
+
+onNet("FW:Client:OnPlayerLoaded", LoadInjuries);
 
 export let InBed = false;
 
@@ -32,8 +38,11 @@ export const SaveHealth = () => {
 }
 HealthThread.addHook("active", SaveHealth);
 
-export const GetHospitalBed = async (Pay: boolean = false) => {
-    const Result: HospitalBed = await FW.SendCallback("fw-medical:Server:GetHospitalBed")
+let BedHeading = 0;
+
+export const GetHospitalBed = async () => {
+    const Result: HospitalBed | false = await FW.SendCallback("fw-medical:Server:GetHospitalBed")
+    if (!Result) return FW.Functions.Notify(_L("respawn_no_bed"), "error");
     InBed = true;
 
     DoScreenFadeOut(100);
@@ -50,36 +59,37 @@ export const GetHospitalBed = async (Pay: boolean = false) => {
     SetEntityCoords(PlayerPedId(), Result.Coords.x, Result.Coords.y, Result.Coords.z, false, false, false, false);
 
     const BedObject = GetClosestObjectOfType(Result.Coords.x, Result.Coords.y, Result.Coords.z, 5.0, Result.Model, false, false, false);
-    const Heading = GetEntityHeading(BedObject);
-    SetEntityHeading(PlayerPedId(), Heading);
+    BedHeading = GetEntityHeading(BedObject);
+    SetEntityHeading(PlayerPedId(), BedHeading);
 
     DoScreenFadeIn(100);
-
-    FW.TriggerServer("fw-medical:Server:PayMedicalFee", Dead)
 
     if (!Dead) {
         await LoadAnimDict('dead');
         TaskPlayAnim(PlayerPedId(), 'dead', 'dead_c', 8, -8, -1, 1, 0, false, false, false);
     };
-
-    setTimeout(async () => {
-        await LoadAnimDict('switch@franklin@bed');
-        InBed = false;
-        RevivePlayer();
-
-        SetEntityHeading(PlayerPedId(), Heading - 90.0);
-        TaskPlayAnim(PlayerPedId(), 'switch@franklin@bed', 'sleep_getup_rubeyes', 100.0, 1.0, -1, 8, -1, false, false, false);
-        await Delay(5000)
-        StopAnimTask(PlayerPedId(), 'switch@franklin@bed', 'sleep_getup_rubeyes', 99.0)
-    }, 10000);
 };
-onNet("fw-medical:Client:CheckIn", GetHospitalBed);
+
+// The server heals the bed patient after Config.BedHealTime.
+onNet("fw-medical:Client:BedHealed", async () => {
+    await LoadAnimDict('switch@franklin@bed');
+    InBed = false;
+    await RevivePlayer(false, 200, true);
+    StopAnimTask(PlayerPedId(), 'dead', 'dead_c', 99.0);
+
+    SetEntityHeading(PlayerPedId(), BedHeading - 90.0);
+    TaskPlayAnim(PlayerPedId(), 'switch@franklin@bed', 'sleep_getup_rubeyes', 100.0, 1.0, -1, 8, -1, false, false, false);
+    await Delay(5000)
+    StopAnimTask(PlayerPedId(), 'switch@franklin@bed', 'sleep_getup_rubeyes', 99.0)
+});
+onNet("fw-medical:Client:CheckIn", () => GetHospitalBed());
 
 on("onResourceStart", (ResourceName: string) => {
     if (ResourceName != "fw-medical") return;
     console.info("medical initialized, resetting health and invincibility.")
     SetEntityInvincible(PlayerPedId(), false);
-    SetEntityHealth(PlayerPedId(), GetEntityMaxHealth(PlayerPedId()));
+    if (State.down == 'alive') SetEntityHealth(PlayerPedId(), GetEntityMaxHealth(PlayerPedId()));
+    if (FW.Functions.GetPlayerData()?.citizenid) LoadInjuries();
 });
 
 on("fw-medical:Client:LayBed", (Data: any, Entity: number) => {

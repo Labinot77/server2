@@ -1,40 +1,50 @@
 <script>
+    import { fly } from "svelte/transition";
     import { LaptopApps } from "../../config";
-    import { CurrentApps, FocusedApp, HasVPN, LaptopPreferences, PlayerData } from "../../stores";
-    import { AddNotification, IsEnvBrowser, OnEvent } from "../../utils/Utils";
+    import { CurrentApps, FocusedApp, Grants, LaptopPreferences, OpenPanel, PlayerData } from "../../stores";
+    import { AddNotification, ApplyAttachments, IsEnvBrowser, Notifications, OnEvent } from "../../utils/Utils";
 
+    import AppIcon from "./components/AppIcon.svelte";
     import AppInternet from "./apps/Internet.svelte";
     import AppBoosting from "./apps/Boosting/App.svelte";
     import AppBennys from "./apps/Bennys.svelte";
     import AppUnknown from "./apps/Unknown.svelte";
     import AppSecureGuard from "./apps/SecureGuard/App.svelte";
     import AppMarket from "./apps/Market/App.svelte";
+    import AppGroups from "./apps/Groups/App.svelte";
+    import AppRacing from "./apps/Racing/App.svelte";
 
     import Settings from "./modals/Settings.svelte";
+    import AttachmentsPanel from "./modals/Attachments.svelte";
     import NotificationsWrapper from "./modals/NotificationsWrapper.svelte";
 
+    const Apps = {
+        Internet: AppInternet, Boosting: AppBoosting, Bennys: AppBennys, Unknown: AppUnknown,
+        SecureGuard: AppSecureGuard, Market: AppMarket, Groups: AppGroups, Racing: AppRacing,
+    };
+
     let LaptopVisible = IsEnvBrowser();
-    let NotificationsHistory = false;
     let LaptopType = 'Crime'; // Crime | Vault
-    let LaptopSettings = false;
+    let CanAttach = false;
     let LaptopTime = '12:00';
-    let LaptopDate = '1/1/2023';
+    let LaptopDate = new Date().toLocaleDateString('en-GB');
 
     OnEvent("Laptop/SetVisiblity", (Data) => {
-        LaptopVisible = Data.Visible
-        HasVPN.set(Data.HasVPN)
+        LaptopVisible = Data.Visible;
+        OpenPanel.set(false);
 
         if (!Data.Visible) {
             CurrentApps.set([]);
             FocusedApp.set(false);
-        };
+            return;
+        }
 
-        LaptopTime = Data.Time || "69:69";
-        const RealDate = new Date();
-        LaptopDate = `${RealDate.getDate()}/${RealDate.getMonth()}/${RealDate.getFullYear()}`
-        LaptopPreferences.set(Data.Preferences);
+        LaptopTime = Data.Time || "00:00";
+        LaptopDate = new Date().toLocaleDateString('en-GB');
         LaptopType = Data.Type;
-
+        CanAttach = !!Data.Attachments?.Slots;
+        ApplyAttachments(Data.Attachments);
+        LaptopPreferences.set(Data.Preferences);
         PlayerData.set(Data.PlayerData);
     });
 
@@ -42,194 +52,242 @@
         AddNotification(Data.Logo, Data.Colors, Data.Title, Data.Message)
     });
 
-    const SetCurrentApps = AppData => {
-        if (AppData.IsFake) return;
-        FocusedApp.set(AppData.Id);
-        if ($CurrentApps.findIndex(Val => Val.Id == AppData.Id) > -1) return;
-        CurrentApps.set([...$CurrentApps, AppData]);
+    const IsAvailable = (App, Grants, Type) => (!App.Requires || Grants[App.Requires]) && (App.IgnoreType || App.Type == Type);
+
+    const OpenApp = App => {
+        if (App.IsFake) return;
+        FocusedApp.set(App.Id);
+        if (!$CurrentApps.find(Val => Val.Id == App.Id)) CurrentApps.set([...$CurrentApps, App]);
     };
+
+    const CloseApp = Id => {
+        CurrentApps.set($CurrentApps.filter(Val => Val.Id != Id));
+        FocusedApp.set($CurrentApps.length > 0 ? $CurrentApps[$CurrentApps.length - 1].Id : false);
+    };
+
+    const TogglePanel = Panel => OpenPanel.set($OpenPanel == Panel ? false : Panel);
+
+    // Ejecting hardware closes the apps it unlocked.
+    $: CloseLockedApps($Grants, LaptopType);
+    const CloseLockedApps = (Grants, Type) => {
+        const Allowed = $CurrentApps.filter(App => IsAvailable(App, Grants, Type));
+        if (Allowed.length != $CurrentApps.length) CurrentApps.set(Allowed);
+    };
+
+    $: DesktopApps = LaptopApps.filter(App => !App.Dock && IsAvailable(App, $Grants, LaptopType));
+    $: DockApps = [...LaptopApps.filter(App => App.Dock), ...$CurrentApps.filter(App => !App.Dock)];
 </script>
 
 {#if LaptopVisible}
-    <div class="laptop-container" style="background-image: url({$LaptopPreferences.background ? $LaptopPreferences.background : './images/wallpapers/default.png'})">
-
-        <!-- Settings & Notifications = dogshit. Don't judge, let me. -->
-        {#if LaptopSettings}
-            <Settings/>
-        {/if}
-
-        <NotificationsWrapper bind:ShowContainer={NotificationsHistory}/>
+    <div class="tablet" transition:fly={{ y: 800, duration: 450 }} style="background-image: url({$LaptopPreferences.background || './images/wallpapers/default.png'})">
+        <section class="desktop">
+            {#each DesktopApps as App (App.Id)}
+                <div class="desktop-app" on:keyup on:click={() => OpenApp(App)}>
+                    <AppIcon {App}/>
+                    <p style="color: {$LaptopPreferences.whiteFont ? 'white' : 'black'};">{App.Label}</p>
+                </div>
+            {/each}
+        </section>
 
         {#each $CurrentApps as Data (Data.Id)}
-            {#if Data.Id == "Unknown"}
-                <AppUnknown/>
-            {:else if Data.Id == "Internet"}
-                <AppInternet/>
-            {:else if Data.Id == "Boosting"}
-                <AppBoosting/>
-            {:else if Data.Id == "Bennys"}
-                <AppBennys/>
-            {:else if Data.Id == "SecureGuard"}
-                <AppSecureGuard/>
-            {:else if Data.Id == "Market"}
-                <AppMarket/>
-            {/if}
+            <svelte:component this={Apps[Data.Id]}/>
         {/each}
 
-        <div class="laptop-container-apps">
-            {#each LaptopApps as Data, Key}
-                {#if !Data.Hidden && (!Data.RequiresVPN || $HasVPN) && (Data.Type == LaptopType || Data.IgnoreType)}
-                    <div class="laptop-apps-item" on:keyup on:click={() => { SetCurrentApps(Data) }}>
-                        {#if Data.IsSvg}
-                            <div class="laptop-app-icon" style="background-image: url(./images/app-icons/{Data.Image}); height: 3.8vh;"></div>
-                        {:else}
-                            <div class="laptop-app-icon" style="background-image: url(./images/app-icons/{Data.Image})"></div>
-                        {/if}
+        {#if $OpenPanel == "Settings"}<Settings/>{/if}
+        {#if $OpenPanel == "Attachments"}<AttachmentsPanel/>{/if}
+        <NotificationsWrapper ShowContainer={$OpenPanel == "Notifications"}/>
 
-                        <p style="color: {$LaptopPreferences.whiteFont ? "white" : "black"};">{Data.Label}</p>
+        <footer class="bar">
+            <div class="logo"><img alt="" src="./images/logo.png"/></div>
+
+            <div class="dock">
+                {#each DockApps as App (App.Id)}
+                    <div class="dock-app" class:open={$CurrentApps.find(Val => Val.Id == App.Id)} class:focused={$FocusedApp == App.Id}
+                        on:keyup on:click={() => OpenApp(App)} on:auxclick={() => CloseApp(App.Id)}>
+                        <AppIcon {App}/>
+                        <p>{App.Label}</p>
                     </div>
-                {/if}
-            {/each}
-        </div>
+                {/each}
+            </div>
 
-        <div class="laptop-container-taskbar">
-            <div class="laptop-container-taskbar-row">
-                <div class="laptop-taskbar-app">
-                    <div class="laptop-taskbar-icon" style="background-size: 60%; background-position: center; background-image: url(./images/logo.png)"></div>
+            <div class="status">
+                <div class="clock">
+                    <p class="time">{LaptopTime}</p>
+                    <p class="date">{LaptopDate}</p>
                 </div>
-                <div class="laptop-taskbar-app">
-                    <div class="laptop-taskbar-icon" style="background-size: 60%; background-position: center; background-image: url(./images/app-icons/explorer.svg)"></div>
-                </div>
-                <div class="laptop-taskbar-app {$FocusedApp == "Internet" ? "active" : ""}" on:keyup on:click={() => { SetCurrentApps({ Id: "Internet", Label: "Interfox Explorer", Image: "internetexplorer.svg", IsSvg: true, IsFake: false, RequiresVPN: false, Hidden: true }) }}>
-                    <div class="laptop-taskbar-icon" style="background-size: 65%; background-position: center; background-image: url(./images/app-icons/internetexplorer.svg)"></div>
-                </div>
-                {#if $CurrentApps.length > 0}
-                    {#each $CurrentApps as Data (Data.Id)}
-                        {#if Data.Id != "Internet"} 
-                            <div class="laptop-taskbar-app {$FocusedApp == Data.Id ? "active" : ""}">
-                                <div on:keyup on:click={(e) => { FocusedApp.set(Data.Id) }} on:auxclick={() => {
-                                    CurrentApps.set($CurrentApps.filter(Val => Val.Id != Data.Id));
-                                    if ($CurrentApps.length > 0) FocusedApp.set($CurrentApps[$CurrentApps.length - 1].Id);
-                                }} class="laptop-taskbar-icon" style="background-size: 65%; background-image: url(./images/app-icons/{Data.Image})"></div>
-                            </div>
-                        {/if}
-                    {/each}
-                {/if}
-            </div>
-            <div class="laptop-container-taskbar-row">
-                <div on:keyup on:click={() => { NotificationsHistory = false; LaptopSettings = !LaptopSettings; }} class="laptop-taskbar-app {LaptopSettings ? "active" : ""}" style="line-height: 3.9vh; color: white; font-size: 1.5vh;">
-                    <i class="fas fa-cog"></i>
-                </div>
-                <div class="laptop-taskbar-app" style="line-height: 3.9vh; color: white; font-size: 1.5vh;">
-                    <i class="fas fa-wifi"></i>
-                </div>
-                <div class="laptop-taskbar-app" style="display: flex; flex-direction: column; justify-content: center; width: max-content; color: white; font-size: 1vh; font-family: Roboto; text-align: center;">
-                    <p>{LaptopTime}</p>
-                    <p>{LaptopDate}</p>
-                </div>
-                <div on:keyup on:click={() => { LaptopSettings = false; NotificationsHistory = !NotificationsHistory; }} class="laptop-taskbar-app {NotificationsHistory ? "active" : ""}" style="margin-right: 1vh;">
-                    <div class="laptop-taskbar-icon" style="background-size: 40%; background-position: center; background-image: url(./images/app-icons/notifications.png)"></div>
+                <div class="actions">
+                    {#if CanAttach}
+                        <button class="action" class:active={$OpenPanel == "Attachments"} on:click={() => TogglePanel("Attachments")}><i class="fas fa-plug"></i></button>
+                    {/if}
+                    <button class="action" class:active={$OpenPanel == "Settings"} on:click={() => TogglePanel("Settings")}><i class="fas fa-cog"></i></button>
+                    <button class="action" class:active={$OpenPanel == "Notifications"} on:click={() => TogglePanel("Notifications")}>
+                        <i class="fas fa-bell"></i>
+                        {#if $Notifications.length > 0}<span class="count">{$Notifications.length}</span>{/if}
+                    </button>
                 </div>
             </div>
-        </div>
+        </footer>
     </div>
 {/if}
 
 <style>
-    .laptop-container {
+    .tablet {
         position: absolute;
         top: 50%;
         left: 50%;
+        transform: translate(-50%, -50%);
 
-        width: 150.1vh;
-        height: 84vh;
-
+        width: 152vh;
+        height: 86vh;
         overflow: hidden;
 
-        /* opacity: 0.7; */
-
+        border-radius: 1.39vh;
+        border: .74vh solid #1b1c16;
+        background-color: #4169e2;
         background-size: cover;
-        background-repeat: no-repeat;
-        background-position: center center;
-
-        border: 0.5vh solid black;
-
-        transform: translate(-50%, -50%);
+        background-position: center;
+        box-shadow: 0 0 0 .19vh #2c2d27, 0 3vh 6vh rgba(0, 0, 0, .6);
     }
 
-    /*
-        todo: make into grid penis
-    */
-    .laptop-container-apps {
-        width: calc(100% - 3vh);
-        height: calc(95.7% - 3vh);
-        max-height: calc(95.7% - 3vh);
-        overflow-y: auto;
-        padding: 1.5vh;
+    .tablet::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: radial-gradient(circle, rgba(8, 12, 33, 0) 0%, rgba(0, 0, 0, .25) 100%);
     }
 
-    .laptop-apps-item {
-        width: 7vh;
-        min-height: 6vh;
-        height: max-content;
 
-        margin-right: 1.2vh;
-        margin-bottom: 1.2vh;
+    .desktop {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, 8.33vh);
+        grid-auto-rows: 8.33vh;
+        gap: .46vh;
+        padding: 1.39vh .93vh;
     }
 
-    :global(.laptop-app-icon) {
-        width: auto;
-        height: 4.5vh;
-        margin-bottom: .5vh;
-        background-size: contain;
-        background-position: center 0;
-        background-repeat: no-repeat;
+    .desktop-app, .dock-app {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: .46vh;
+        cursor: pointer;
     }
 
-    .laptop-apps-item > p {
-        font-family: Roboto;
-        font-size: 1.15vh;
-        color: white;
+    .desktop-app p, .dock-app p {
+        max-width: 8vh;
+        font-family: var(--font);
+        font-size: 1.3vh;
         text-align: center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-shadow: 0 .1vh .3vh rgba(0, 0, 0, .5);
     }
-    
-    .laptop-container-taskbar {
+
+    .desktop-app:hover :global(.tile), .dock-app:hover :global(.tile) { transform: translateY(-5%); }
+    :global(.tile) { transition: transform .15s ease-in-out; }
+
+    .bar {
         position: absolute;
         bottom: 0;
-
-        width: 100%;
-        height: 4.3%;
-        display: flex;
-        justify-content: space-between;
-
+        left: 0;
+        right: 0;
         z-index: 100;
+        display: flex;
+        align-items: center;
+        padding: 0 4.17vh 1.4vh;
+    }
 
-        background-color: rgba(0, 0, 0, 0.5);
+    .logo { flex: 1; }
+
+    .logo img {
+        width: 4.63vh;
+        height: 4.63vh;
+        padding: 1vh;
+        box-sizing: border-box;
+        object-fit: contain;
+        border-radius: 50%;
+        border: .1vh solid #01f5b7;
+        background: var(--gradient);
+        box-shadow: 0 .37vh 1.85vh #5f54ff;
+    }
+
+    .dock {
+        display: inline-flex;
+        gap: 1.85vh;
+        padding: .93vh 1.85vh;
+        border-radius: 2.78vh;
+        border: var(--glass-border);
+        background: var(--glass);
         backdrop-filter: blur(.5vh);
     }
 
-    .laptop-container-taskbar-row {
+    .dock-app { position: relative; }
+    .dock-app p { color: #fff; }
+    .dock-app.open::after {
+        content: "";
+        position: absolute;
+        bottom: -.6vh;
+        width: .5vh;
+        height: .5vh;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, .5);
+    }
+    .dock-app.focused::after { background: var(--accent); box-shadow: 0 0 .74vh var(--accent); }
+
+    .status { flex: 1; display: flex; align-items: center; justify-content: flex-end; gap: 2.78vh; }
+
+    .clock { position: relative; display: flex; flex-direction: column; align-items: flex-end; }
+    .clock::before {
+        content: "";
+        position: absolute;
+        right: 0;
+        bottom: -.83vh;
+        width: 2.78vh;
+        height: .19vh;
+        border-radius: 4.63vh;
+        background-color: var(--accent);
+        box-shadow: 0 .37vh .74vh var(--accent);
+    }
+    .time { font-family: var(--font); font-weight: 700; font-size: 1.67vh; letter-spacing: .19vh; color: #fff; }
+    .date { font-family: var(--font); font-size: 1.39vh; color: #fff; margin-top: .28vh; }
+
+    .actions { display: flex; gap: 1.2vh; }
+
+    .action {
+        position: relative;
+        width: 4.17vh;
+        height: 4.17vh;
+        font-size: 1.48vh;
+        color: #fff;
+        cursor: pointer;
+        border-radius: .74vh;
+        border: var(--glass-border);
+        background: var(--glass);
+        transition: box-shadow .15s, background .15s;
+    }
+
+    .action:hover { box-shadow: 0 .37vh 1.85vh #01b285; border-color: var(--accent); background: var(--gradient); }
+    .action.active { box-shadow: 0 .37vh 1.85vh rgba(57, 67, 201, .37); border-color: var(--accent); background: linear-gradient(180deg, #00f8b9 0%, #5f54ff 100%); }
+
+    .count {
+        position: absolute;
+        top: -1.2vh;
+        right: -1.2vh;
         display: flex;
-        flex-direction: row;
-    }
-
-    .laptop-taskbar-app {
-        height: 100%;
-        width: 3.612vh;
-        padding: 0 .5vh;
-        text-align: center;
-    }
-
-    .laptop-taskbar-app.active {
-        background-color: rgba(255, 255, 255, 0.2);
-    }
-
-    .laptop-taskbar-app > .laptop-taskbar-icon {
-        width: 100%;
-        height: 100%;
-
-        background-size: 80%;
-        background-repeat: no-repeat;
-        background-position: center;
+        align-items: center;
+        justify-content: center;
+        min-width: 2.31vh;
+        height: 2.31vh;
+        border-radius: 2.31vh;
+        border: .1vh solid #01f5b7;
+        background: var(--gradient);
+        font-family: var(--font);
+        font-weight: 600;
+        font-size: 1.2vh;
+        color: rgba(0, 0, 0, .56);
     }
 </style>

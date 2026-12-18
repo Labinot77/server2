@@ -539,6 +539,15 @@ FW.Functions.CreateUsableItem("ifak", function(Source, Item)
     end
 end)
 
+for _, MedicalItem in ipairs({ "splint", "firstaid", "defibrillator" }) do
+    FW.Functions.CreateUsableItem(MedicalItem, function(Source, Item)
+        local Player = FW.Functions.GetPlayer(Source)
+        if Player.Functions.GetItemBySlot(Item.Slot) ~= nil then
+            TriggerClientEvent('fw-medical:Client:UsedMedicalItem', Source, MedicalItem)
+        end
+    end)
+end
+
 -- FW.Functions.CreateUsableItem("health-pack", function(Source, Item)
 -- 	local Player = FW.Functions.GetPlayer(Source)
 -- 	if Player.Functions.GetItemBySlot(Item.Slot) ~= nil then

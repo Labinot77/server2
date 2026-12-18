@@ -1,6 +1,7 @@
 JobCenter = {}
 JobCenter.Groups = {} -- Table of all groups.
 JobCenter.Users = {} -- Table of all users, with citizenid as index and groupid as value.
+JobCenter.Invites = {} -- Pending group invites, citizenid -> {JobId, GroupId}.
 
 JobCenter.CidToName = {}
 JobCenter.Paychecks = {}
@@ -53,6 +54,35 @@ function JobCenter.GetGroupsByJob(JobId)
     return JobCenter.Groups[JobId]
 end
 exports("GetGroupsByJob", JobCenter.GetGroupsByJob)
+
+function JobCenter.AddMember(JobId, GroupId, Target)
+    local Group = JobCenter.GetGroup(JobId, GroupId)
+    if Group == nil then return false, "Invalid group." end
+
+    local Cid = Target.PlayerData.citizenid
+    if JobCenter.Users[Cid] then return false, "Already in a group." end
+    if #Group.Members >= Config.Jobs[JobId].GroupSize then
+        return false, "Je kunt met deze baan maximaal " .. Config.Jobs[JobId].GroupSize .. " leden in je groep hebben."
+    end
+
+    local HasVPN = exports['fw-laptop']:HasVPN(Target.PlayerData.source)
+    table.insert(Group.Members, {
+        Cid = Cid,
+        Name = HasVPN and (JobCenter.CidToName[Cid] or PickRandomName()) or (Target.PlayerData.charinfo.firstname .. ' ' .. Target.PlayerData.charinfo.lastname)
+    })
+    JobCenter.Users[Cid] = {JobId = JobId, GroupId = GroupId}
+
+    for k, v in pairs(Group.Members) do
+        local Member = FW.Functions.GetPlayerByCitizenId(v.Cid)
+        if Member then
+            TriggerClientEvent("fw-jobmanager:Client:SetGroupData", Member.PlayerData.source, Group)
+        end
+    end
+
+    TriggerEvent("fw-phone:Server:UpdateJobCounters", JobId, JobCenter.Groups[JobId])
+    TriggerClientEvent("fw-phone:Client:RefreshGroups", -1, JobId)
+    return true
+end
 
 function JobCenter.Signout(Source, JobId, GroupId)
     local Player = FW.Functions.GetPlayer(Source)
@@ -570,7 +600,7 @@ AddEventHandler("fw-jobmanager:Server:RequestToJoin", function(JobId, GroupId)
     local Player = FW.Functions.GetPlayer(Source)
     if Player == nil then return end
 
-    local HasVPN = Player.Functions.HasEnoughOfItem('vpn', 1)
+    local HasVPN = exports['fw-laptop']:HasVPN(Source)
     JobCenter.CidToName[Player.PlayerData.citizenid] = HasVPN and PickRandomName() or (Player.PlayerData.charinfo.firstname .. ' ' .. Player.PlayerData.charinfo.lastname)
 
     local Group = JobCenter.Groups[JobId][GroupId]
@@ -596,32 +626,54 @@ AddEventHandler("fw-jobmanager:Server:AcceptJoinRequest", function(Data)
     local Target = FW.Functions.GetPlayerByCitizenId(Data.Target)
     if Target == nil then return end
 
-    local HasVPN = Target.Functions.HasEnoughOfItem('vpn', 1)
-    if JobCenter.Groups[Data.JobId][Data.GroupId] then
-        if #JobCenter.Groups[Data.JobId][Data.GroupId].Members + 1 > Config.Jobs[Data.JobId].GroupSize then
-            Player.Functions.Notify("Je kunt met deze baan maximaal " .. Config.Jobs[Data.JobId].GroupSize .. " leden in je groep hebben.", "error")
-            return
-        end
+    local Success, Msg = JobCenter.AddMember(Data.JobId, Data.GroupId, Target)
+    if not Success then Player.Functions.Notify(Msg, "error") end
+end)
 
-        if JobCenter.Users[Target.PlayerData.citizenid] then
-            return
-        end
+-- Group invites (laptop Groups app): leader invites a CID, target accepts through a phone notification.
+RegisterNetEvent("fw-jobmanager:Server:AcceptGroupInvite")
+AddEventHandler("fw-jobmanager:Server:AcceptGroupInvite", function()
+    local Source = source
+    local Player = FW.Functions.GetPlayer(Source)
+    if Player == nil then return end
 
-        table.insert(JobCenter.Groups[Data.JobId][Data.GroupId].Members, {
-            Cid = Target.PlayerData.citizenid,
-            Name = HasVPN and JobCenter.CidToName[Target.PlayerData.citizenid] or (Target.PlayerData.charinfo.firstname .. ' ' .. Target.PlayerData.charinfo.lastname)
-        })
+    local Invite = JobCenter.Invites[Player.PlayerData.citizenid]
+    JobCenter.Invites[Player.PlayerData.citizenid] = nil
+    if not Invite then return end
 
-        JobCenter.Users[Target.PlayerData.citizenid] = {JobId = Data.JobId, GroupId = Data.GroupId}
+    local Success, Msg = JobCenter.AddMember(Invite.JobId, Invite.GroupId, Player)
+    if not Success then return Player.Functions.Notify(Msg, "error") end
 
-        for k, v in pairs(JobCenter.Groups[Data.JobId][Data.GroupId].Members) do
-            local Member = FW.Functions.GetPlayerByCitizenId(v.Cid)
-            if Member then
-                TriggerClientEvent("fw-jobmanager:Client:SetGroupData", Member.PlayerData.source, JobCenter.Groups[Data.JobId][Data.GroupId])
-            end
-        end
-        TriggerEvent("fw-phone:Server:UpdateJobCounters", Data.JobId, JobCenter.Groups[Data.JobId])
+    TriggerClientEvent("fw-jobmanager:Client:SetCurrentJob", Source, Invite.JobId)
+end)
+
+RegisterNetEvent("fw-jobmanager:Server:DeclineGroupInvite")
+AddEventHandler("fw-jobmanager:Server:DeclineGroupInvite", function()
+    local Source = source
+    local Player = FW.Functions.GetPlayer(Source)
+    if Player then JobCenter.Invites[Player.PlayerData.citizenid] = nil end
+    TriggerClientEvent("fw-phone:Client:RemoveNotification", Source, "jobcenter-group-invite")
+end)
+
+FW.Functions.CreateCallback("fw-jobmanager:Server:InviteToGroup", function(Source, Cb, JobId, GroupId, Cid)
+    local Player = FW.Functions.GetPlayer(Source)
+    local Group = JobCenter.GetGroup(JobId, GroupId)
+    if Player == nil or Group == nil then return Cb({Success = false, Msg = "Invalid group."}) end
+    if Group.Members[1].Cid ~= Player.PlayerData.citizenid then return Cb({Success = false, Msg = "Only the group leader can invite."}) end
+
+    local Target = FW.Functions.GetPlayerByCitizenId(tostring(Cid or ""))
+    if Target == nil then return Cb({Success = false, Msg = "Nobody with that CID is in the city."}) end
+    if Target.PlayerData.source == Source then return Cb({Success = false, Msg = "You can't invite yourself."}) end
+    if JobCenter.Users[Target.PlayerData.citizenid] then return Cb({Success = false, Msg = "That person is already in a group."}) end
+    if #Group.Members >= Group.MaxSize then return Cb({Success = false, Msg = "Your group is full."}) end
+    if Config.Jobs[JobId].VPNRequired and not exports['fw-laptop']:HasVPN(Target.PlayerData.source) then
+        return Cb({Success = false, Msg = "That person can't join this job."})
     end
+
+    JobCenter.Invites[Target.PlayerData.citizenid] = { JobId = JobId, GroupId = GroupId }
+    TriggerClientEvent('fw-phone:Client:Notification', Target.PlayerData.source, "jobcenter-group-invite", "fas fa-people-carry", {"white", "rgb(144, 202, 249)"}, "Group Invite", Config.Jobs[JobId].JobName .. " - " .. Group.Members[1].Name, false, true, "fw-jobmanager:Server:AcceptGroupInvite", "fw-jobmanager:Server:DeclineGroupInvite", { HideOnAction = true })
+
+    Cb({Success = true, Msg = "Invite sent."})
 end)
 
 RegisterNetEvent("fw-jobmanager:Server:ReceivePaycheck")
@@ -667,7 +719,7 @@ FW.Functions.CreateCallback("fw-jobmanager:Server:CanSignIn", function(Source, C
     local Retval = false
 
     if Job.VPNRequired then
-        Retval = Player.Functions.HasEnoughOfItem('vpn', 1)
+        Retval = exports['fw-laptop']:HasVPN(Source)
     else
         Retval = true
     end
@@ -682,7 +734,7 @@ FW.Functions.CreateCallback("fw-jobmanager:Server:CreateGroup", function(Source,
     local Player = FW.Functions.GetPlayer(Source)
     if Player == nil then return Cb({Success = false, Msg = "Ongeldige Speler"}) end
 
-    local HasVPN = Player.Functions.HasEnoughOfItem('vpn', 1)
+    local HasVPN = exports['fw-laptop']:HasVPN(Source)
 
     if JobCenter.Users[Player.PlayerData.citizenid] then
         return Cb({Success = false, Msg = "Je zit al in een groep."})

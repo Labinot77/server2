@@ -1,189 +1,222 @@
-import { Thread } from "../../shared/classes/thread";
+import { InjuryConfig as C, InjuryRecord, Parts, PartId, BoneToPart, DamageType, InjuredCount } from "../../shared/injuries";
 import { Config } from "../../shared/config";
-import type { WeaponObject, BoneHealth } from "../../shared/types";
+import { _L } from "../../shared/locale";
 import { GetRandom, exp } from "../../shared/utils";
 import { FW } from "../client";
-import { Dead } from "./death";
+import { State } from "../state";
 import { OnOxy } from "./painkillers";
 
-let Weapons: WeaponObject[] = [];
-const BodyParts: {[key: number]: string} = {
-    31085: 'HEAD', 31086: 'HEAD',
-    39317: 'NECK',
-    57597: 'SPINE', 23553: 'SPINE', 24816: 'SPINE', 24817: 'SPINE', 24818: 'SPINE',
-    10706: 'UPPER_BODY', 64729: 'UPPER_BODY',
-    11816: 'LOWER_BODY',
-    45509: 'LARM', 61163: 'LARM',
-    18905: 'LHAND',
-    4089: 'LFINGER', 4090: 'LFINGER', 4137: 'LFINGER', 4138: 'LFINGER', 4153: 'LFINGER', 4154: 'LFINGER', 4169: 'LFINGER', 4170: 'LFINGER', 4185: 'LFINGER', 4186: 'LFINGER', 26610: 'LFINGER', 26611: 'LFINGER', 26612: 'LFINGER', 26613: 'LFINGER', 26614: 'LFINGER',
-    58271: 'LLEG', 63931: 'LLEG',
-    2108: 'LFOOT', 14201: 'LFOOT',
-    40269: 'RARM', 28252: 'RARM',
-    57005: 'RHAND',
-    58866: 'RFINGER', 58867: 'RFINGER', 58868: 'RFINGER', 58869: 'RFINGER', 58870: 'RFINGER', 64016: 'RFINGER', 64017: 'RFINGER', 64064: 'RFINGER', 64065: 'RFINGER', 64080: 'RFINGER', 64081: 'RFINGER', 64096: 'RFINGER', 64097: 'RFINGER', 64112: 'RFINGER', 64113: 'RFINGER',
-    36864: 'RLEG', 51826: 'RLEG',
-    20781: 'RFOOT', 52301: 'RFOOT',
-}
+// ---------- Damage classification ----------
 
-const BodyHealth: {[key: string]: BoneHealth} = {
-    HEAD:  { Name: 'hoofd',        Health: 100.0 },
-    NECK:  { Name: 'nek',          Health: 100.0 },
-    SPINE: { Name: 'rug',          Health: 100.0 },
-    LARM:  { Name: 'linker arm',   Health: 100.0 },
-    RARM:  { Name: 'rechter arm',  Health: 100.0 },
-    LHAND: { Name: 'linker hand',  Health: 100.0 },
-    RHAND: { Name: 'rechter hand', Health: 100.0 },
-    LLEG:  { Name: 'linker been',  Health: 100.0 },
-    RLEG:  { Name: 'rechter been', Health: 100.0 },
-    LFOOT: { Name: 'linker voet',  Health: 100.0 },
-    RFOOT: { Name: 'rechter voet', Health: 100.0 },
-}
+const U = (Hash: number) => Hash >>> 0;
+const Hashes = (Names: string[]) => new Set(Names.map(N => U(GetHashKey(N))));
 
-const BleedingIgnoreWeapons: string[] = [
-    "WEAPON_SHOE",
-    "WEAPON_BANANA",
-    "WEAPON_TASER",
-    "WEAPON_PAINTBALL",
-]
+const NoInjury = Hashes(['WEAPON_STUNGUN', 'WEAPON_TASER', 'WEAPON_PAINTBALL', 'WEAPON_SHOE', 'WEAPON_BANANA', 'WEAPON_SNOWBALL', 'WEAPON_BZGAS', 'WEAPON_SMOKEGRENADE', 'WEAPON_DROWNING', 'WEAPON_DROWNING_IN_VEHICLE', 'WEAPON_EXHAUSTION', 'WEAPON_BLEEDING', 'WEAPON_RUBBERSLUG']);
+const Blades = Hashes(['WEAPON_KNIFE', 'WEAPON_SWITCHBLADE', 'WEAPON_MACHETE', 'WEAPON_DAGGER', 'WEAPON_BOTTLE', 'WEAPON_HATCHET', 'WEAPON_BATTLEAXE', 'WEAPON_STONE_HATCHET', 'WEAPON_SHIV', 'WEAPON_KATANA', 'WEAPON_BATS', 'WEAPON_BARBED_WIRE', 'WEAPON_ANIMAL', 'WEAPON_COUGAR']);
+const Explosions = Hashes(['WEAPON_EXPLOSION', 'WEAPON_GRENADE', 'WEAPON_STICKYBOMB', 'WEAPON_PROXMINE', 'WEAPON_PIPEBOMB', 'WEAPON_RPG', 'WEAPON_GRENADELAUNCHER', 'WEAPON_HOMINGLAUNCHER', 'WEAPON_COMPACTLAUNCHER', 'WEAPON_MOLOTOV', 'WEAPON_FIRE']);
+const Vehicles = Hashes(['WEAPON_RAMMED_BY_CAR', 'WEAPON_RUN_OVER_BY_CAR', 'WEAPON_HELI_CRASH']);
+const Fall = U(GetHashKey('WEAPON_FALL'));
+const MeleeGroups = new Set([0xD49321D4, 0xA00FC1E4]);
+const ExplosiveGroups = new Set([0xA27A4F9F, 0x5C4C5883]);
+const BulletGroups = new Set([0x18D5FA97, 0xC6E9A5C5, 0x39D5C192, 0x451B04BC, 0x33431399, 0xB7BBD827]);
 
-export let Bleeding = false;
-let LastHealthValue = 0;
-let LastDamagedBone = 0;
+export const Classify = (Weapon: number): DamageType | null => {
+    const W = U(Weapon);
+    if (NoInjury.has(W)) return null;
+    if (W == Fall) return 'fall';
+    if (Vehicles.has(W)) return 'vehicle';
+    if (Explosions.has(W)) return 'explosion';
+    if (Blades.has(W)) return 'blade';
 
-setImmediate(() => {
-    Weapons = Object.values(exp['fw-weapons'].GetAllWeaponList());
+    const Group = U(GetWeapontypeGroup(Weapon));
+    if (MeleeGroups.has(Group)) return 'melee';
+    if (ExplosiveGroups.has(Group)) return 'explosion';
+    if (BulletGroups.has(Group)) return 'bullet';
+    return 'other';
+};
+
+export const RandomLimb = (Type: DamageType): PartId => {
+    const Pool: PartId[] = Type == 'fall' ? ['LLEG', 'RLEG'] : ['BODY', 'LLEG', 'RLEG', 'LARM', 'RARM'];
+    return Pool[GetRandom(0, Pool.length - 1)];
+};
+
+// ---------- Damage detection ----------
+
+let LastWeapon = 0, LastWeaponAt = 0, LastHealth = 200;
+
+on('DamageEvents:EntityDamaged', (Victim: number, Attacker: number, Weapon: number) => {
+    if (Victim != PlayerPedId()) return;
+    LastWeapon = Weapon;
+    LastWeaponAt = GetGameTimer();
+    State.lastAttacker = Attacker;
 });
 
-// Bleeding thread
-const WeaponHitThread = new Thread("tick", 50);
+export const ReportDamage = (Part: PartId, Type: DamageType, Amount: number) => {
+    State.lastHit = { part: Part, type: Type, at: GetGameTimer() };
+    FW.TriggerServer('fw-medical:Server:ReportDamage', Part, Type, Amount);
+};
 
-WeaponHitThread.addHook('active', () => {
-    if (Bleeding) return;
-    if (Dead) return;
+setInterval(() => {
+    const Ped = PlayerPedId();
+    const Health = GetEntityHealth(Ped);
+    const Lost = LastHealth - Health;
+    LastHealth = Health;
+    if (Lost < C.MinDamage || State.down == 'dead' || exp['fw-arcade'].IsInTDM()) return;
 
-    for (let i = 0; i < Weapons.length; i++) {
-        const Data = Weapons[i];
-        if (!BleedingIgnoreWeapons.includes(Data.WeaponID) && HasPedBeenDamagedByWeapon(PlayerPedId(), GetHashKey(Data.WeaponID), 0) && !Bleeding) {
-            Bleeding = true;
-            console.log(`Bleed bcuz shot by ${Data.WeaponID}`)
-            return
-        };
-    };
-})
+    const Recent = GetGameTimer() - LastWeaponAt < 1000;
+    const Type = Recent ? Classify(LastWeapon) : (IsPedInAnyVehicle(Ped, false) ? 'vehicle' : null);
+    if (!Type) return;
 
-// Bloodloss thread
-const BleedingThread = new Thread("tick", 10000);
+    const [Hit, Bone] = GetPedLastDamageBone(Ped);
+    ClearPedLastDamageBone(Ped);
+    const Part = (Hit && BoneToPart[Bone]) || RandomLimb(Type);
 
-BleedingThread.addHook("active", () => {
-    if (Dead || !Bleeding) return;
+    ReportDamage(Part, Type, Lost);
+}, 100);
 
-    const IsRunning = IsPedRunning(PlayerPedId());
-    const Random = GetRandom(1, 100);
-    const DoBleed = IsRunning ? Random <= 50 : Random <= 20;
+// ---------- Effects driven by the synced record ----------
 
+const Legs: PartId[] = ['LLEG', 'RLEG'], Arms: PartId[] = ['LARM', 'RARM'];
+const Hurt = (P: PartId, Level: number) => State.injuries.parts[P].level >= Level || State.injuries.parts[P].fracture;
+const LegsHurt = () => Legs.some(P => Hurt(P, 2));
+const LegBroken = () => Legs.some(P => State.injuries.parts[P].fracture || State.injuries.parts[P].level >= 3);
+const ArmsHurt = () => Arms.some(P => Hurt(P, 2));
+const PainMasked = () => GetGameTimer() < State.painMaskedUntil;
+const Alive = () => State.down == 'alive';
+
+let Limping = false, Shaking = false;
+
+setTick(() => {
+    if (!Alive()) return;
+
+    if (LegBroken()) {
+        DisableControlAction(0, 21, true); // sprint
+        DisableControlAction(0, 22, true); // jump
+    }
+
+    const Aiming = ArmsHurt() && !PainMasked() && IsPlayerFreeAiming(PlayerId());
+    if (Aiming != Shaking) {
+        Shaking = Aiming;
+        if (Aiming) ShakeGameplayCam('HAND_SHAKE', Arms.some(P => Hurt(P, 3)) ? 1.6 : 0.8);
+        else StopGameplayCamShaking(true);
+    }
+});
+
+setInterval(async () => {
+    const Ped = PlayerPedId();
+    const Want = Alive() && LegsHurt() && !IsPedInAnyVehicle(Ped, false);
+
+    if (Want && !Limping) {
+        RequestAnimSet('move_m@injured');
+        while (!HasAnimSetLoaded('move_m@injured')) await new Promise(R => setTimeout(R, 50));
+        SetPedMovementClipset(Ped, 'move_m@injured', 1.0);
+        Limping = true;
+    } else if (!Want && Limping) {
+        ResetPedMovementClipset(Ped, 1.0);
+        Limping = false;
+    }
+
+    // Random stumble on a badly hurt leg
+    if (Want && LegBroken() && GetEntitySpeed(Ped) > 1.4 && Math.random() < 0.15) {
+        SetPedToRagdoll(Ped, 1200, 1600, 0, false, false, false);
+    }
+}, 5000);
+
+// Bleeding drains HP and leaves evidence
+setInterval(() => {
+    const Bleed = State.injuries.bleed;
+    if (!Alive() || Bleed <= 0) return;
     if (OnOxy && GetRandom(1, 100) > Config.OxyBloodThreshold) return;
 
-    if (IsRunning) {
-        FW.Functions.Notify("Je voelt het bloed uit je lichaam lopen naarmate je meer beweegt..", "error")
-    } else {
-        FW.Functions.Notify("Je voelt het bloed uit je lichaam lopen..", "error")
-    };
+    const Ped = PlayerPedId();
+    SetEntityHealth(Ped, Math.max(0, GetEntityHealth(Ped) - C.BleedDrain[Bleed]));
+    LastHealth = GetEntityHealth(Ped); // our own drain is not new damage
 
-    if (!DoBleed) return;
-
-    const Health = GetEntityHealth(PlayerPedId());
-    SetEntityHealth(PlayerPedId(), Health - GetRandom(3, 6));
-
-    if (!exp['fw-arcade'].IsInTDM()) {
-        emitNet("fw-police:Server:CreateEvidence", "Blood")
-    };
-})
-
-// Bone damage thread
-const BoneInjuryThread = new Thread("tick", 250);
-BoneInjuryThread.addHook("active", () => {
-    const Health = GetEntityHealth(PlayerPedId())
-    if (Health == LastHealthValue) return;
-    LastHealthValue = Health;
-
-    const [p0, DamagedBone] = GetPedLastDamageBone(PlayerPedId());
-    if (DamagedBone && DamagedBone != LastDamagedBone) {
-        ClearPedLastDamageBone(PlayerPedId());
-        ApplyBoneDamage(DamagedBone);
+    if (Bleed >= 3) {
+        TriggerScreenblurFadeIn(400);
+        ShakeGameplayCam('SMALL_EXPLOSION_SHAKE', 0.04);
+        setTimeout(() => TriggerScreenblurFadeOut(800), 600);
     }
-})
+    if (!exp['fw-arcade'].IsInTDM()) emitNet('fw-police:Server:CreateEvidence', 'Blood');
+}, C.BleedTick);
 
-WeaponHitThread.start();
-BleedingThread.start();
-BoneInjuryThread.start();
+// Blood drips on the ground
+setInterval(() => {
+    if (State.injuries.bleed < 2 || State.down == 'dead') return;
+    const [x, y, z] = GetEntityCoords(PlayerPedId(), false);
+    const Size = 0.15 + State.injuries.bleed * 0.08;
+    AddDecal(1010, x + (Math.random() - 0.5) * 0.4, y + (Math.random() - 0.5) * 0.4, z - 0.95, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0, Size, Size, 0.25, 0.0, 0.0, 1.0, 90.0, false, false, false);
+}, C.BloodDropEvery);
 
-export const ApplyBoneDamage = (Bone: number) => {
-    const BodyPart = BodyParts[Bone];
-    if (!BodyPart) return;
+// ---------- Notifications & HUD ----------
 
-    if (Config.RagdollBones.includes(BodyPart) && GetRandom(1, 125) <= 10) {
-        const [x, y, z] = GetEntityForwardVector(PlayerPedId())
-        SetPedToRagdollWithFall(PlayerPedId(), 500, 9000, 1, x, y, z, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
-    };
+const Notify = (Key: string) => FW.Functions.Notify(_L(Key), 'error');
 
-    if (BodyHealth[BodyPart] == null) return;
+const Remind = () => {
+    if (!Alive()) return;
+    if (State.injuries.bleed > 0) Notify(`bleeding_${State.injuries.bleed}`);
+    if (!PainMasked() && InjuredCount(State.injuries) >= C.PainThreshold) Notify('pain_many');
+};
+setInterval(Remind, C.BleedReminderEvery);
 
-    LastDamagedBone = Bone;
+const UpdateHud = () => {
+    if (GetResourceState('fw-hud') != 'started') return;
+    const Hud = exp['fw-hud'];
+    const Fracture = Parts.some(P => State.injuries.parts[P].fracture);
+    Hud.SetHudValue(Hud.GetHudId('Bleeding'), State.injuries.bleed * 25);
+    Hud.SetHudValue(Hud.GetHudId('Fracture'), Fracture ? 100 : 0);
+};
 
-    const Decrease = GetRandom(8, 16);
-    if (BodyHealth[BodyPart].Health - Decrease > 0) {
-        BodyHealth[BodyPart].Health -= Decrease;
-    } else {
-        BodyHealth[BodyPart].Health = 0;
-    }
+onNet('fw-medical:Client:SyncInjuries', (Record: InjuryRecord) => {
+    const Prev = State.injuries;
+    State.injuries = Record;
 
-    if (BodyHealth[BodyPart].Health < 100) {
-        const Health = GetEntityHealth(PlayerPedId());
-        SetEntityHealth(PlayerPedId(), Health - GetRandom(3, 5));
+    if (Alive()) {
+        if (Record.bleed > Prev.bleed) Notify(`bleeding_${Record.bleed}`);
+        else if (Record.bleed == 0 && Prev.bleed > 0) FW.Functions.Notify(_L('bleeding_stopped'), 'success');
 
-        if (BodyHealth[BodyPart].Health > 65 || OnOxy) {
-            FW.Functions.Notify(`Je ${BodyHealth[BodyPart].Name} voelt pijnlijk aan.`, "error")
-        } else {
-            FW.Functions.Notify(`Je ${BodyHealth[BodyPart].Name} voelt enorm pijnlijk aan.`, "error")
-            SetEntityHealth(PlayerPedId(), Health - GetRandom(3, 5));
-        };
+        const Count = InjuredCount(Record);
+        if (Count >= C.PainThreshold && InjuredCount(Prev) < C.PainThreshold && !PainMasked()) Notify('pain_many');
+
+        for (const P of Parts) {
+            const N = Record.parts[P], O = Prev.parts[P];
+            if (N.fracture && !O.fracture) FW.Functions.Notify(_L('fracture_hurt', _L(`part_${P}`).toLowerCase()), 'error');
+            else if (N.level > O.level && !PainMasked()) FW.Functions.Notify(_L('part_hurt', _L(`part_${P}`).toLowerCase()), 'error');
+        }
     }
 
-    if (!exp['fw-arcade'].IsInTDM()) {
-        emitNet("fw-police:Server:CreateEvidence", "Blood")
+    UpdateHud();
+    emit('fw-medical:Client:InjuriesUpdated', Record);
+});
+
+onNet('fw-medical:Client:Treated', (Heal: number) => {
+    const Ped = PlayerPedId();
+    SetEntityHealth(Ped, Math.min(GetEntityMaxHealth(Ped), GetEntityHealth(Ped) + Number(Heal || 0)));
+    LastHealth = GetEntityHealth(Ped);
+});
+
+export const ResetLastHealth = () => { LastHealth = GetEntityHealth(PlayerPedId()); };
+
+// ---------- Painkillers mask pain (they do not fix injuries) ----------
+
+export const HealBoneDamage = () => { State.painMaskedUntil = Math.max(State.painMaskedUntil, GetGameTimer() + 60000); };
+export const ClearBoneDamage = () => { State.painMaskedUntil = Math.max(State.painMaskedUntil, GetGameTimer() + 120000); };
+
+// ---------- Exports ----------
+
+const Status = () => {
+    const Fracture = Parts.some(P => State.injuries.parts[P].fracture);
+    return {
+        status: State.injuries.bleed > 0 ? 'bleeding' : Fracture ? 'fracture' : 'ok',
+        bleeding: State.injuries.bleed,
+        fracture: Fracture,
+        injured: InjuredCount(State.injuries),
     };
-
-    if (!exp['fw-police'].IsStatusAlreadyActive('sworebody')) {
-        emit('fw-police:Client:SetStatus', 'sworebody', 210)
-    }
 };
-exp("ApplyBoneDamage", ApplyBoneDamage)
-onNet("fw-medical:Client:ApplyBoneDamage", ApplyBoneDamage);
 
-export const ClearBoneDamage = () => {
-    ClearPedLastDamageBone(PlayerPedId())
-    for (const [Key, Value] of Object.entries(BodyHealth)) {
-        Value.Health = 100;
-    };
-};
-exp("ClearBoneDamage", ClearBoneDamage)
-onNet("fw-medical:Client:ClearBoneDamage", ClearBoneDamage);
-
-export const HealBoneDamage = () => {
-    for (const [Key, Value] of Object.entries(BodyHealth)) {
-        Value.Health += GetRandom(3, 6);
-        if (Value.Health > 100) Value.Health = 100;
-    };
-};
-exp("HealBoneDamage", HealBoneDamage)
-onNet("fw-medical:Client:HealBoneDamage", HealBoneDamage);
-
-export const ResetBleeding = () => {
-    ClearEntityLastDamageEntity(PlayerPedId());
-    ClearPedLastDamageBone(PlayerPedId());
-    Bleeding = false;
-};
-exp("ResetBleeding", ResetBleeding)
-onNet("fw-medical:Client:ResetBleeding", ResetBleeding);
-
-exp("IsBleeding", () => Bleeding);
+exp('GetInjuryStatus', Status);
+exp('GetInjuries', () => State.injuries);
+exp('IsBleeding', () => State.injuries.bleed > 0);
+exp('HealBoneDamage', HealBoneDamage);
+exp('ClearBoneDamage', ClearBoneDamage);
+exp('ApplyBoneDamage', (Bone: number) => ReportDamage(BoneToPart[Bone] ?? 'BODY', 'melee', 10));

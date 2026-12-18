@@ -1,6 +1,6 @@
 // NUI Functions
 import { get, writable } from "svelte/store";
-import { DropdownData } from "../stores";
+import { Attachments, DropdownData, Grants } from "../stores";
 import { FetchNui } from "./TypedUtils";
 import { UseNuiEvent } from "./UseNuiEvent";
 
@@ -180,4 +180,17 @@ export const AddNotification = (Icon, Colors, Header, Text) => {
             TempNotifications.set(get(TempNotifications).filter(Val => Val.Id != NotifId));
         }, 250);
     }, 5000);
+};
+export const Notify = (Title, Text, Success = false) => AddNotification(
+    Success ? "check" : "exclamation-triangle",
+    Success ? ["rgba(0, 248, 185, .2)", "#00f8b9"] : ["rgba(252, 99, 89, .2)", "#fc6359"],
+    Title, Text
+);
+
+// Server responses for attachments carry the full laptop state (Slots, Available, Grants).
+export const ApplyAttachments = (Res, Title = "Attachments") => {
+    if (!Res) return;
+    if (Res.Success === false) return Notify(Title, Res.Msg || "Something went wrong.");
+    Grants.set(Res.Grants || {});
+    if (Res.Slots) Attachments.set({ Slots: Res.Slots, Available: Res.Available || [] });
 };

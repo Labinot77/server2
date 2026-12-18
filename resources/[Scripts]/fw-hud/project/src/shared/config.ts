@@ -115,6 +115,23 @@ export const Hud: Array<HudType> = [
         AutoHide: false, AutoShow: false,
         Buffed: false, IsEnhancement: false
     },
+    // fw-medical injury status (value: bleeding level * 25 / 100 when fractured)
+    {
+        Id: 'Bleeding',
+        Show: false,
+        Color: '#e03131', Icon: 'tint',
+        Value: 0, ShowDanger: false,
+        AutoHide: true, AutoShow: true,
+        Buffed: false, IsEnhancement: false
+    },
+    {
+        Id: 'Fracture',
+        Show: false,
+        Color: '#fd7e14', Icon: 'bone',
+        Value: 0, ShowDanger: false,
+        AutoHide: true, AutoShow: true,
+        Buffed: false, IsEnhancement: false
+    },
     {
         Id: 'Food',
         Show: true,

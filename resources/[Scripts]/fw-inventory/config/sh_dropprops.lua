@@ -445,7 +445,7 @@ Config.DropPropsGuess = {
     { 'beer', 'prop_beer_bottle' }, { 'coffee', 'p_ing_coffeecup_01' }, { 'bread', 'v_ret_247_bread1' },
     { 'phone', 'prop_npc_phone_02' }, { 'radio', 'prop_cs_hand_radio' }, { 'cigarette', 'prop_cs_ciggy_01' },
     { 'wallet', 'prop_ld_wallet_01' }, { 'key', 'prop_cs_keys_01' }, { 'armour', 'prop_armour_pickup' },
-    { 'bandage', 'prop_ld_health_pack' }, { 'money', 'prop_cash_pile_01' }, { 'cash', 'prop_cash_pile_01' },
+    { 'bandage', 'prop_ld_health_pack' }, { 'splint', 'prop_ld_health_pack' }, { 'firstaid', 'prop_ld_health_pack' }, { 'defibrillator', 'prop_ld_case_01' }, { 'money', 'prop_cash_pile_01' }, { 'cash', 'prop_cash_pile_01' },
     { 'whiskey', 'prop_drink_whisky' }, { 'wine', 'prop_wine_bot_01' }, { 'vodka', 'prop_vodka_bottle' },
     { 'weed', 'prop_weed_bottle' }, { 'joint', 'p_cs_joint_02' }, { 'meth', 'prop_meth_bag_01' },
     { 'coke', 'prop_meth_bag_01' }, { 'cocaine', 'prop_meth_bag_01' }, { 'bag', 'prop_paper_bag_small' },

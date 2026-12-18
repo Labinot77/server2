@@ -1,77 +1,56 @@
-import { Thread } from "../../shared/classes/thread";
-import { GetRandom, exp } from "../../shared/utils";
+import { GetRandom } from "../../shared/utils";
+import { _L } from "../../shared/locale";
+import { InjuryConfig } from "../../shared/injuries";
 import { FW } from "../client";
-import { LoadAnimDict } from "../utils";
-
-const AnimThread = new Thread("tick", 2000);
-
-AnimThread.addHook('preStart', async () => {
-    emit("fw-emotes:Client:SetEmotesState", true);
-    await LoadAnimDict("weapons@first_person@aim_rng@generic@projectile@thermal_charge@");
-    TaskPlayAnim(PlayerPedId(), "weapons@first_person@aim_rng@generic@projectile@thermal_charge@", "plant_floor" ,3.0, 3.0, -1, 16, 0, false, false, false)
-});
-
-AnimThread.addHook('active', () => {
-    TaskPlayAnim(PlayerPedId(), "weapons@first_person@aim_rng@generic@projectile@thermal_charge@", "plant_floor" ,3.0, 3.0, -1, 16, 0, false, false, false)
-});
-
-AnimThread.addHook('afterStop', () => {
-    emit("fw-emotes:Client:SetEmotesState", false);
-    StopAnimTask(PlayerPedId(), "weapons@first_person@aim_rng@generic@projectile@thermal_charge@", "plant_floor", 1.0);
-});
-
-setImmediate(() => {
-    console.log("Job: medical initialized, registering job..")
-});
+import { Inspect, InspectPlayer, InspectSelf } from "./inspect";
+import { ClosestTestPatient } from "./testpeds";
 
 const GetClosestPlayer = async () => {
     const [Player, Distance] = await FW.Functions.GetClosestPlayer();
     if (!Player || Player < 0 || Distance > 2.0 || IsPedInAnyVehicle(GetPlayerPed(GetPlayerFromServerId(Player)), false)) {
-        FW.Functions.Notify("Geen speler gevonden..", "error")
+        FW.Functions.Notify(_L("no_player"), "error")
         return [false, 0];
     };
     
     return [true, Player]
 };
 
-on("fw-medical:Client:Medic:Heal", async () => {
-    const [ NearPlayer, PlayerId ] = await GetClosestPlayer();
-    if (!NearPlayer) return;
+const IsMedic = () => {
+    const { job } = FW.Functions.GetPlayerData();
+    return InjuryConfig.MedicalJobs.includes(job.name) && job.onduty;
+};
 
-    if (!exp['fw-inventory'].HasEnoughOfItem('medkit', 1)) return FW.Functions.Notify("Je mist een medkit..", "error");
+// Nearest player within 2m, else your nearest /medtest ped.
+const InspectNearest = async () => {
+    const [Player, Distance] = await FW.Functions.GetClosestPlayer();
+    if (Player > 0 && Distance <= 2.0) return InspectPlayer(GetPlayerPed(GetPlayerFromServerId(Player)));
 
-    AnimThread.start();
+    const TestPed = ClosestTestPatient(2.0);
+    if (TestPed) return Inspect(TestPed);
 
-    const Finished = await FW.Functions.CompactProgressbar(4000, "Burger verzorgen", false, true, {
-        disableMovement: false, disableCarMovement: false, disableMouse: false, disableCombat: true
-    }, {}, {}, {}, false)
+    FW.Functions.Notify(_L("no_player"), "error");
+};
 
-    AnimThread.stop();
-    if (!Finished) return;
+// EMS Actions
+on("fw-medical:Client:Medic:Inspect", InspectNearest);
+on("fw-medical:Client:Medic:InspectSelf", () => IsMedic() && InspectSelf());
+// Legacy Heal / Revive menu entries (still used by DOC actions)
+on("fw-medical:Client:Medic:Heal", InspectNearest);
+on("fw-medical:Client:Medic:Revive", InspectNearest);
 
-    FW.TriggerServer("fw-medical:Server:HealPlayer", PlayerId);
-});
+// Using a splint / first aid kit / defibrillator from the inventory.
+// EMS treat whoever is next to them (else themselves); everyone else can only splint themselves.
+onNet("fw-medical:Client:UsedMedicalItem", async (Item: string) => {
+    if (!IsMedic()) return Item == "splint" ? InspectSelf() : FW.Functions.Notify(_L("no_permission"), "error");
 
-on("fw-medical:Client:Medic:Revive", async () => {
-    const [ NearPlayer, PlayerId ] = await GetClosestPlayer();
-    if (!NearPlayer) return;
+    const [Player, Distance] = await FW.Functions.GetClosestPlayer();
+    if (Player > 0 && Distance <= 2.0) return InspectPlayer(GetPlayerPed(GetPlayerFromServerId(Player)));
 
-    if (!exp['fw-inventory'].HasEnoughOfItem('medkit', 1)) return FW.Functions.Notify("Je mist een medkit..", "error");
+    const TestPed = ClosestTestPatient(2.0);
+    if (TestPed) return Inspect(TestPed);
 
-    AnimThread.start();
-
-    const Finished = await FW.Functions.CompactProgressbar(8000, "Burger reviven", false, true, {
-        disableMovement: false, disableCarMovement: false, disableMouse: false, disableCombat: true
-    }, {}, {}, {}, false)
-
-    AnimThread.stop();
-    if (!Finished) return;
-
-    FW.TriggerServer("fw-medical:Server:RevivePlayer", PlayerId)
-});
-
-onNet("fw-medical:Client:HealPlayer", async () => {
-    SetEntityHealth(PlayerPedId(), GetEntityMaxHealth(PlayerPedId()));
+    if (Item == "defibrillator") return FW.Functions.Notify(_L("no_player"), "error");
+    InspectSelf();
 });
 
 on("fw-medical:Client:Medic:TakeBlood", async () => {

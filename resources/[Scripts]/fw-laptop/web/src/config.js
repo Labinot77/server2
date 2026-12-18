@@ -13,69 +13,67 @@ export const PresetBackgrounds = [
     "https://i.imgur.com/3uH0m4n.jpg",
 ]
 
+// Requires = attachment grant needed to show the app (see Config.Attachments in config.lua).
+// Dock = shown in the bottom dock instead of the desktop. Icon = Font Awesome icon instead of Image.
 export const LaptopApps = [
     {
-        Id: "Trash",
-        Label: "Recycle Bin",
-        Image: "trash.png",
-        IsSvg: false, IsFake: true,
-        RequiresVPN: false, IgnoreType: true
+        Id: "Internet",
+        Label: "Browser",
+        Image: "internetexplorer.svg",
+        Dock: true, IgnoreType: true
     },
     {
         Id: "Folder",
-        Label: "Stuff",
+        Label: "Explorer",
         Image: "folder.png",
-        IsSvg: false, IsFake: true,
-        RequiresVPN: false, IgnoreType: true
+        IsFake: true, Dock: true, IgnoreType: true
     },
     {
-        Id: "Internet",
-        Label: "Interfox Explorer",
-        Image: "internetexplorer.svg",
-        IsSvg: true, IsFake: false,
-        RequiresVPN: false, Hidden: true,
-        IgnoreType: true
+        Id: "Trash",
+        Label: "Recycle",
+        Image: "trash.png",
+        IsFake: true, Dock: true, IgnoreType: true
+    },
+    {
+        Id: "Groups",
+        Label: "Groups",
+        Icon: "users",
+        Type: "Crime",
+    },
+    {
+        Id: "Racing",
+        Label: "Racing",
+        Icon: "flag-checkered",
+        Requires: "Racing", Type: "Crime",
     },
     {
         Id: "Boosting",
         Label: "Boosting",
         Image: "boosting.svg",
-        IsSvg: true, IsFake: false,
-        RequiresVPN: true, Type: "Crime",
+        Requires: "VPN", Type: "Crime",
     },
     // {
     //     Id: "Bennys",
     //     Label: "Bennys Parts",
     //     Image: "bennys.svg",
-    //     IsSvg: true, IsFake: false,
-    //     RequiresVPN: true, Type: "Crime",
+    //     Requires: "VPN", Type: "Crime",
     // },
     {
         Id: "Unknown",
         Label: "Unknown",
         Image: "unknown.svg",
-        IsSvg: true, IsFake: false,
-        RequiresVPN: true, Type: "Crime",
+        Requires: "VPN", Type: "Crime",
     },
     {
         Id: "SecureGuard",
         Label: "SecureGuard",
         Image: "secureguard.png",
-        IsSvg: false, IsFake: false,
-        RequiresVPN: false, Type: "Vault",
+        Type: "Vault",
     },
     {
         Id: "Market",
         Label: "Holle Bolle Market",
         Image: "market.png",
-        IsSvg: false, IsFake: false,
-        RequiresVPN: true, Type: "Crime",
+        Requires: "AdvancedVPN", Type: "Crime",
     },
-    // {
-    //     Id: "OpaFans",
-    //     Label: "OpaFans",
-    //     Image: "opafans.svg",
-    //     IsSvg: true, IsFake: false,
-    //     RequiresVPN: false, Type: "Crime",
-    // },
 ];

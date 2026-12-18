@@ -2154,6 +2154,51 @@ Shared.Items["medkit"] = {
     InsertInto = {},
 }
 
+Shared.Items["splint"] = {
+    Name = "splint",
+    Label = "Splint",
+    Image = "splint.png",
+    Description = "Stabilises a broken bone.",
+    Weapon = false, Illegal = false,
+    Metal = false, NonStack = false,
+    IsBag = false, Weight = 0.5,
+    Price = 60,
+    Craft = {},
+    DecayRate = 0.25,
+    FullDecay = true,
+    InsertInto = {},
+}
+
+Shared.Items["firstaid"] = {
+    Name = "firstaid",
+    Label = "First Aid Kit",
+    Image = "firstaid.png",
+    Description = "Basic first aid to get someone back on their feet.",
+    Weapon = false, Illegal = false,
+    Metal = false, NonStack = false,
+    IsBag = false, Weight = 1.0,
+    Price = 250,
+    Craft = {},
+    DecayRate = 0.25,
+    FullDecay = true,
+    InsertInto = {},
+}
+
+Shared.Items["defibrillator"] = {
+    Name = "defibrillator",
+    Label = "Defibrillator",
+    Image = "defibrillator.png",
+    Description = "(EMS) Reusable defibrillator for reviving patients.",
+    Weapon = false, Illegal = false,
+    Metal = false, NonStack = false,
+    IsBag = false, Weight = 3.0,
+    Price = 0,
+    Craft = {},
+    DecayRate = 0.25,
+    FullDecay = true,
+    InsertInto = {},
+}
+
 Shared.Items["oxy"] = {
     Name = "oxy",
     Label = "Oxycodon 100mg",

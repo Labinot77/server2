@@ -24,8 +24,9 @@ end)
 -- Code
 
 RegisterNetEvent("fw-laptop:Client:Open")
-AddEventHandler("fw-laptop:Client:Open", function(Type)
-    LaptopVisible = true
+AddEventHandler("fw-laptop:Client:Open", function(Type, Slot)
+    LaptopVisible, LaptopSlot = true, Slot
+    local Attachments = Slot and FW.SendCallback("fw-laptop:Server:GetAttachments", Slot) or { Grants = {} }
 
     exports['fw-assets']:AddProp('Tablet')
     exports['fw-assets']:RequestAnimationDict('amb@code_human_in_bus_passenger_idles@female@tablet@base')
@@ -37,7 +38,7 @@ AddEventHandler("fw-laptop:Client:Open", function(Type)
     SetNuiFocus(true, true)
     SendUIMessage("Laptop/SetVisiblity", {
         Visible = true,
-        HasVPN = exports['fw-inventory']:HasEnoughOfItem('vpn', 1),
+        Attachments = Attachments,
         Time = (Time.Hour < 10 and "0" .. Time.Hour or Time.Hour) .. ":" .. (Time.Minute < 10 and "0" .. Time.Minute or Time.Minute),
         Preferences = json.decode(GetResourceKvpString("fw-laptop_preferences")),
         Type = Type,
@@ -91,4 +92,8 @@ end)
 
 RegisterNUICallback("Laptop/GetLocale", function(Data, Cb)
     Cb(Config.Locale)
+end)
+
+exports("HasVPN", function()
+    return InventoryHasVPN(FW.Functions.GetPlayerData().inventory)
 end)

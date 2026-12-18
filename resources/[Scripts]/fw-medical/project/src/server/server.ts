@@ -3,50 +3,45 @@ import { Config } from "../shared/config";
 import { Vector3 } from "../shared/classes/math";
 export const FW = exp['fw-core'].GetCoreObject();
 import './medic';
+import { ChargeFee, ConsumeRespawn, HealAtBed, IsDown } from "./injuries";
 
 let OccupiedBeds: Array<number> = [];
-
-onNet("fw-medical:Server:SetDeathState", (State: boolean) => {
-    const Source = source;
-    const Player = FW.Functions.GetPlayer(Source);
-    if (!Player) return;
-
-    Player.Functions.SetMetaData('isdead', State)
-});
 
 FW.RegisterServer("fw-medical:Server:SaveHealth", (Source: number, Health: number, Armor: number) => {
     const Player = FW.Functions.GetPlayer(Source);
     if (!Player) return;
 
-    Player.Functions.SetMetaData("health", Health);
-    Player.Functions.SetMetaData("armor", Armor);
+    Player.Functions.SetMetaData("health", Math.max(0, Math.min(200, Number(Health) || 0)));
+    Player.Functions.SetMetaData("armor", Math.max(0, Math.min(100, Number(Armor) || 0)));
 });
 
-FW.RegisterServer("fw-medical:Server:PayMedicalFee", async (Source: number, Dead: boolean) => {
-    const Player = FW.Functions.GetPlayer(Source);
-    if (!Player) return;
-
-    const Fee = Dead ? Config.MedicalFee * Config.FeeMultiplier : Config.MedicalFee;
-
-    if (await exp['fw-financials'].RemoveMoneyFromAccount("1001", "2", Player.PlayerData.charinfo.account, Fee, 'BILL', 'Medische Zorg', true)) {
-        exp['fw-financials'].AddMoneyToAccount(Player.PlayerData.citizenid, Player.PlayerData.charinfo.account, "2", Fee, 'BILL', 'Medische Zorg')
+const CanCheckIn = () => {
+    let EMSCounter = 0;
+    for (const Id of FW.Functions.GetPlayers()) {
+        const Target = FW.Functions.GetPlayer(Id);
+        if (Target && Target.PlayerData.job.name == 'ems' && Target.PlayerData.job.onduty) EMSCounter++;
     };
-});
+    return EMSCounter < 2;
+};
 
-FW.RegisterServer("fw-medical:Server:ClearInventory", (Source: number) => {
-    const Player = FW.Functions.GetPlayer(Source);
-    if (!Player) return;
-    exp['fw-inventory'].ClearInventory(`ply-${Player.PlayerData.citizenid}`);
-});
+const NearHospital = (Coords: Vector3) => Config.HospitalBeds.some((H: any) => H.Center.getDistance(Coords) <= Config.CheckInRange);
 
-FW.Functions.CreateCallback("fw-medical:Server:GetHospitalBed", (Source: number, Cb: Function) => {
+FW.Functions.CreateCallback("fw-medical:Server:GetHospitalBed", async (Source: number, Cb: Function) => {
     const Player = FW.Functions.GetPlayer(Source);
-    if (!Player) return;
+    if (!Player) return Cb(false);
 
     // @ts-ignore
     const Coords = new Vector3().setFromArray(GetEntityCoords(GetPlayerPed(Source)));
+
+    // Either a validated respawn, or a check-in at a hospital while EMS is short-staffed.
+    if (!ConsumeRespawn(Source)) {
+        if (!NearHospital(Coords) || !CanCheckIn()) return Cb(false);
+        const Dead = IsDown(Source);
+        await ChargeFee(Player, Dead ? Config.MedicalFee * Config.FeeMultiplier : Config.MedicalFee);
+    };
+
     const BedData = GetAvailableHospitalBed(Coords, Player.PlayerData.metadata.jailtime > 0 || Player.PlayerData.metadata.islifer);
-    if (!BedData) return;
+    if (!BedData) return Cb(false);
 
     OccupiedBeds.push(BedData.BedId);
     setTimeout(() => {
@@ -54,28 +49,11 @@ FW.Functions.CreateCallback("fw-medical:Server:GetHospitalBed", (Source: number,
         OccupiedBeds.splice(Index, 1);
     }, 15000);
 
+    HealAtBed(Source);
     Cb(BedData);
 });
 
-FW.Functions.CreateCallback("fw-medical:Server:CanCheckIn", (Source: number, Cb: Function) => {
-    const Player = FW.Functions.GetPlayer(Source);
-    if (!Player) return;
-
-    let EMSCounter = 0;
-    const Players = FW.GetPlayers();
-
-    for (let i = 0; i < Players.length; i++) {
-        const Data = Players[i]
-        const Target = FW.Functions.GetPlayer(Data.ServerId);
-        if (Target && Target.PlayerData.job.name == 'ems' && Target.PlayerData.job.onduty) {
-            EMSCounter++;
-        }
-
-        if (EMSCounter >= 2) return Cb(false);
-    };
-
-    Cb(true);
-});
+FW.Functions.CreateCallback("fw-medical:Server:CanCheckIn", (Source: number, Cb: Function) => Cb(CanCheckIn()));
 
 const GetAvailableHospitalBed = (Coords: Vector3, InPrison: boolean) => {
     let ClosestHospital: number = 0;

@@ -244,7 +244,7 @@ function SpawnStrandedContainer(ContainerData)
 
     for k, v in pairs(FW.GetPlayers()) do
         local Player = FW.Functions.GetPlayer(v.ServerId)
-        if Player and Player.Functions.HasEnoughOfItem('vpn', 1) then
+        if Player and exports['fw-laptop']:HasVPN(v.ServerId) then
             TriggerClientEvent("fw-misc:Client:SetStrandedContainerBlip", v.ServerId, ContainerData[2] + vector3(XOffset, YOffset, 0.0))
             TriggerClientEvent('fw-phone:Client:Mails:AddMail', v.ServerId, {
                 From = "Anonymous",
