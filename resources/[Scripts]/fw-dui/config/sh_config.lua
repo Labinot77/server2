@@ -67,6 +67,10 @@ Config.Corners, Config.Rect = Corners, Rect
     Rect(...) entries are estimates: calibrate them with /duieditor and Save.
 ]]
 Config.Models = {
+    -- fw-apartments elevator car: floor panel on the right wall inside the door (car space, from the 3dp_apt_elevator mesh)
+    ['3dp_apt_elevator'] = { Corners = Rect(0.49, 1.285, 1.46, 0.28, 0.48), Resolution = { 420, 720 } },
+    -- fw-apartments management tablet, mounted upright on the wall: the screen is its top face, page up = its long side
+    ['hei_prop_dlc_tablet'] = { Auto = 'top-portrait', Inset = 0.012, Resolution = { 720, 1080 } },
     ['as_prop_as_laptop_01a'] = {
         Corners = Rect(0.0, 0.05, 0.13, 0.30, 0.19, 15.0), Resolution = { 1280, 800 }, Idle = true,
         Aliases = { 'as_prop_as_laptop_01a_dui_01', 'as_prop_as_laptop_01a_dui_02' },

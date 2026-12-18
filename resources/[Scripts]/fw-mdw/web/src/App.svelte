@@ -1,43 +1,65 @@
 <script>
-    import Dropdown from './components/Dropdown/Dropdown.svelte';
-    import AppProvider from './providers/AppProvider.svelte';
-    import { DropdownData, IsGov, IsEms, IsJudge, IsHighcommand, ImageHoverData, MdwProfile } from './stores';
-    import { OnEvent, Debug, SetExitHandler, SetDropdown } from './utils/Utils';
+  import { setContext, onDestroy } from 'svelte';
+  import { writable } from 'svelte/store';
+  import { ChevronRight } from 'lucide-svelte';
+  import Sidebar from './Sidebar.svelte';
+  import Topbar from './Topbar.svelte';
+  import Router from './Router.svelte';
+  import { on, post } from './lib/nui';
+  import { open, session, tabs, active, toast, collapsed, close, go, invalidate } from './lib/store';
 
-    SetExitHandler("Close", "Mdw/Close", () => {
-        SetDropdown(false, [], {});
-        return true
-    });
+  const header = writable(null);
+  setContext('header', header);
+  let scale = 1, headerEl;
+  $: header.set(headerEl);
+  const resize = () => (scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080));
+  resize();
 
-    OnEvent("Mdw/SetGlobalData", Data => {
-        IsGov.set(Data.IsGov);
-        IsEms.set(Data.IsEms);
-        IsJudge.set(Data.IsJudge);
-        IsHighcommand.set(Data.IsHighcommand);
-        MdwProfile.set(Data.Profile)
+  const offOpen = on('mdw:open', async page => {
+    open.set(true);
+    post('mdw:sound', { name: 'open' });
+    const res = await post('session');
+    if (res?.ok) session.set(res);
+    invalidate();
+    if (page?.page) go(page.page, page.params || {});
+  });
+  const offClose = on('mdw:close', () => open.set(false));
+  onDestroy(() => { offOpen(); offClose(); });
 
-        Debug("SetGlobalData -> " + JSON.stringify(Data));
-    });
+  const keys = e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+      const input = document.querySelector('.mdt-main .mdt-filterbar[data-search] input');
+      if (input) { e.preventDefault(); input.focus(); input.select(); }
+    } else if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('.mdt-modal-wrap') && $open) close();
+  };
+  $: tab = $tabs.find(t => t.id === $active) || $tabs[0];
+  post('loaded');
 </script>
 
-{#if !(window).GetParentResourceName || (window).GetParentResourceName() == "fw-mdw"}
-    {#if $ImageHoverData.Show}
-        <div style="position: absolute; top: {$ImageHoverData.Top}px; left: {$ImageHoverData.Left}px; z-index: 999; pointer-events: none;">
-            <img alt="" src="{$ImageHoverData.Source}" style="max-width: {$ImageHoverData.MaxWidth}%; height: auto"/>
+<svelte:window on:resize={resize} on:keydown={keys} />
+
+<div class="mdt-ov">
+  {#if $toast && !$open}<div class="mdt-ov-toast" data-tone={$toast.tone}>{$toast.text}</div>{/if}
+</div>
+{#if $open}
+  <div class="mdt-root">
+    <div class="mdt-scale" style="transform:scale({scale})">
+      <div class="mdt-tablet">
+        <div class="mdt-screen">
+          {#if $collapsed}
+            <button class="mdt-icon-btn" style="height:100%;width:36px" on:click={() => collapsed.set(false)} data-sound="tab"><ChevronRight /></button>
+          {:else}
+            <Sidebar />
+          {/if}
+          <main class="mdt-main">
+            <div class="mdt-top"><Topbar /><div bind:this={headerEl} /></div>
+            {#if tab && $header}
+              {#key `${tab.id}:${tab.page}:${JSON.stringify(tab.params)}`}<Router {tab} />{/key}
+            {/if}
+          </main>
+          {#if $toast}<div class="mdt-toast" data-tone={$toast.tone}>{$toast.text}</div>{/if}
         </div>
-    {/if}
-
-    {#if $DropdownData.Show}
-        <Dropdown Options={$DropdownData.Options} Positioning={{
-            Width: $DropdownData.Positioning?.Width,
-            Top: $DropdownData.Positioning?.Top,
-            Left: $DropdownData.Positioning?.Left
-        }}/>
-    {/if}
-
-    <div class="root">
-        <AppProvider />
+      </div>
     </div>
-{:else}
-    <h6 style="width: 100%; text-align: center; font-size: 40vh; font-family: Roboto; color: red;">loser</h6>
+  </div>
 {/if}

@@ -52,7 +52,42 @@ local function getVisibleOptions(interaction)
     return amount
 end
 
-local function triggerOption(interaction, option)
+-- Several options: shown in fw-menu (radial) instead of a scroll list. The menu gets a snapshot of this point's
+-- options; picking one re-checks its canInteract, then runs it exactly like E would.
+local menuLabel = { { label = settings.Prompt.menuLabel or 'Options' } }
+local menu = nil -- { interaction, options }
+
+local function useMenu()
+    return GetResourceState('fw-menu') == 'started'
+end
+
+local triggerOption
+
+local function openMenu(interaction)
+    local options, items = {}, {}
+    for i = 1, #visibleOptions do
+        local option = visibleOptions[i]
+        options[i] = option
+        items[i] = { Title = option.label or '', Icon = option.icon, Event = 'interact:client:menuOption', Parameters = i }
+    end
+    menu = { interaction = interaction, options = options }
+    if not exports['fw-menu']:OpenCustom(items) then menu = nil end
+end
+
+AddEventHandler('interact:client:menuOption', function(index)
+    local m = menu
+    menu = nil
+    local option = m and m.options[tonumber(index) or 0]
+    if not option then return end
+    local ok = true
+    if option.canInteract then
+        ok = false
+        pcall(function() ok = option.canInteract(m.interaction.entity, m.interaction.coords, option.args) end)
+    end
+    if ok then triggerOption(m.interaction, option) end
+end)
+
+function triggerOption(interaction, option)
     if option.action then
         pcall(function() option.action(interaction.entity, interaction.coords, option.args) end)
     elseif option.serverEvent then
@@ -134,7 +169,13 @@ local function CreateInteractions()
         CURRENT_SELECTION = activeAmount
     end
 
-    if activeAmount > 1 then
+    if activeAmount > 1 and useMenu() then
+        utils.drawPrompt(activeCoords, menuLabel, 1)
+        if IsControlJustPressed(0, 38) then openMenu(active) end
+        return
+    end
+
+    if activeAmount > 1 then -- fw-menu not running: the old scroll list
         -- Stop the mouse wheel from cycling weapons while it scrolls the options.
         for i = 1, #weaponScrollControls do
             DisableControlAction(0, weaponScrollControls[i], true)

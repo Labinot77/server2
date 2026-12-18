@@ -88,6 +88,30 @@ Citizen.CreateThread(function()
     end)
 end)
 
+-- Other resources (interact: a point with several options) open the radial with their own items:
+-- Items = { { Title, Icon? ('#symbol'), Event, Parameters } }. Picking one triggers Event(Parameters) like any menu item.
+exports('OpenCustom', function(Items)
+    if ShowMenu or not LoggedIn then return false end
+    ShowMenu = true
+
+    local Root, Ring = {}, nil
+    for I, Item in ipairs(Items) do
+        local Entry = { Id = 'custom_' .. I, Title = Item.Title, Icon = Item.Icon or '#interact-option', Event = Item.Event, Parameters = Item.Parameters, Close = true }
+        if #Root < MAX_MENU_ITEMS or (I == #Items and not Ring) then
+            Root[#Root + 1] = Entry
+        else -- more than fits: the rest goes behind "Meer", like the F1 menu
+            if not Ring then Ring = {} Root[#Root + 1] = { Id = '_more', Title = 'Meer', Icon = '#more', Items = Ring } end
+            Ring[#Ring + 1] = Entry
+        end
+    end
+
+    SendNUIMessage({ state = 'show', data = Root, menuKeyBind = 'none' }) -- opened with E: no key closes it on release
+    SetCursorLocation(0.5, 0.5)
+    SetNuiFocus(true, true)
+    PlaySoundFrontend(-1, "NAV", "HUD_AMMO_SHOP_SOUNDSET", 1)
+    return true
+end)
+
 RegisterNetEvent('fw-menu:client:force:close')
 AddEventHandler('fw-menu:client:force:close', function()
     Config.HasHandCuffs = false

@@ -274,10 +274,17 @@ function EndATM()
     end)
 end
 
+-- fw-heists: no banking with a crowbar in hand or on a pried-open ATM (allowed if fw-heists is not running)
+function CanUseATM(Entity)
+    local Ok, Allowed = pcall(function() return exports['fw-heists']:CanUseATM(Entity) end)
+    return not Ok or Allowed
+end
+
 -- Entity optional: nearest ATM when nil. Used by cl_zones.lua (interact).
 function OpenATM(Entity)
     if ATM.InSession then return false end
     if type(Entity) ~= 'number' or not DoesEntityExist(Entity) then Entity = GetClosestATM() end
+    if Entity and not CanUseATM(Entity) then return false end
     if not Entity then
         FW.Functions.Notify(Config.ATM.Text.no_atm, 'error')
         return false

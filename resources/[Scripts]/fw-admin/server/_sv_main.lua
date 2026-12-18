@@ -83,15 +83,7 @@ RegisterServerEvent('Admin:Revive:In:Distance')
 AddEventHandler('Admin:Revive:In:Distance', function()
     if not IsPlayerAdmin(source) then print(source .. " probeerde een admin optie te executen, maar hij is geen admin... Cheaterrrrrrr") return end
 
-    local AllPlayers = FW.Functions.GetPlayers()
-    local PlayerCoords = GetEntityCoords(GetPlayerPed(source))
-    for _, Id in pairs(AllPlayers) do
-        local TargetCoords = GetEntityCoords(GetPlayerPed(Id))
-        local Distance = #(PlayerCoords - TargetCoords)
-        if Distance < 7.0 then
-            TriggerClientEvent('fw-medical:Client:Revive', Id)
-        end
-    end
+    exports['fw-medical']:ReviveRadius(source, 7.0) -- includes the admin, works while incapacitated
 end)
 
 RegisterServerEvent('fw-admin:Server:Teleport:Player')
@@ -127,9 +119,10 @@ RegisterServerEvent('fw-admin:Server:Revive:Target')
 AddEventHandler('fw-admin:Server:Revive:Target', function(Target)
     if not IsPlayerAdmin(source) then print(source .. " probeerde een admin optie te executen, maar hij is geen admin... Cheaterrrrrrr") return end
 
-    local TPlayer = FW.Functions.GetPlayer(tonumber(Target))
+    -- No target picked = revive yourself
+    local TPlayer = FW.Functions.GetPlayer(tonumber(Target) or source)
     if TPlayer ~= nil then
-        TriggerClientEvent('fw-medical:Client:Revive', TPlayer.PlayerData.source)
+        exports['fw-medical']:RevivePlayer(TPlayer.PlayerData.source)
     end
 end)
 

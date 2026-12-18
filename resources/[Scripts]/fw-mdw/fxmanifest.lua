@@ -15,8 +15,11 @@ client_scripts {
     'client/**/*',
 }
 
+dependency 'oxmysql'
+
 server_scripts {
     '@fw-assets/server/sv_errorlog.lua',
+    '@oxmysql/lib/MySQL.lua',
     'config.lua',
     'sv_config.lua',
     'server/**/*',

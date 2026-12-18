@@ -409,28 +409,6 @@ Config.EyeEntries = {
                 end,
             },
             {
-                Name = 'attach_rope',
-                Label = 'Koppel sleeptouw aan voertuig',
-                Icon = 'fas fa-cog',
-                EventType = 'Client',
-                EventName = 'fw-heists:Client:AttachRope',
-                EventParams = {},
-                Enabled = function(Entity)
-                    return exports['fw-inventory']:HasEnoughOfItem('tow-rope', 1) and (GetBoneDistanceFromVehicle(2, "attach_female") < 2.0 or GetBoneDistanceFromVehicle(2, "attach_male") < 2.0)
-                end,
-            },
-            {
-                Name = 'detach_rope',
-                Label = 'Ontkoppel sleeptouw',
-                Icon = 'fas fa-cog',
-                EventType = 'Client',
-                EventName = 'fw-heists:Client:DetachRope',
-                EventParams = {},
-                Enabled = function(Entity)
-                    return exports['fw-heists']:IsRopeAttached(Entity) and (GetBoneDistanceFromVehicle(2, "attach_female") < 2.0 or GetBoneDistanceFromVehicle(2, "attach_male") < 2.0)
-                end,
-            },
-            {
                 Name = 'inspect_vin',
                 Label = 'Controleer VIN',
                 Icon = 'fas fa-sim-card',

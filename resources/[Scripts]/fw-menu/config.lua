@@ -470,6 +470,7 @@ Config.Menu = {
         Event = "fw-housing:Client:Mlo:PlaceGarage",
         Enabled = function()
             return not exports['fw-medical']:GetDeathStatus() and exports['fw-housing']:CanPlaceMloGarage()
+                and not (GetResourceState('fw-apartments') == 'started' and exports['fw-apartments']:IsInApartment()) -- no garage from an apartment
         end,
     },
     {

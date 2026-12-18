@@ -51,7 +51,11 @@ local function AutoCorners(D)
     if not HasModelLoaded(Hash) then return end
     local Min, Max = GetModelDimensions(Hash)
     local I = D.Inset or 0.0
-    if D.Auto == 'top' then
+    if D.Auto == 'top-portrait' and (Max.x - Min.x) > (Max.y - Min.y) then -- top face, page up = the long side (+x)
+        local Z = Max.z
+        return { tl = vec3(Max.x - I, Max.y - I, Z), tr = vec3(Max.x - I, Min.y + I, Z), bl = vec3(Min.x + I, Max.y - I, Z), br = vec3(Min.x + I, Min.y + I, Z) }
+    end
+    if D.Auto == 'top' or D.Auto == 'top-portrait' then
         local Z = Max.z
         return { tl = vec3(Min.x + I, Max.y - I, Z), tr = vec3(Max.x - I, Max.y - I, Z), bl = vec3(Min.x + I, Min.y + I, Z), br = vec3(Max.x - I, Min.y + I, Z) }
     end

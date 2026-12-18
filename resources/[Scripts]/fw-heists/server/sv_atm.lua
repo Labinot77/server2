@@ -14,6 +14,7 @@ FW.Functions.CreateCallback("fw-heists:Server:IsATMSearched", function(Source, C
 end)
 
 FW.Functions.CreateCallback("fw-heists:Server:IsATMRobbed", function(Source, Cb, Coords)
+    if IsATMOnCooldown(Coords) then return Cb(true) end -- pried open (sv_atm_robbery.lua)
     for k, ATMCoords in pairs(RobbedATMs) do
         if #(ATMCoords - Coords) < 1.0 then
             return Cb(true)

@@ -79,7 +79,7 @@ AddEventHandler("fw-charachters:Client:OpenSpawn", function(PlayerData)
         end
     else
         for k, v in pairs(Houses) do
-            if not v.Owned then
+            if not v.Owned or v.Virtual then -- fw-apartments units use the Apartment spawn
                 goto Skip
             end
 
@@ -261,4 +261,4 @@ function RemoveLocation(Id)
             table.remove(Config.SpawnLocations, k)
         end
     end
-end
+end

@@ -178,6 +178,17 @@ for _, M in ipairs(Config.CustomWalls.Materials) do
 end
 Config.DecorByModel[Config.Storage.Crate] = { Type = 'crate', Category = 'Storage' }
 Config.DecorByModel[Config.Storage.Wardrobe] = { Type = 'wardrobe', Category = 'Storage' }
+-- House tablet as furniture (one per house), for houses without a fixed tablet from /housecreator (fw-apartments units).
+Config.DecorByModel[Config.Storage.Tablet] = { Type = 'tablet', Category = 'Storage' }
+-- A safe as the storage of houses whose Stash.Model names it (fw-apartments units: one safe each).
+Config.Storage.Safe = 'prop_ld_int_safe_01'
+Config.DecorByModel[Config.Storage.Safe] = { Type = 'crate', Category = 'Storage' }
+-- fw-apartments management tablet: furniture you can move in the editor, but only fw-apartments places it (one per unit).
+Config.Storage.WallTablet = 'hei_prop_dlc_tablet'
+Config.DecorByModel[Config.Storage.WallTablet] = { Type = 'furniture', Category = 'Storage' }
+
+-- The storage model a house uses (Stash.Model, else the crate).
+function GetStorageModel(Mlo) return Mlo and Mlo.Stash and Mlo.Stash.Model or Config.Storage.Crate end
 
 -- Props from fw-dev (config/sh_entities.lua, { [hash] = name }): included by the manifest, else through its export.
 local EntityList = nil
@@ -228,7 +239,7 @@ function MloDefToData(Def)
     local function T(V) return V and { x = V.x, y = V.y, z = V.z, w = V.w } or nil end
     local Data = {
         Label = Def.Label, Price = Def.Price, Class = Def.Class, Spawn = T(Def.Spawn), MaxDecorations = Def.MaxDecorations,
-        Stash = Def.Stash, Surfaces = Def.Surfaces, Dynamic = Def.Dynamic,
+        Stash = Def.Stash, Surfaces = Def.Surfaces, Dynamic = Def.Dynamic, Virtual = Def.Virtual, Overlay = Def.Overlay,
         Zone = { minZ = Def.Zone.minZ, maxZ = Def.Zone.maxZ, points = {} },
         Tablet = Def.Tablet and { Coords = T(Def.Tablet.Coords), Rot = T(Def.Tablet.Rot) } or nil,
     }
@@ -311,6 +322,8 @@ function GetItemLabel(Model)
     if Model == 'fw_wall' then return 'Wall' end
     if CustomWallLabels[Model] then return CustomWallLabels[Model] end
     if Model == Config.Storage.Crate then return 'Storage Crate' end
+    if Model == Config.Storage.Safe then return 'Safe' end
+    if Model == Config.Storage.WallTablet then return 'Tablet' end
     if Model == Config.Storage.Wardrobe then return 'Wardrobe' end
     return (Model:gsub('^%a+_mp_h_', ''):gsub('^%a+_prop_', ''):gsub('^prop_', ''):gsub('^v_%a+_', ''):gsub('_', ' '):gsub('^%l', string.upper))
 end

@@ -54,7 +54,9 @@ function SyncMloHouses()
         end
     end
 
-    for Key, Mlo in pairs(Config.MLOHouses) do SyncMloHouseRow(Key, Mlo) end
+    for Key, Mlo in pairs(Config.MLOHouses) do
+        if not Mlo.Virtual then SyncMloHouseRow(Key, Mlo) end -- virtual houses (sv_virtual.lua) have no row
+    end
 end
 
 -- // Helpers \\ --
@@ -140,7 +142,7 @@ end
 function CommitHouse(HouseId)
     RefreshMloDoorAccess(HouseId)
     SaveHouse(HouseId)
-    TriggerClientEvent("fw-housing:Client:SyncHouse", -1, HouseId, Config.Houses[HouseId])
+    SyncHouseToClients(HouseId) -- sv_virtual.lua
 end
 
 -- Gives every decoration a stable Id, called from LoadHouses().
@@ -204,7 +206,7 @@ end
 
 function SetMloGarage(Source, HouseId)
     local House = GetMloHouse(HouseId)
-    if not House then return false end
+    if not House or House.Virtual then return false end
 
     local Player = FW.Functions.GetPlayer(Source)
     if Player == nil or not House.Owned or not HasKeyToHouse(HouseId, Player.PlayerData.citizenid) then
@@ -247,7 +249,7 @@ end
 function RegisterAllMloDoors()
     if GetResourceState('fw-doors') ~= 'started' then return end
     for HouseId, House in pairs(Config.Houses) do
-        if House.Mlo then
+        if House.Mlo and not House.Virtual then
             local Doors, Cids = GetMloDoors(House.Mlo), DoorCids(House)
             for _, D in ipairs(Doors) do
                 local Connected = {}
@@ -304,6 +306,14 @@ local function CrateRoom(House, Mlo)
     return CountType(House, 'crate') < ((Mlo.Stash or {}).Crates or 0)
 end
 
+-- One placeable tablet, and only in houses without a fixed one (/housecreator) or their own (fw-apartments).
+local function TabletRoom(House, Mlo)
+    return not Mlo.Tablet and not Mlo.Virtual and CountType(House, 'tablet') < 1
+end
+
+-- Storage must be the house's own model (crate, or a safe: Stash.Model).
+local function StorageModelOk(Mlo, Model) return Model == GetStorageModel(Mlo) end
+
 RegisterNetEvent("fw-housing:Server:Decor:Add")
 AddEventHandler("fw-housing:Server:Decor:Add", function(HouseId, Model, Coords, Rot, Wall)
     local Source = source
@@ -313,7 +323,7 @@ AddEventHandler("fw-housing:Server:Decor:Add", function(HouseId, Model, Coords, 
     local House, Mlo = GetMloHouse(HouseId)
     local Item, Label, Price = GetDecorItem(Model), GetItemLabel(tostring(Model)), Config.Decorate.Price or 0
     Coords, Rot = SanitizeVec(Coords), SanitizeVec(Rot)
-    if not Item or not Coords or not Rot then return end
+    if not Item or not Coords or not Rot or Model == Config.Storage.WallTablet then return end
     if Item.Type == 'wall' then
         Wall = SanitizeWall(Wall)
         if not Wall then return end
@@ -327,8 +337,14 @@ AddEventHandler("fw-housing:Server:Decor:Add", function(HouseId, Model, Coords, 
     if #House.Decorations >= (Mlo.MaxDecorations or 100) then
         return Notify(Source, "This house is full, remove something first.", "error")
     end
+    if Item.Type == 'crate' and not StorageModelOk(Mlo, Model) then
+        return Notify(Source, "This house uses a different storage.", "error")
+    end
     if Item.Type == 'crate' and not CrateRoom(House, Mlo) then
-        return Notify(Source, "This house can't have more storage crates.", "error")
+        return Notify(Source, "This house can't have more storage.", "error")
+    end
+    if Item.Type == 'tablet' and not TabletRoom(House, Mlo) then
+        return Notify(Source, "This house already has a tablet.", "error")
     end
 
     if Config.Decorate.ChargeMoney and Price > 0 then
@@ -423,8 +439,14 @@ AddEventHandler("fw-housing:Server:Decor:Save", function(HouseId, Changes)
         elseif #House.Decorations >= (Mlo.MaxDecorations or 100) then
             Notify(Source, "This house is full, not everything was placed.", "error")
             break
+        elseif A.Model == Config.Storage.WallTablet then
+            Notify(Source, "The apartment tablet can only be moved, not placed.", "error")
+        elseif Item.Type == 'crate' and not StorageModelOk(Mlo, A.Model) then
+            Notify(Source, "This house uses a different storage, it wasn't placed.", "error")
         elseif Item.Type == 'crate' and not CrateRoom(House, Mlo) then
-            Notify(Source, "Storage crate limit reached, extra crates weren't placed.", "error")
+            Notify(Source, "Storage limit reached, extra storage wasn't placed.", "error")
+        elseif Item.Type == 'tablet' and not TabletRoom(House, Mlo) then
+            Notify(Source, "This house already has a tablet, the extra one wasn't placed.", "error")
         elseif Config.Decorate.ChargeMoney and Price > 0 and not exports['fw-financials']:RemoveMoneyFromAccount("1001", "1", Account, Price, 'PURCHASE', 'Furniture purchased: ' .. GetItemLabel(A.Model) .. ' (' .. House.Adress .. ')') then
             Notify(Source, "Not enough money in your bank account.", "error")
             break
@@ -506,7 +528,7 @@ end)
 local function GetMloHouseAtPlayer(Source)
     local Coords = GetPedCoords(Source)
     for Key, Mlo in pairs(Config.MLOHouses) do
-        local Near = IsPointInMloZone(Key, Coords)
+        local Near = not Mlo.Virtual and IsPointInMloZone(Key, Coords)
         for _, Door in ipairs(GetMloDoors(Key)) do
             if #(Coords - Door.Coords) <= 5.0 then Near = true end
         end
@@ -515,7 +537,7 @@ local function GetMloHouseAtPlayer(Source)
 end
 
 local function ResolveHouse(Source, Arg)
-    if Arg and Arg ~= '' then return GetHouseIdByMlo(Arg) end
+    if Arg and Arg ~= '' then return not (Config.MLOHouses[Arg] or {}).Virtual and GetHouseIdByMlo(Arg) end
     return GetMloHouseAtPlayer(Source)
 end
 
@@ -568,7 +590,7 @@ FW.Commands.Add("mlogarage", "Place the garage of the MLO house you have keys to
         local Player, Coords, Best = FW.Functions.GetPlayer(Source), GetPedCoords(Source), math.huge
         if Player == nil then return end
         for Key in pairs(Config.MLOHouses) do
-            local Id = GetHouseIdByMlo(Key)
+            local Id = not Config.MLOHouses[Key].Virtual and GetHouseIdByMlo(Key)
             local Dist = GetDistanceToMloZoneEdge(Key, Coords)
             if Id and Dist < Best and HasKeyToHouse(Id, Player.PlayerData.citizenid) then
                 HouseId, Best = Id, Dist
@@ -599,7 +621,7 @@ end
 -- Reloads every house and pushes the definitions + houses to all clients.
 local function ReloadAll()
     LoadHouses()
-    TriggerClientEvent("fw-housing:Client:Mlo:Reload", -1, AllDefs(), Config.Houses)
+    TriggerClientEvent("fw-housing:Client:Mlo:Reload", -1, AllDefs(), PublicHouses())
 end
 
 local function Num(V, Min, Max, Default)
@@ -680,9 +702,11 @@ FW.Functions.CreateCallback("fw-housing:Server:Creator:List", function(Source, C
     if not IsAdmin(Source) then return Cb(false) end
     local List = {}
     for Key, Mlo in pairs(Config.MLOHouses) do
+        if Mlo.Virtual then goto Next end -- fw-apartments units aren't editable here
         local HouseId = GetHouseIdByMlo(Key)
         local House = HouseId and Config.Houses[HouseId]
         List[#List + 1] = { Key = Key, Label = Mlo.Label, Price = Mlo.Price, Dynamic = Mlo.Dynamic == true, Owned = House and House.Owned or false, Data = MloDefToData(Mlo) }
+        ::Next::
     end
     table.sort(List, function(A, B) return A.Label < B.Label end)
     Cb(List)
@@ -691,6 +715,7 @@ end)
 RegisterNetEvent("fw-housing:Server:Creator:Save", function(Key, Data)
     local Source = source
     if not IsAdmin(Source) then return end
+    if Key and (Config.MLOHouses[Key] or {}).Virtual then return end
     local Def, Err = CleanDef(Data)
     if not Def then return Notify(Source, Err, "error") end
 
@@ -709,7 +734,7 @@ RegisterNetEvent("fw-housing:Server:Creator:Delete", function(Key)
     local Source = source
     if not IsAdmin(Source) then return end
     local Mlo = Config.MLOHouses[Key]
-    if not Mlo then return end
+    if not Mlo or Mlo.Virtual then return end
     if not Mlo.Dynamic then return Notify(Source, "This house is in config/sh_mlo.lua, remove it there.", "error") end
     local HouseId = GetHouseIdByMlo(Key)
     if HouseId and Config.Houses[HouseId].Owned then return Notify(Source, "Someone owns this house, use /sellmlo first.", "error") end

@@ -18,7 +18,7 @@ AddEventHandler("fw-housing:Server:SetInteractLocation", function(HouseId, Inter
         return
     end
 
-    if Config.Houses[HouseId] == nil then return end
+    if Config.Houses[HouseId] == nil or Config.Houses[HouseId].Virtual then return end
 
     -- MLO houses: doors are physical, garage / stash / wardrobe are validated against the zone (sv_mlo.lua).
     if Config.Houses[HouseId].Mlo then
@@ -59,7 +59,7 @@ AddEventHandler("fw-housing:Server:DeleteHouse", function(HouseId)
     local IsRealtor = IsPlayerRealtor(Source)
     if not IsRealtor then return end
 
-    if Config.Houses[HouseId] == nil then return end
+    if Config.Houses[HouseId] == nil or Config.Houses[HouseId].Virtual then return end
 
     exports['ghmattimysql']:executeSync("DELETE FROM `player_houses` WHERE `id` = @Id", {
         ['@Id'] = Config.Houses[HouseId].DbId,
@@ -81,7 +81,7 @@ AddEventHandler("fw-housing:Server:SellLocation", function(HouseId, Data)
     local IsRealtor, Business = IsPlayerRealtor(Source)
     if not IsRealtor then return end
 
-    if Config.Houses[HouseId] == nil then return end
+    if Config.Houses[HouseId] == nil or Config.Houses[HouseId].Virtual then return end
     local HouseData = Config.Houses[HouseId]
 
     TriggerClientEvent("fw-phone:Client:Notification", Target.PlayerData.source, "purchase-house-" .. Data.Cid, "fas fa-home", { "white", "rgb(38, 50, 56)" }, "Huis Kopen", exports['fw-businesses']:NumberWithCommas(HouseData.Price + (HouseData.Price * (tonumber(Data.Commission) / 100))) .. " incl. tax", false, true, "fw-housing:Server:PurchaseConfirm", "fw-phone:Client:RemoveNotificationById", { Id = "purchase-house-" .. Data.Cid, Cid = Data.Cid, HouseId = HouseId, Commission = Data.Commission, Business = Business })
@@ -93,7 +93,7 @@ AddEventHandler("fw-housing:Server:PurchaseConfirm", function(Data)
     local Player = FW.Functions.GetPlayer(Source)
     if Player == nil then return end
 
-    if Config.Houses[Data.HouseId] == nil then return end
+    if Config.Houses[Data.HouseId] == nil or Config.Houses[Data.HouseId].Virtual then return end
     local HouseData = Config.Houses[Data.HouseId]
 
     TriggerClientEvent('fw-phone:Client:UpdateNotification', Source, Data.Id, true, true, false, "Kopen...", true)
@@ -138,7 +138,7 @@ AddEventHandler("fw-housing:Server:SetKeyState", function(HouseId, Target, State
     local Player = FW.Functions.GetPlayer(Source)
     if Player == nil then return end
 
-    if not Config.Houses[HouseId] then
+    if not Config.Houses[HouseId] or Config.Houses[HouseId].Virtual then
         return
     end
 
@@ -170,7 +170,7 @@ end)
 
 -- Callbacks
 FW.Functions.CreateCallback('fw-housing:Server:GetHouses', function(Source, Cb)
-    Cb(Config.Houses)
+    Cb(PublicHouses()) -- sv_virtual.lua: virtual houses without their decorations
 end)
 
 FW.Functions.CreateCallback('fw-housing:Server:CreateHouse', function(Source, Cb, Data)
@@ -224,7 +224,7 @@ FW.Functions.CreateCallback('fw-housing:Server:LockProperty', function(Source, C
     local Player = FW.Functions.GetPlayer(Source)
     if Player == nil then return end
 
-    if Config.Houses[HouseId] == nil then return Cb(false) end
+    if Config.Houses[HouseId] == nil or Config.Houses[HouseId].Virtual then return Cb(false) end
 
     -- MLO doors always need keys (IsDetcord comes from the client and can't be trusted).
     if Config.Houses[HouseId].Mlo and not HasKeyToHouse(HouseId, Player.PlayerData.citizenid) then
@@ -250,7 +250,7 @@ FW.Functions.CreateCallback("fw-housing:Server:SellHouse", function(Source, Cb, 
     local Player = FW.Functions.GetPlayer(Source)
     if Player == nil then return end
 
-    if not Config.Houses[HouseId] then
+    if not Config.Houses[HouseId] or Config.Houses[HouseId].Virtual then
         return Cb(false)
     end
 
@@ -292,7 +292,7 @@ FW.Functions.CreateCallback("fw-housing:Server:PurchaseHouse", function(Source, 
     local Player = FW.Functions.GetPlayer(Source)
     if Player == nil then return end
 
-    if not Config.Houses[HouseId] then
+    if not Config.Houses[HouseId] or Config.Houses[HouseId].Virtual then
         return Cb({Success = false, Msg = "Ongeldig Huis" })
     end
 
@@ -459,12 +459,18 @@ function LoadHouses()
 
     print("Loaded " .. #NewHouses .. " houses.")
 
+    -- Virtual houses (sv_virtual.lua) aren't in the database: keep them.
+    for Id, House in pairs(Config.Houses or {}) do
+        if House.Virtual then NewHouses[Id] = House end
+    end
+
     Config.Houses = NewHouses
     RegisterAllMloDoors()
 end
 
 function SaveHouse(HouseId)
     local HouseData = Config.Houses[HouseId]
+    if HouseData and HouseData.Virtual then return TriggerEvent('fw-housing:Server:VirtualSaved', HouseId, HouseData) end
     exports['ghmattimysql']:executeSync("UPDATE `player_houses` SET `locations` = @Locations, `garage` = @Garage, `decorations` = @Decorations, `mlo_data` = @MloData WHERE `id` = @Id", {
         ['@Locations'] = json.encode(HouseData.Locations),
         ['@Garage'] = HouseData.Garage and json.encode(HouseData.Garage) or '{}',
@@ -507,4 +513,4 @@ function IsPlayerRealtor(Source)
     end
 
     return false, ""
-end
+end

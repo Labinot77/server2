@@ -96,7 +96,7 @@ end)
 
 local function GetDecorType(Decor)
     local Item = GetDecorItem(Decor.Model)
-    if Item and (Item.Type == 'crate' or Item.Type == 'wardrobe') then return Item.Type end
+    if Item and (Item.Type == 'crate' or Item.Type == 'wardrobe' or Item.Type == 'tablet') then return Item.Type end
     return Decor.Type or Item and Item.Type or 'furniture'
 end
 
@@ -244,14 +244,23 @@ local function OpenCrate(HouseId, DecorId)
     FW.TriggerServer('fw-inventory:Server:OpenInventory', 'Stash', ('housing-%s-%s'):format(House.Name, DecorId), (StashCfg.Slots or 30) + Bonus.Slots, (StashCfg.Weight or 750) + Bonus.Weight)
 end
 
+-- Wardrobe: its own permission once the owner set it, until then the Stash one (as before)
+function HasWardrobeAccess(HouseId)
+    local House = Config.Houses and Config.Houses[HouseId]
+    local A = House and House.MloData and House.MloData.Access and House.MloData.Access[FW.Functions.GetPlayerData().citizenid]
+    return HasMloAccess(HouseId, A and A.Wardrobe ~= nil and 'Wardrobe' or 'Stash')
+end
+exports("HasWardrobeAccess", HasWardrobeAccess)
+
 local function StorageOptions(HouseId, DecorId, Type)
     local function Access() return HasMloAccess(HouseId, 'Stash') end
+    local function WardrobeAccess() return HasWardrobeAccess(HouseId) end
     if Type == 'crate' then
         return { { label = 'Open crate', canInteract = Access, action = function() OpenCrate(HouseId, DecorId) end } }
     end
     return {
-        { label = 'Wardrobe', canInteract = Access, action = function() TriggerEvent('fw-clothes:Client:OpenOutfits', true) end },
-        { label = 'Sleep', canInteract = Access, action = function() TriggerServerEvent('fw-apartments:Server:Logout') end },
+        { label = 'Wardrobe', canInteract = WardrobeAccess, action = function() TriggerEvent('fw-clothes:Client:OpenOutfits', true) end },
+        { label = 'Sleep', canInteract = WardrobeAccess, action = function() TriggerServerEvent('fw-apartments:Server:Logout') end },
     }
 end
 
@@ -291,6 +300,12 @@ local function AddDecorInteraction(DecorId)
         }
     elseif S.Type == 'crate' or S.Type == 'wardrobe' then
         Options = StorageOptions(HouseId, DecorId, S.Type)
+    elseif S.Type == 'tablet' then -- placed in decorate mode (houses without a fixed tablet)
+        Options = { {
+            label = 'Use tablet',
+            canInteract = function() return HasKeyToHouseId(HouseId) and not IsHouseTabletOpen() end,
+            action = function() OpenHouseTablet(HouseId, Spawned[DecorId].Entity) end,
+        } }
     end
     if Options then S.InteractId = EntityInteraction(S.Entity, Options) end
 end
@@ -334,6 +349,22 @@ end
 
 -- fw-dui swaps the tablet in use to its screen copy (and back). Our props are local, so we respawn it as that model.
 exports('SwapDecorModel', function(Entity, Model)
+    local DecorId = GetMloDecorIdByEntity(Entity)
+    local Decor = DecorId and Spawned[DecorId]
+    if Decor and Decor.Type == 'tablet' then -- a placed tablet: same swap, kept in Spawned
+        local Hash = HousingLoadModel(Model)
+        if not Hash then return end
+        local C, R = GetEntityCoords(Entity), GetEntityRotation(Entity, 2)
+        local New = CreateObjectNoOffset(Hash, C.x, C.y, C.z, false, false, false)
+        SetEntityRotation(New, R.x, R.y, R.z, 2, true)
+        FreezeEntityPosition(New, true)
+        SetModelAsNoLongerNeeded(Hash)
+        if Decor.InteractId then exports['interact']:RemoveInteraction(Decor.InteractId) Decor.InteractId = nil end
+        DeleteEntity(Entity)
+        Decor.Entity = New
+        AddDecorInteraction(DecorId)
+        return New
+    end
     if not HouseTablet or HouseTablet.Entity ~= Entity then return end
     local Hash = HousingLoadModel(Model)
     if not Hash then return end
@@ -457,6 +488,11 @@ local function RefreshInside()
     if Pending and Pending.HouseId ~= HouseId then UnloadNow() end
     Pending = nil
     InsideHouseId = HouseId
+    if Config.Houses[HouseId].Stripped then -- virtual house (sv_virtual.lua): decorations are only sent to the people inside
+        local Full = FW.SendCallback("fw-housing:Server:GetVirtualHouse", HouseId)
+        if InsideHouseId ~= HouseId then return end
+        if Full then Config.Houses[HouseId] = Full end
+    end
     SetMloCurrentHouse(Config.Houses[HouseId])
 
     DecorDoorOpen[HouseId] = FW.SendCallback("fw-housing:Server:Decor:GetDoorStates", HouseId) or {}
@@ -488,6 +524,10 @@ AddEventHandler("fw-housing:Client:SyncHouse", function(HouseId, Data)
     if not Data.Mlo then return end
 
     if InsideHouseId == HouseId then
+        if Data.Stripped then
+            Data = FW.SendCallback("fw-housing:Server:GetVirtualHouse", HouseId) or Data
+            Config.Houses[HouseId] = Data
+        end
         SetMloCurrentHouse(Data)
         ApplySurfaces(Data)
         SyncDecor(HouseId)

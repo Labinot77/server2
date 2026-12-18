@@ -73,6 +73,7 @@ local Settings = {
     crosshair = true,       -- Draw the crosshair dot while interaction points are nearby
     hoverRadius = 0.06,     -- How close (screen space) the crosshair must be to a point to select it
     rowSpacing = 0.024,
+    menuLabel = 'Options', -- prompt of a point with several options: E opens them in fw-menu (radial)
     textColor = { 255, 255, 255, 255 },
     keyColor = { 255, 255, 255, 255 },
     keyTextColor = { 20, 20, 20, 255 },

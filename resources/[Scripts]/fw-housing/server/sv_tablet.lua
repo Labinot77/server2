@@ -48,7 +48,7 @@ end
 -- Auto-withdrawal on the due date from the chosen account (default: the owner's personal account).
 local function ChargeFees()
     for HouseId, House in pairs(Config.Houses) do
-        if House.Mlo and House.Owned and House.MloData then
+        if House.Mlo and House.Owned and House.MloData and not House.Virtual then
             local F = Fee(House)
             if F.Due <= os.time() then
                 local Amount, Account = FeeAmount(House), F.Account
@@ -111,7 +111,10 @@ local function Keyholders(House)
     for _, Cid in ipairs(House.Keyholders or {}) do
         if Cid ~= House.Owner then
             local A = House.MloData.Access and House.MloData.Access[Cid] or {}
-            List[#List + 1] = { Cid = Cid, Name = FW.Functions.GetPlayerCharName(Cid), Doors = A.Doors ~= false, Stash = A.Stash ~= false, Decorate = A.Decorate ~= false }
+            -- Wardrobe: its own permission once set, until then it follows Stash (as before)
+            local Wardrobe = A.Wardrobe
+            if Wardrobe == nil then Wardrobe = A.Stash ~= false end
+            List[#List + 1] = { Cid = Cid, Name = FW.Functions.GetPlayerCharName(Cid), Doors = A.Doors ~= false, Stash = A.Stash ~= false, Wardrobe = Wardrobe, Decorate = A.Decorate ~= false }
         end
     end
     return List
@@ -121,7 +124,8 @@ local function AppData(HouseId, House, Player, Cid)
     local F, Mlo = Fee(House), Config.MLOHouses[House.Mlo] or {}
     local Surfaces = {}
     for _, S in ipairs({ 'Walls', 'Floor', 'Ceiling' }) do
-        if Mlo.Surfaces and Mlo.Surfaces[S] and #Mlo.Surfaces[S] > 0 then Surfaces[#Surfaces + 1] = S end
+        -- Overlay = surfaces another resource paints itself (fw-apartments ceiling panels)
+        if (Mlo.Surfaces and Mlo.Surfaces[S] and #Mlo.Surfaces[S] > 0) or (Mlo.Overlay and Mlo.Overlay[S]) then Surfaces[#Surfaces + 1] = S end
     end
     return {
         HouseId = HouseId, IsOwner = House.Owner == Cid,
@@ -166,6 +170,7 @@ function Actions.account(HouseId, House, Player, D)
     return false, 'Invalid account.'
 end
 
+local Perms = { Doors = true, Stash = true, Wardrobe = true, Decorate = true }
 function Actions.addkey(HouseId, House, Player, D)
     local Cid = tostring(D.Cid or ''):upper():gsub('%s', '')
     local Row = Cid ~= '' and exports['ghmattimysql']:executeSync("SELECT `citizenid` FROM `players` WHERE `citizenid` = ?", { Cid })[1]
@@ -173,6 +178,12 @@ function Actions.addkey(HouseId, House, Player, D)
     if HasKeyToHouse(HouseId, Cid) then return false, 'They already have access.' end
     if #House.Keyholders - 1 >= MaxKeyholders(House) then return false, 'No room for more keyholders.' end
     table.insert(House.Keyholders, Cid)
+    if type(D.Perms) == 'table' then -- chosen while adding (fw-apartments tablet): Doors / Stash / Wardrobe / Decorate
+        House.MloData.Access = House.MloData.Access or {}
+        local A = {}
+        for P in pairs(Perms) do if D.Perms[P] ~= nil then A[P] = D.Perms[P] == true end end
+        House.MloData.Access[Cid] = A
+    end
     local Target = FW.Functions.GetPlayerByCitizenId(Cid)
     if Target then Notify(Target.PlayerData.source, "You received the keys of " .. House.Adress .. ".", "success") end
     return true, FW.Functions.GetPlayerCharName(Cid) .. ' was added.'
@@ -190,7 +201,6 @@ function Actions.removekey(HouseId, House, Player, D)
     return false, 'Not a keyholder.'
 end
 
-local Perms = { Doors = true, Stash = true, Decorate = true }
 function Actions.perm(HouseId, House, Player, D)
     if not Perms[D.Perm] or not HasKeyToHouse(HouseId, D.Cid) or D.Cid == House.Owner then return false, 'Invalid permission.' end
     House.MloData.Access = House.MloData.Access or {}
@@ -201,7 +211,9 @@ end
 
 local Surfaces = { Walls = true, Floor = true, Ceiling = true }
 function Actions.color(HouseId, House, Player, D)
-    if not Surfaces[D.Surface] or (D.Hex and not tostring(D.Hex):match('^#%x%x%x%x%x%x$')) then return false, 'Invalid colour.' end
+    local Mlo = Config.MLOHouses[House.Mlo] or {}
+    local Own = (Mlo.Overlay and Mlo.Overlay[D.Surface]) or (Mlo.Surfaces and Mlo.Surfaces[D.Surface])
+    if not Surfaces[D.Surface] or (House.Mlo and not Own) or (D.Hex and not tostring(D.Hex):match('^#%x%x%x%x%x%x$')) then return false, 'Invalid colour.' end
     House.MloData.Surfaces = House.MloData.Surfaces or {}
     House.MloData.Surfaces[D.Surface] = D.Hex or nil
     return true

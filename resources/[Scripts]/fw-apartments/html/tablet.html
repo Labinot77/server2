@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- Apartment management tablet (portrait, fw-dui surface on hei_prop_dlc_tablet), compact for the small screen.
+     fw-dui sends { action: 'content', data: { App, Toast, Tints } }; App = fw-housing tablet data. -->
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+:root { --teal: #2fd5b3; --teal-dim: rgba(47, 213, 179, .14); --text: #e8edf2; --sub: #8b96a3; --line: rgba(255, 255, 255, .08); --panel: rgba(255, 255, 255, .035); }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { font-size: calc(100vw / 48); }
+html, body { width: 100vw; height: 100vh; overflow: hidden; font-family: Poppins, sans-serif; color: var(--text);
+             background: linear-gradient(160deg, #1d242d, #12161c 70%); }
+body, body * { cursor: none !important; }
+#app { display: flex; flex-direction: column; height: 100%; padding: 2rem 1.8rem; gap: 1.2rem; }
+.top { display: flex; justify-content: space-between; align-items: flex-start; }
+h1 { font-size: 2.1rem; font-weight: 600; line-height: 1.15; }
+.sub { color: var(--sub); font-size: .95rem; }
+.exit { font-size: .9rem; padding: .35rem .9rem; border: .1rem solid var(--line); border-radius: .4rem; background: var(--panel); color: var(--sub); }
+.loc { display: flex; align-items: center; gap: .6rem; padding: .5rem 1rem; border-radius: 99rem; background: var(--panel); border: .1rem solid var(--line); font-size: .95rem; }
+.loc svg { width: 1.1rem; height: 1.1rem; fill: var(--teal); flex: none; }
+.panel { background: var(--panel); border: .1rem solid var(--line); border-radius: .6rem; padding: 1.2rem; }
+h2 { font-size: 1.35rem; font-weight: 600; }
+.row { display: flex; align-items: center; gap: 1rem; background: rgba(255, 255, 255, .04); border-radius: .5rem; padding: .8rem 1rem; }
+.name { color: var(--teal); font-weight: 600; font-size: 1.05rem; }
+.grow { flex: 1; min-width: 0; }
+.btn { font-size: .9rem; font-weight: 500; padding: .45rem 1rem; border-radius: .4rem; background: var(--teal-dim); color: var(--teal); border: .1rem solid rgba(47, 213, 179, .35); white-space: nowrap; }
+.btn.off { color: var(--sub); background: var(--panel); border-color: var(--line); }
+.swatch { width: 3.4rem; height: 3.4rem; border-radius: .4rem; border: .25rem solid #2a3a3a; box-shadow: 0 0 0 .1rem var(--teal-dim); flex: none; }
+#dots { display: none; grid-template-columns: repeat(8, 1fr); gap: .6rem; margin-top: 1rem; }
+#dots.open { display: grid; }
+#dots div { aspect-ratio: 1; border-radius: .35rem; border: .1rem solid rgba(255, 255, 255, .15); }
+#dots div.on { outline: .2rem solid var(--teal); outline-offset: .15rem; }
+#dots .reset { grid-column: span 8; aspect-ratio: auto; border: none; color: var(--sub); font-size: .85rem; text-align: center; }
+#perms { flex: 1; display: flex; flex-direction: column; gap: .8rem; min-height: 0; }
+#list { flex: 1; display: flex; flex-direction: column; gap: .6rem; overflow: hidden; }
+.checks { display: flex; gap: 1rem; margin-top: .5rem; }
+.check { display: inline-flex; align-items: center; gap: .45rem; font-size: .9rem; }
+.check i { width: 1.3rem; height: 1.3rem; border-radius: .25rem; border: .12rem solid rgba(47, 213, 179, .5); display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: .85rem; color: var(--teal); }
+.check.on i { background: var(--teal-dim); }
+.check.on i::after { content: '✓'; }
+.rm { color: #e07070; font-size: .85rem; }
+#add { display: flex; flex-direction: column; gap: .7rem; border-top: .1rem solid var(--line); padding-top: .9rem; }
+#add .line { display: flex; gap: .7rem; }
+#cid { flex: 1; min-width: 0; font-size: .95rem; background: rgba(0, 0, 0, .25); border: .1rem solid rgba(47, 213, 179, .4); border-radius: .4rem; padding: .45rem .8rem; white-space: nowrap; overflow: hidden; }
+#cid.empty-id { color: var(--sub); }
+#cid::after { content: '|'; color: var(--teal); margin-left: .1rem; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+button.btn { font-family: inherit; }
+.empty { color: var(--sub); font-size: .9rem; padding: .4rem 0; }
+.ro .check, .ro #dots div, .ro .rm { opacity: .5; }
+.btn:hover, .check:hover, #dots div:hover, .rm:hover, .exit:hover { filter: brightness(1.3); }
+#toast { position: fixed; left: 50%; bottom: 1.6rem; transform: translateX(-50%); padding: .7rem 1.2rem; border-radius: .5rem; background: #1b232b; border: .1rem solid var(--teal); font-size: .95rem; opacity: 0; transition: opacity .2s; white-space: nowrap; }
+#toast.bad { border-color: #e07070; }
+#cursor { position: fixed; left: 0; top: 0; width: 1.8rem; height: 1.8rem; z-index: 99; pointer-events: none; display: none; }
+</style>
+</head>
+<body>
+<div id="app">
+    <div class="top">
+        <div><h1>Manage your home</h1><div class="sub">Apartment security and settings.</div></div>
+        <div class="exit" onclick="Do('close')">Exit</div>
+    </div>
+    <div class="loc"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><span id="label">Apartment</span></div>
+    <div class="panel">
+        <div class="row">
+            <div class="swatch" id="swatch"></div>
+            <div class="grow"><div class="name">Wall Color</div><div class="sub">Color your walls</div></div>
+            <div class="btn" onclick="$('dots').classList.toggle('open')">Select</div>
+        </div>
+        <div id="dots"></div>
+    </div>
+    <div class="panel" id="perms">
+        <div><h2>Permissions</h2><div class="sub">Change a user's permissions.</div></div>
+        <div id="list"></div>
+        <form id="add" autocomplete="off">
+            <div class="line"><div id="cid"></div><button class="btn" id="give">Give keys</button></div>
+            <div class="checks" id="newPerms"></div>
+        </form>
+    </div>
+</div>
+<div id="toast"></div>
+<svg id="cursor" viewBox="0 0 24 24"><path d="M3 2 L3 19 L8 14.5 L11.5 22 L14.5 20.6 L11 13.3 L17.5 13.3 Z" fill="white" stroke="#0b0d10" stroke-width="1.4" stroke-linejoin="round"/></svg>
+<script>
+const $ = Id => document.getElementById(Id);
+const Esc = T => String(T ?? '').replace(/[&<>"']/g, C => '&#' + C.charCodeAt(0) + ';');
+const PERMS = [['Doors', 'Keys'], ['Stash', 'Storage'], ['Wardrobe', 'Wardrobe & logout']];
+const NewPerms = { Doors: true, Stash: true, Wardrobe: true }; // what a new keyholder gets
+
+// Add a keyholder right here: the State ID typed on the screen (cl_tablet.lua, fw-dui keys) + the permissions to give.
+$('newPerms').innerHTML = PERMS.map(([P, L]) => `<span class="check on" data-p="${P}">${L}<i></i></span>`).join('');
+$('newPerms').querySelectorAll('.check').forEach(E => E.onclick = () => {
+    NewPerms[E.dataset.p] = !NewPerms[E.dataset.p];
+    E.classList.toggle('on', NewPerms[E.dataset.p]);
+});
+$('add').onsubmit = E => {
+    E.preventDefault();
+    Do('addkey', { Perms: { ...NewPerms } }); // the State ID is typed into Lua (fw-dui keys), it adds it
+};
+let Submits = null;
+function ShowTyped(D) {
+    $('cid').textContent = D.Typed || 'Type a State ID';
+    $('cid').className = D.Typed ? '' : 'empty-id';
+    if (Submits !== null && D.Submit > Submits) $('add').requestSubmit(); // Enter
+    Submits = D.Submit || 0;
+}
+let App = null;
+
+function Do(Action, Data) {
+    if (App && !App.IsOwner && Action !== 'close') return Toast({ text: 'Only the owner can change this.', ok: false });
+    fetch('https://fw-apartments/tablet:action', { method: 'POST', body: JSON.stringify({ Do: Action, Data }) });
+}
+
+function Toast(T) {
+    const E = $('toast');
+    E.textContent = T.text; E.className = T.ok ? '' : 'bad'; E.style.opacity = 1;
+    clearTimeout(E.T); E.T = setTimeout(() => E.style.opacity = 0, 2500);
+}
+
+function Render(Tints) {
+    $('label').textContent = App.Label || 'Apartment';
+    document.body.classList.toggle('ro', !App.IsOwner);
+
+    const List = $('list'), Keys = App.Keyholders || []; // the owner isn't in Keyholders
+    List.innerHTML = App.IsOwner ? `<div class="row"><div class="grow"><div class="name">${Esc(App.Me)}</div><div class="sub">owner</div></div></div>` : '';
+    if (!Keys.length) List.insertAdjacentHTML('beforeend', '<div class="empty">Nobody else has keys.</div>');
+    for (const K of Keys) {
+        const Row = document.createElement('div');
+        Row.className = 'row';
+        Row.innerHTML = `<div class="grow"><div class="name">${Esc(K.Name)}</div><div class="checks">` +
+            PERMS.map(([P, L]) => `<span class="check${K[P] ? ' on' : ''}" data-p="${P}">${L}<i></i></span>`).join('') +
+            `</div></div><span class="rm">Remove</span>`;
+        Row.querySelector('.rm').onclick = () => Do('removekey', { Cid: K.Cid });
+        Row.querySelectorAll('.check').forEach(E => E.onclick = () => Do('perm', { Cid: K.Cid, Perm: E.dataset.p, Value: !K[E.dataset.p] }));
+        List.appendChild(Row);
+    }
+    const Full = App.MaxKeys != null && Keys.length >= App.MaxKeys;
+    $('give').className = 'btn' + (App.IsOwner && !Full ? '' : ' off');
+    $('add').style.display = App.IsOwner ? 'flex' : 'none';
+
+    const Now = ((App.Colors || {}).Walls || '').toUpperCase();
+    $('swatch').style.background = Now || '#d9d9d9';
+    $('dots').innerHTML = '';
+    for (const Hex of Tints || []) {
+        const D = document.createElement('div');
+        D.style.background = Hex;
+        if (Hex.toUpperCase() === Now) D.className = 'on';
+        D.onclick = () => Do('color', { Surface: 'Walls', Hex });
+        $('dots').appendChild(D);
+    }
+    const Reset = document.createElement('div');
+    Reset.className = 'reset'; Reset.textContent = 'Original walls';
+    Reset.onclick = () => Do('color', { Surface: 'Walls' });
+    $('dots').appendChild(Reset);
+}
+
+let Hide;
+window.addEventListener('mousemove', E => {
+    const C = $('cursor');
+    C.style.left = E.clientX + 'px'; C.style.top = E.clientY + 'px'; C.style.display = 'block';
+    clearTimeout(Hide); Hide = setTimeout(() => C.style.display = 'none', 4000);
+});
+
+window.addEventListener('message', E => {
+    let M = E.data;
+    if (typeof M === 'string') { try { M = JSON.parse(M); } catch { return; } }
+    if (!M || M.action !== 'content' || !M.data) return;
+    if (M.data.App) { App = M.data.App; Render(M.data.Tints); }
+    ShowTyped(M.data);
+    if (M.data.Toast) Toast(M.data.Toast);
+});
+</script>
+</body>
+</html>

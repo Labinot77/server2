@@ -284,10 +284,11 @@ end
 
 local function MaxCrates() return (Config.MLOHouses[Ed.House.Mlo].Stash or {}).Crates or 0 end
 
+-- Storage (crate / safe: any 'crate' type) or one model.
 local function CrateCount(Model)
     local N = 0
     for _, O in pairs(Ed.Items) do
-        if not O.Removed and O.Model == (Model or Config.Storage.Crate) then N = N + 1 end
+        if not O.Removed and (Model and O.Model == Model or not Model and (GetDecorItem(O.Model) or {}).Type == 'crate') then N = N + 1 end
     end
     return N
 end
@@ -362,8 +363,13 @@ local function StartPlacing(Model, Wall, Rot, Tint)
     if not Ed.Shop then return end
     local Placed, Max = Count()
     if Placed >= Max then return Warn('Object Limit: This house is full, remove something first.') end
-    if Model == Config.Storage.Crate and CrateCount() >= MaxCrates() then
-        return Warn(('Storage Limit: This house can have %d storage crates.'):format(MaxCrates()))
+    if (GetDecorItem(Model) or {}).Type == 'crate' then
+        local Mlo = Config.MLOHouses[Ed.House.Mlo]
+        if Model ~= GetStorageModel(Mlo) then return Warn('Storage: this house uses the ' .. GetItemLabel(GetStorageModel(Mlo)) .. '.') end
+        if CrateCount() >= MaxCrates() then return Warn(('Storage Limit: This house can have %d storage.'):format(MaxCrates())) end
+    end
+    if Model == Config.Storage.Tablet and (Config.MLOHouses[Ed.House.Mlo].Tablet or Config.MLOHouses[Ed.House.Mlo].Virtual or CrateCount(Model) >= 1) then
+        return Warn('Tablet: this house already has one.')
     end
 
     local Origin, Dir = CursorRay()
@@ -582,7 +588,7 @@ local function BuildCatalog()
         end
     end
     if IsModelInCdimage(GetHashKey('fw_wall_100x100')) then Catalog[#Catalog + 1] = { M = 'fw_wall', L = 'Wall (resizable)', C = 'Build', W = true, T = true } end
-    for _, Model in ipairs({ Config.Storage.Crate, Config.Storage.Wardrobe }) do
+    for _, Model in ipairs({ Config.Storage.Crate, Config.Storage.Safe, Config.Storage.Wardrobe, Config.Storage.Tablet }) do
         if IsModelInCdimage(GetHashKey(Model)) then Catalog[#Catalog + 1] = { M = Model, L = GetItemLabel(Model), C = 'Storage' } end
     end
     for _, Cat in ipairs(Config.DecorCatalog) do

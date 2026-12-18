@@ -20,11 +20,11 @@ FW.Functions.CreateCallback("fw-phone:Server:Housing:GetHouses", function(Source
         end
         ::SkipKeyholders::
 
-        if HasKeys then
+        if HasKeys and not v.Virtual then -- fw-apartments units (virtual houses) aren't phone houses
             v.IsOwner = v.Owner == Player.PlayerData.citizenid
             Retval[#Retval + 1] = v
         end
     end
 
     Cb(Retval)
-end)
+end)

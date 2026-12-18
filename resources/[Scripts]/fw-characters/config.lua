@@ -46,7 +46,7 @@ Config.SpawnLocations = {
         Name = "No3 Appartement",
         Icon = 'fas fa-building',
         Color = '#f2a365',
-        Coords = { X = -271.15, Y = -957.91, Z = 31.22 },
+        Coords = { X = -668.24, Y = -1104.74, Z = 14.70 }, -- np_4.0 apartments, tower A front door (fw-apartments)
         Type = 'Apartment',
         Hidden = false,
     },
@@ -133,4 +133,4 @@ function DeepCopyTable(Obj)
     end
 
     return res
-end
+end

@@ -1,10 +1,10 @@
 FW = exports['fw-core']:GetCoreObject()
 LoggedIn = false
 
-DispatchOpen, IsHighCommand = false, false
+DispatchOpen = false
 PlayerJob, Alerts, Calls = {}, {}, {}
 Units = { Police = {}, EMS = {}, DOC = {} }
-MdwOpen, MdwType = false, "pd"
+MdwOpen = false
 
 RegisterNetEvent('FW:Client:OnPlayerLoaded')
 AddEventHandler('FW:Client:OnPlayerLoaded', function()
@@ -71,61 +71,4 @@ Citizen.CreateThread(function()
             end
         end)
     end)
-end)
-
--- UI Wrapper Functions
-function SetGlobalData(Type)
-    local PlayerData = FW.Functions.GetPlayerData()
-    PlayerJob = PlayerData.job
-
-    local Data = {}
-    local StaffProfile = FW.SendCallback("fw-mdw:Server:Staff:GetMyProfile")
-
-    Data.IsGov = (PlayerJob.name == 'police' or PlayerJob.name == 'ems') and PlayerJob.onduty
-    Data.IsEms = PlayerJob.name == 'ems' and PlayerJob.onduty
-    Data.IsJudge = PlayerJob.name == 'judge' or PlayerJob.name == 'mayor'
-    Data.IsHighcommand = (PlayerJob.grade.name == 'Leidinggevende' or PlayerJob.grade.name == 'Chief of Justice')
-    Data.Profile = StaffProfile
-    IsHighCommand = Data.IsHighcommand
-
-    MdwType = Type or "PD"
-
-    SendUIMessage("Mdw/SetCharges", FW.SendCallback("fw-mdw:Server:FetchAllCharges", MdwType))
-    SendUIMessage("Mdw/SetTags", FW.SendCallback("fw-mdw:Server:FetchAllTags"))
-    SendUIMessage("Mdw/SetCerts", FW.SendCallback("fw-mdw:Server:FetchAllCerts"))
-    SendUIMessage("Mdw/SetRanks", FW.SendCallback("fw-mdw:Server:FetchAllRanks"))
-    SendUIMessage("Mdw/SetEvidence", FW.SendCallback("fw-mdw:Server:FetchAllEvidenceTypes"))
-    SendUIMessage("Mdw/SetRoles", FW.SendCallback("fw-mdw:Server:FetchAllRoles"))
-    SendUIMessage("Mdw/SetGlobalData", Data)
-end
-
-function SendUIMessage(Action, Data)
-    SendNUIMessage({
-        Action = Action,
-        Data = Data
-    })
-end
-
-RegisterNUICallback("Mdw/Close", function(Data, Cb)
-    DispatchOpen, MdwOpen = false, false
-    SetNuiFocus(false, false)
-
-    exports['fw-ui']:SetUIFocus(false, false)
-    exports['fw-ui']:SendUIMessage("Dispatch", "SetVisibility", {
-        Show = false,
-    })
-
-    SendUIMessage("Mdw/SetVisiblity", {
-        Visible = false,
-    })
-
-    exports['fw-assets']:RemoveProp()
-    StopAnimTask(PlayerPedId(), "amb@code_human_in_bus_passenger_idles@female@tablet@base", "base", 1.0)
-    exports['fw-hud']:SetHudVisibleState(true)
-
-    Cb("Ok")
-end)
-
-exports("IsMdwOpen", function()
-    return MdwOpen
 end)

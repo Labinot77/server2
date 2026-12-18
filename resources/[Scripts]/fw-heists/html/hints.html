@@ -11,19 +11,47 @@
         display: flex; align-items: center; justify-content: center; font-family: Arial, sans-serif; font-style: normal; font-weight: 800; font-size: 1.7vh;
         box-shadow: 0 0 6px rgba(0, 0, 0, 0.6); }
     .space { width: 1.4vh; height: 0.6vh; border: 0.25vh solid #111; border-top: 0; margin-top: 0.6vh; }
+    /* ATM pry minigame: mash E to fill the ring, one bar per filled ring */
+    #mash { position: absolute; left: 50%; top: 62%; transform: translate(-50%, -50%); display: none; flex-direction: column; align-items: center; gap: 1.2vh; animation: in 0.2s ease-out; }
+    #mash .ring { position: relative; width: 8vh; height: 8vh; }
+    #mash svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+    #mash circle { fill: none; stroke-width: 9; }
+    #mash .track { stroke: rgba(255, 255, 255, 0.15); }
+    #mash .fill { stroke: #fff; stroke-dasharray: 251.3; transition: stroke-dashoffset 0.08s linear; filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.6)); }
+    #mash .key { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+    #segs { display: flex; gap: 0.5vh; }
+    .seg { width: 2.4vh; height: 0.45vh; border-radius: 0.3vh; background: rgba(255, 255, 255, 0.25); transition: background 0.15s; }
+    .seg.on { background: #3fe0c5; box-shadow: 0 0 6px rgba(63, 224, 197, 0.6); }
     @keyframes in { from { opacity: 0; transform: translateY(0.6vh); } }
 </style>
 </head>
 <body>
 <div id="hints"></div>
+<div id="mash">
+    <div class="ring">
+        <svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="40"/><circle class="fill" id="fill" cx="50" cy="50" r="40" stroke-dashoffset="251.3"/></svg>
+        <div class="key">E</div>
+    </div>
+    <div id="segs"></div>
+</div>
 <script>
     // SendNUIMessage({ action = 'hints', hints = { { key = 'space' | 'E' | ..., label = '...' } } }), no hints = hide
     const Key = K => K === "space" ? `<div class="space"></div>` : K;
     window.addEventListener("message", E => {
         const M = E.data;
+        if (M && M.action === "mash") return Mash(M);
         if (!M || M.action !== "hints") return;
         document.getElementById("hints").innerHTML = (M.hints || []).map(H => `<div class="hint"><div class="key">${Key(H.key)}</div>${H.label}</div>`).join("");
     });
+    // SendNUIMessage({ action = 'mash', progress = 0-1, stage = done, stages = total }), no progress = hide
+    function Mash(M) {
+        const El = document.getElementById("mash");
+        if (M.progress === undefined) return El.style.display = "none";
+        El.style.display = "flex";
+        document.getElementById("fill").style.strokeDashoffset = 251.3 * (1 - M.progress);
+        document.getElementById("segs").innerHTML = Array.from({ length: M.stages }, (_, I) => `<div class="seg${I < M.stage ? " on" : ""}"></div>`).join("");
+    }
+    if (location.search.includes("mash")) Mash({ progress: 0.55, stage: 2, stages: 3 });
     if (location.search.includes("mock")) window.postMessage({ action: "hints", hints: [{ key: "space", label: "Grab faster" }, { key: "X", label: "Stop grabbing" }] }, "*");
 </script>
 </body>
