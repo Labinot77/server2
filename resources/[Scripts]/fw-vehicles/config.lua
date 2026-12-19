@@ -468,6 +468,7 @@ Config.Garages = {
     -- PD
     ['gov_mrpd'] = {
         Name = "PD MRPD Garage",
+        Owner = 'gov_pd', -- shared fleet
         Zone = { vector3(441.65, -991.52, 25.7), 13.6, 12.4, 0, 24.7, 28.7  },
         Spots = {
             vector4(445.94, -997.1, 25.46, 270.58),
@@ -484,6 +485,7 @@ Config.Garages = {
     },
     ['gov_beaver'] = {
         Name = "PD Beaver Bush Garage",
+        Owner = 'gov_pd', -- shared fleet
         Zone = { vector3(374.34, 796.81, 187.28), 7.2, 4.4, 0, 186.28, 189.28 },
         Spots = {
             vector4(374.42, 796.6, 186.8, 182.77)
@@ -491,6 +493,7 @@ Config.Garages = {
     },
     ['gov_vespucci'] = {
         Name = "PD Vespucci Garage",
+        Owner = 'gov_pd', -- shared fleet
         Zone = { vector3(-1122.99, -830.36, 3.75), 17.0, 6.8, 306, 2.75, 5.95 },
         Spots = {
             vector4(-1117.68, -826.7, 3.03, 217.41),
@@ -501,6 +504,7 @@ Config.Garages = {
     },
     ['gov_paleto'] = {
         Name = "PD Paleto Bay Garage",
+        Owner = 'gov_pd', -- shared fleet
         Zone = { vector3(-475.58, 6031.99, 31.34), 24.4, 6.2, 315, 30.34, 34.34 },
         Spots = {
             vector4(-482.65, 6024.66, 30.62, 223.01),
@@ -512,6 +516,7 @@ Config.Garages = {
     },
     ['gov_sdso'] = {
         Name = "PD Sandy Shores Garage",
+        Owner = 'gov_pd', -- shared fleet
         Zone = { vector3(1829.96, 3688.12, 33.97), 15.4, 5.0, 300, 32.97, 36.97 },
         Spots = {
             vector4(1834.99, 3691.12, 33.25, 30.85),
@@ -522,6 +527,7 @@ Config.Garages = {
     },
     ['gov_lamesa'] = {
         Name = "PD La Mesa Garage",
+        Owner = 'gov_pd', -- shared fleet
         Zone = { vector3(843.9, -1342.19, 26.07), 6.6, 26.2, 270, 25.07, 28.47 },
         Spots = {
             vector4(844.78, -1335.04, 25.53, 241.87),
@@ -532,6 +538,7 @@ Config.Garages = {
     },
     ['gov_davis'] = {
         Name = "PD Davis Garage",
+        Owner = 'gov_pd', -- shared fleet
         Zone = { vector3(390.03, -1611.88, 28.67), 12.4, 6.8, 320, 27.67, 31.67 },
         Spots = {
             vector4(393.29, -1608.4, 28.67, 231.28),
@@ -544,6 +551,7 @@ Config.Garages = {
     -- EMS
     ['gov_crusade'] = {
         Name = "EMS Crusade Hospital Garage",
+        Owner = 'gov_ems', -- shared fleet
         Zone = { vector3(310.72, -1429.67, 29.92), 7.8, 12.0, 320, 28.32, 32.12 },
         Spots = {
             vector4(313.56, -1432.27, 29.92, 140.2),
@@ -553,6 +561,7 @@ Config.Garages = {
     },
     ['gov_clinic_sandy'] = {
         Name = "EMS Sandy Shores Clinic Garage",
+        Owner = 'gov_ems', -- shared fleet
         Zone = { vector3(1658.39, 3670.1, 35.34), 7.8, 12.0, 300, 34.34, 38.14 },
         Spots = {
             vector4(1656.31, 3673.21, 35.34, 302.09),
@@ -562,6 +571,7 @@ Config.Garages = {
     },
     ['gov_clinic_paleto'] = {
         Name = "EMS Paleto Bay Clinic Garage",
+        Owner = 'gov_ems', -- shared fleet
         Zone = { vector3(-262.3, 6343.85, 32.43), 14.6, 5.0, 315, 31.43, 35.43 },
         Spots = {
             vector4(-259.08, 6347.63, 32.43, 268.33),
@@ -573,6 +583,7 @@ Config.Garages = {
     -- DOC
     ['gov_prison'] = {
         Name = "DOC Bolingbroke Penitentiary Garage",
+        Owner = 'gov_doc', -- shared fleet
         Zone = { vector3(1854.6, 2661.15, 45.67), 18.8, 6.4, 0, 44.67, 48.67 },
         Spots = {
             vector4(1854.62, 2653.72, 45.07, 270.91),
