@@ -38,6 +38,7 @@
     import Bennys from "../apps/Bennys/App.svelte";
     import Garage from "../apps/Garage/App.svelte";
     import StickyNotes from "../apps/StickyNotes/App.svelte";
+    import Sidebar from "../apps/Sidebar/App.svelte";
 
     let Restarting = false;
     let ShowCrashNotify = false;
@@ -87,6 +88,7 @@
         ["Bennys", Bennys],
         ["Garage", Garage],
         ["StickyNotes", StickyNotes],
+        ["Sidebar", Sidebar],
     ]
 
     onMount(() => {
