@@ -435,3 +435,21 @@ AddEventHandler('fw-vehicles:Client:TakeOutDepot', function(Data)
         FW.Functions.Notify("Voertuig staat buiten..", "success")
     end)
 end)
+
+CreateThread(function()
+    local Coords = vector3(-192.49, -1161.94, 24.5)
+    local Blip = AddBlipForCoord(Coords)
+    SetBlipSprite(Blip, 357)
+    SetBlipScale(Blip, 0.5)
+    SetBlipAsShortRange(Blip, true)
+    SetBlipColour(Blip, 3)
+    BeginTextCommandSetBlipName("STRING")
+    AddTextComponentSubstringPlayerName("Garage")
+    EndTextCommandSetBlipName(Blip)
+
+    while GetResourceState('interact') ~= 'started' do Wait(500) end
+    exports['interact']:AddInteraction({
+        name = 'impound_desk', coords = Coords, distance = 4.0, interactDst = 1.5,
+        options = { { label = 'Open Impound', action = function() OpenImpound('Los Santos Depot') end } },
+    })
+end)

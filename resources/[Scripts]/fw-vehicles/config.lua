@@ -311,18 +311,6 @@ Config.Garages = {
             vector4(-681.01, -1416.46, 4.38, 87.57),
         }
     },
-    ['impound_01'] = {
-        Name = "Impound Garage",
-        IsImpound = true, -- Opens the Impound Lot UI (vehicles with state 'depot') instead of a normal garage
-        Blip = { Sprite = 357, Color = 3, Text = "Garage" },
-        Zone = { vector3(1021.65, -2311.52, 30.51), 19.4, 5.8, 85, 29.51, 33.51 },
-        Spots = {
-            vector4(1029.23, -2311.87, 29.92, 352.15),
-            vector4(1025.69, -2311.71, 29.92, 355.04),
-            vector4(1017.77, -2310.61, 29.92, 353.51),
-            vector4(1014.21, -2310.92, 29.92, 355.44)
-        }
-    },
     ['little_seoul_01'] = {
         Name = "Little Seoul Garage 1",
         Zone = { vector3(-754.77, -1078.78, 11.79), 6.6, 13.0, 30, 10.79, 14.79 },
@@ -585,10 +573,9 @@ Config.Garages = {
 }
 
 Config.DepotSpots = {
-    vector4(1014.08, -2310.49, 29.91, 357.78),
-    vector4(1017.76, -2310.67, 29.91, 353.75),
-    vector4(1025.65, -2311.95, 29.91, 356.02),
-    vector4(1029.19, -2311.67, 29.91, 354.47)
+    vector4(-198.45, -1173.38, 23.04, 200.12),
+    vector4(-195.12, -1173.03, 23.04, 200.09),
+    vector4(-191.43, -1172.7, 23.04, 192.8)
 }
 
 Config.FuelPrice = 4

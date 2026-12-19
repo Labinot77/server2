@@ -78,38 +78,6 @@ Citizen.CreateThread(function()
             EndTextCommandSetBlipName(Blip)
         end
     end
-
-    exports['PolyZone']:CreateBox({
-        center = vector3(1002.51, -2310.7, 30.64),
-        length = 1.8,
-        width = 2.4,
-    }, {
-        name = "garage-depot",
-        heading = 355,
-        minZ = 29.64, maxZ = 32.04,
-
-        center = vector3(1002.51, -2310.7, 30.64),
-        IsMultiple = false, debugPoly = false,
-    }, function(IsInside, Zone, Point)
-        if IsInside then
-            CurrentGarage = 'depot'
-            exports['fw-ui']:ShowInteraction("[E] Voertuig Depot")
-
-            Citizen.CreateThread(function()
-                while CurrentGarage == 'depot' do
-
-                    if IsControlJustPressed(0, 38) then
-                        TriggerEvent('fw-vehicles:Client:OpenDepot')
-                    end
-
-                    Citizen.Wait(4)
-                end
-            end)
-        else
-            CurrentGarage = nil
-            exports['fw-ui']:HideInteraction()
-        end
-    end)
 end)
 
 function GetClosestGarage()
