@@ -16,6 +16,12 @@ Config.HideCoords = vector3(2844.64, -1465.4, 13.4)
 -- Blurred city view behind the title screen / main menu
 Config.MenuCam = vector4(805.0, -905.0, 85.0, 78.0)
 Config.CamCoords = vector4(2850.52, -1445.4, 14.5, 324.0)
+-- Walk out scene: selected ped walks here (nil = 6m behind the ped), then fades.
+Config.DoorCoords = nil
+Config.WalkOutTime = 3500
+-- New characters spawn here after the clothes menu.
+Config.FirstSpawn = vector4(-667.45, -1105.09, 14.63, 71.23)
+
 Config.PedCoords = {
     vector3(2852.155, -1439.16, 13.92243),
     vector3(2853.134, -1439.275, 13.92243),
@@ -133,4 +139,4 @@ function DeepCopyTable(Obj)
     end
 
     return res
-end
+end

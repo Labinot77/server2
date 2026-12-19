@@ -31,6 +31,11 @@ AddEventHandler("fw-charachters:Client:OpenSpawn", function(PlayerData)
 
     Config.SpawnLocations[1].Coords = { X = PlayerData.position.x, Y = PlayerData.position.y, Z = PlayerData.position.z, H = 0.0 }
 
+    local IsInJail = PlayerData.metadata.jailtime > 0
+    if not ChooseSpawn and not IsInJail and not PlayerData.metadata.islifer then
+        return SpawnAt("lastlocation") -- "Choose where to start" is off
+    end
+
     -- Setup camera
     SetEntityCoords(PlayerPedId(), -3970.76, 2016.56, 500.91)
     FreezeEntityPosition(PlayerPedId(), true)
@@ -52,8 +57,6 @@ AddEventHandler("fw-charachters:Client:OpenSpawn", function(PlayerData)
     -- Get the spawn options
     local Houses = FW.SendCallback("fw-housing:Server:GetHouses")
     local SpawnLocations = {}
-
-    local IsInJail = PlayerData.metadata.jailtime > 0
 
     if IsInJail or PlayerData.metadata.islifer then
         SpawnLocations = {
@@ -116,15 +119,35 @@ AddEventHandler("fw-charachters:Client:OpenSpawn", function(PlayerData)
 end)
 
 RegisterNUICallback('Spawn/SelectSpawn', function(Data, Cb)
+    Cb('Ok')
+    SpawnAt(Data.Id)
+end)
+
+-- New character, after the clothes menu.
+RegisterNetEvent("fw-characters:Client:FirstSpawn", function()
+    local Ped, C = PlayerPedId(), Config.FirstSpawn
+    SetEntityCoords(Ped, C.x, C.y, C.z)
+    SetEntityHeading(Ped, C.w)
+    SetEntityVisible(Ped, true)
+    FreezeEntityPosition(Ped, true)
+    while not HasCollisionLoadedAroundEntity(Ped) do Citizen.Wait(10) end
+    FreezeEntityPosition(Ped, false)
+    DoScreenFadeIn(1500)
+end)
+
+function SpawnAt(Id)
     exports['fw-sync']:SetClientSync(true)
 
-    local SpawnData = GetSpawnData(Data.Id)
+    local SpawnData = GetSpawnData(Id)
 
     DoScreenFadeOut(250)
     while not IsScreenFadedOut() do Citizen.Wait(3) end
 
-    SetCamActive(Config.Cam, false)
-    DestroyCam(Config.Cam, true)
+    if SpawnCam then
+        SetCamActive(SpawnCam, false)
+        DestroyCam(SpawnCam, true)
+        SpawnCam = false
+    end
     RenderScriptCams(false, false, 1, true, true)
 
     Spawning = false
@@ -210,9 +233,7 @@ RegisterNUICallback('Spawn/SelectSpawn', function(Data, Cb)
         end)
     end
 
-    Config.Cam = nil
-    Cb('Ok')
-end)
+end
 
 function DoLoginCamera(X, Y, Z)
     local CamAngle, I = -90.0, 2500
@@ -261,4 +282,4 @@ function RemoveLocation(Id)
             table.remove(Config.SpawnLocations, k)
         end
     end
-end
+end

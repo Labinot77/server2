@@ -462,7 +462,7 @@ RegisterNUICallback("Clothing/CloseMenu", function(Data, Cb)
                 TriggerEvent('fw-prison:Client:SetJail', true)
                 TriggerServerEvent("fw-prison:Server:GiveStarterItems")
             else
-                TriggerEvent('fw-apartment:Client:WakeUp', true)
+                TriggerEvent('fw-characters:Client:FirstSpawn')
                 TriggerServerEvent("fw-characters:Server:GiveStarterItems")
             end
         end)

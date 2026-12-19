@@ -1,7 +1,8 @@
 FW = exports['fw-core']:GetCoreObject()
 LoggedIn = false
 
-local SpawnCam, MenuCam, Peds, InCharacterSelection = false, false, {}, false
+local SpawnCam, MenuCam, FocusCam, Peds, InCharacterSelection = false, false, false, {}, false
+ChooseSpawn = true -- read by cl_spawn.lua
 local IsUiReady = false
 
 -- todo: add logout spots
@@ -88,6 +89,7 @@ function HideSelector()
     exports['fw-sync']:SetClientSync(false, {Time = 12, Weather = "CLEAR"}) -- daylight for the spawn map
     DestroyCam(SpawnCam)
     DestroyCam(MenuCam)
+    if FocusCam then DestroyCam(FocusCam) FocusCam = false end
 
     for i = 1, #Peds, 1 do
         DeletePed(Peds[i])
@@ -109,7 +111,38 @@ function SetView(View)
     end
 end
 
+-- Zoom on a ped (Slot) or back to the line-up (nil).
+function FocusPed(Slot)
+    local Ped = Slot and Peds[Slot]
+    if not Ped then
+        if FocusCam and IsCamActive(FocusCam) then SetCamActiveWithInterp(SpawnCam, FocusCam, 700, 1, 1) end
+        return
+    end
+
+    if not FocusCam then FocusCam = CreateCam("DEFAULT_SCRIPTED_CAMERA", false) end
+    local From = GetOffsetFromEntityInWorldCoords(Ped, 0.0, 1.9, 0.5)
+    local To = GetOffsetFromEntityInWorldCoords(Ped, 0.55, 0.0, 0.4) -- ped sits right of the sidebar
+    SetCamCoord(FocusCam, From.x, From.y, From.z)
+    PointCamAtCoord(FocusCam, To.x, To.y, To.z)
+    SetCamFov(FocusCam, 40.0)
+    SetCamActiveWithInterp(FocusCam, SpawnCam, 700, 1, 1)
+end
+
+-- Ped turns and walks out the door, then the screen fades.
+function WalkOut(Slot)
+    local Ped = Peds[Slot]
+    if not Ped then return end
+
+    FocusPed(nil)
+    local Door = Config.DoorCoords or GetOffsetFromEntityInWorldCoords(Ped, 0.0, -6.0, 0.0)
+    TaskGoStraightToCoord(Ped, Door.x, Door.y, Door.z, 1.0, -1, 0.0, 0.0)
+    Citizen.Wait(Config.WalkOutTime)
+    DoScreenFadeOut(500)
+    while not IsScreenFadedOut() do Citizen.Wait(10) end
+end
+
 function BuildCharacters()
+    FocusPed(nil)
     local Characters = FW.SendCallback("fw-characters:Server:GetCharacters")
     local AllowOverride = FW.SendCallback("fw-characters:Server:AllowOverride")
 
@@ -204,15 +237,22 @@ RegisterNUICallback("Characters/SetView", function(Data, Cb)
     Cb("Ok")
 end)
 
+RegisterNUICallback("Characters/Focus", function(Data, Cb)
+    FocusPed(Data.Slot)
+    Cb("Ok")
+end)
+
 RegisterNUICallback("Characters/Disconnect", function(Data, Cb)
     FW.TriggerServer("fw-characters:Server:Disconnect")
     Cb("Ok")
 end)
 
 RegisterNUICallback("Characters/PlayCharacter", function(Data, Cb)
-    HideSelector()
-    FW.TriggerServer("fw-characters:Server:PlayCharacter", Data)
     Cb("Ok")
+    ChooseSpawn = Data.ChooseSpawn ~= false
+    if Data.WalkOut and Data.Slot then WalkOut(Data.Slot) end
+    HideSelector()
+    FW.TriggerServer("fw-characters:Server:PlayCharacter", { Cid = Data.Cid })
 end)
 
 AddEventHandler("onResourceStop", function()
