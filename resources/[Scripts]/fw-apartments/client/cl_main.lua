@@ -35,6 +35,13 @@ local function Teleport(C)
         RequestCollisionAtCoord(C.x, C.y, C.z)
         Citizen.Wait(100)
     end
+    -- Wait for the apartment IPL/interior to stream in
+    local Interior = GetInteriorAtCoords(C.x, C.y, C.z)
+    if Interior ~= 0 then
+        PinInteriorInMemory(Interior)
+        while not IsInteriorReady(Interior) and GetGameTimer() < Timeout + 4000 do Citizen.Wait(100) end
+    end
+    Citizen.Wait(Config.LoadDelay or 1500)
     SetEntityCoords(Ped, C.x, C.y, C.z, false, false, false, false)
     FreezeEntityPosition(Ped, false)
     DoScreenFadeIn(500)
