@@ -235,7 +235,7 @@ end
 
 
 function DoorAnimation()
-    TriggerEvent("fw-misc:Client:PlaySoundEntity", 'general.doorKeys', nil, true, GetPlayerServerId(PlayerId()))
+    TriggerEvent("fw-misc:Client:PlaySoundEntity", 'general.doorKeys', NetworkGetNetworkIdFromEntity(PlayerPedId()), true, GetPlayerServerId(PlayerId()))
     Citizen.CreateThread(function()
         if not IsPedInAnyVehicle(PlayerPedId()) then
             exports['fw-assets']:RequestAnimationDict('anim@heists@keycard@')
