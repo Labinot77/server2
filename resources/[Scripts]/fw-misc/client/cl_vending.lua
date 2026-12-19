@@ -50,6 +50,6 @@ end)
 RegisterNetEvent("fw-misc:Client:OpenVending")
 AddEventHandler("fw-misc:Client:OpenVending", function(Data)
     if exports['fw-inventory']:CanOpenInventory() then
-        FW.TriggerServer('fw-inventory:Server:OpenInventory', 'Store', 'Vending' .. Data.Vending)
+        exports['fw-shops']:OpenShop('Vending' .. Data.Vending)
     end
 end)

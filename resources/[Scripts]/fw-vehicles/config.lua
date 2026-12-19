@@ -80,24 +80,14 @@ Config.RentalSpawn = {
 -- Vehicle Garages
 Config.Garages = {
     ['apartment_1'] = {
-        Name = "No3 Apartments Garage",
+        Name = "Apartments Garage", -- np_4.0 apartments (fw-apartments), beside tower B
         Blip = { Sprite = 357, Color = 3, Text = "Garage" },
-        Zone = { vector3(-320.51, -982.35, 31.08), 6.6, 51.8, 340, 30.08, 34.08 },
+        Zone = { vector3(-690.19, -1116.80, 14.58), 27.0, 12.0, 33.5, 13.08, 17.58 },
         Spots = {
-            vector4(-297.85, -990.41, 30.48, 159.99),
-            vector4(-301.24, -989.18, 30.48, 159.99),
-            vector4(-304.62, -987.94, 30.48, 159.99),
-            vector4(-308.0, -986.71, 30.48, 159.99),
-            vector4(-311.48, -985.44, 30.48, 159.99),
-            vector4(-315.05, -984.14, 30.48, 159.99),
-            vector4(-318.4, -982.84, 30.48, 158.89),
-            vector4(-321.86, -981.51, 30.48, 159.36),
-            vector4(-325.42, -980.2, 30.48, 159.84),
-            vector4(-328.9, -978.92, 30.48, 159.84),
-            vector4(-332.37, -977.64, 30.48, 159.84),
-            vector4(-335.65, -976.43, 30.48, 159.84),
-            vector4(-339.22, -975.13, 30.48, 159.92),
-            vector4(-342.76, -973.74, 30.48, 158.66),
+            vector4(-680.1411, -1113.8413, 14.6696, 98.8992),
+            vector4(-683.3502, -1108.5763, 14.5263, 71.8886),
+            vector4(-700.2960, -1119.6456, 14.5276, 338.1258),
+            vector4(-696.9628, -1125.1282, 14.5888, 328.9885),
         },
     },
     ['legionsquare_1'] = {
@@ -311,18 +301,6 @@ Config.Garages = {
             vector4(-681.01, -1416.46, 4.38, 87.57),
         }
     },
-    ['impound_01'] = {
-        Name = "Impound Garage",
-        IsImpound = true, -- Opens the Impound Lot UI (vehicles with state 'depot') instead of a normal garage
-        Blip = { Sprite = 357, Color = 3, Text = "Garage" },
-        Zone = { vector3(1021.65, -2311.52, 30.51), 19.4, 5.8, 85, 29.51, 33.51 },
-        Spots = {
-            vector4(1029.23, -2311.87, 29.92, 352.15),
-            vector4(1025.69, -2311.71, 29.92, 355.04),
-            vector4(1017.77, -2310.61, 29.92, 353.51),
-            vector4(1014.21, -2310.92, 29.92, 355.44)
-        }
-    },
     ['little_seoul_01'] = {
         Name = "Little Seoul Garage 1",
         Zone = { vector3(-754.77, -1078.78, 11.79), 6.6, 13.0, 30, 10.79, 14.79 },
@@ -468,6 +446,7 @@ Config.Garages = {
     -- PD
     ['gov_mrpd'] = {
         Name = "PD MRPD Garage",
+        Owner = 'gov_pd', -- shared fleet
         Zone = { vector3(441.65, -991.52, 25.7), 13.6, 12.4, 0, 24.7, 28.7  },
         Spots = {
             vector4(445.94, -997.1, 25.46, 270.58),
@@ -484,6 +463,7 @@ Config.Garages = {
     },
     ['gov_beaver'] = {
         Name = "PD Beaver Bush Garage",
+        Owner = 'gov_pd', -- shared fleet
         Zone = { vector3(374.34, 796.81, 187.28), 7.2, 4.4, 0, 186.28, 189.28 },
         Spots = {
             vector4(374.42, 796.6, 186.8, 182.77)
@@ -491,6 +471,7 @@ Config.Garages = {
     },
     ['gov_vespucci'] = {
         Name = "PD Vespucci Garage",
+        Owner = 'gov_pd', -- shared fleet
         Zone = { vector3(-1122.99, -830.36, 3.75), 17.0, 6.8, 306, 2.75, 5.95 },
         Spots = {
             vector4(-1117.68, -826.7, 3.03, 217.41),
@@ -501,6 +482,7 @@ Config.Garages = {
     },
     ['gov_paleto'] = {
         Name = "PD Paleto Bay Garage",
+        Owner = 'gov_pd', -- shared fleet
         Zone = { vector3(-475.58, 6031.99, 31.34), 24.4, 6.2, 315, 30.34, 34.34 },
         Spots = {
             vector4(-482.65, 6024.66, 30.62, 223.01),
@@ -512,6 +494,7 @@ Config.Garages = {
     },
     ['gov_sdso'] = {
         Name = "PD Sandy Shores Garage",
+        Owner = 'gov_pd', -- shared fleet
         Zone = { vector3(1829.96, 3688.12, 33.97), 15.4, 5.0, 300, 32.97, 36.97 },
         Spots = {
             vector4(1834.99, 3691.12, 33.25, 30.85),
@@ -522,6 +505,7 @@ Config.Garages = {
     },
     ['gov_lamesa'] = {
         Name = "PD La Mesa Garage",
+        Owner = 'gov_pd', -- shared fleet
         Zone = { vector3(843.9, -1342.19, 26.07), 6.6, 26.2, 270, 25.07, 28.47 },
         Spots = {
             vector4(844.78, -1335.04, 25.53, 241.87),
@@ -532,6 +516,7 @@ Config.Garages = {
     },
     ['gov_davis'] = {
         Name = "PD Davis Garage",
+        Owner = 'gov_pd', -- shared fleet
         Zone = { vector3(390.03, -1611.88, 28.67), 12.4, 6.8, 320, 27.67, 31.67 },
         Spots = {
             vector4(393.29, -1608.4, 28.67, 231.28),
@@ -544,6 +529,7 @@ Config.Garages = {
     -- EMS
     ['gov_crusade'] = {
         Name = "EMS Crusade Hospital Garage",
+        Owner = 'gov_ems', -- shared fleet
         Zone = { vector3(310.72, -1429.67, 29.92), 7.8, 12.0, 320, 28.32, 32.12 },
         Spots = {
             vector4(313.56, -1432.27, 29.92, 140.2),
@@ -553,6 +539,7 @@ Config.Garages = {
     },
     ['gov_clinic_sandy'] = {
         Name = "EMS Sandy Shores Clinic Garage",
+        Owner = 'gov_ems', -- shared fleet
         Zone = { vector3(1658.39, 3670.1, 35.34), 7.8, 12.0, 300, 34.34, 38.14 },
         Spots = {
             vector4(1656.31, 3673.21, 35.34, 302.09),
@@ -562,6 +549,7 @@ Config.Garages = {
     },
     ['gov_clinic_paleto'] = {
         Name = "EMS Paleto Bay Clinic Garage",
+        Owner = 'gov_ems', -- shared fleet
         Zone = { vector3(-262.3, 6343.85, 32.43), 14.6, 5.0, 315, 31.43, 35.43 },
         Spots = {
             vector4(-259.08, 6347.63, 32.43, 268.33),
@@ -573,6 +561,7 @@ Config.Garages = {
     -- DOC
     ['gov_prison'] = {
         Name = "DOC Bolingbroke Penitentiary Garage",
+        Owner = 'gov_doc', -- shared fleet
         Zone = { vector3(1854.6, 2661.15, 45.67), 18.8, 6.4, 0, 44.67, 48.67 },
         Spots = {
             vector4(1854.62, 2653.72, 45.07, 270.91),
@@ -585,10 +574,9 @@ Config.Garages = {
 }
 
 Config.DepotSpots = {
-    vector4(1014.08, -2310.49, 29.91, 357.78),
-    vector4(1017.76, -2310.67, 29.91, 353.75),
-    vector4(1025.65, -2311.95, 29.91, 356.02),
-    vector4(1029.19, -2311.67, 29.91, 354.47)
+    vector4(-198.45, -1173.38, 23.04, 200.12),
+    vector4(-195.12, -1173.03, 23.04, 200.09),
+    vector4(-191.43, -1172.7, 23.04, 192.8)
 }
 
 Config.FuelPrice = 4

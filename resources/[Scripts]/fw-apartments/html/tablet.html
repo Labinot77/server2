@@ -33,13 +33,17 @@ h2 { font-size: 1.35rem; font-weight: 600; }
 #dots div.on { outline: .2rem solid var(--teal); outline-offset: .15rem; }
 #dots .reset { grid-column: span 8; aspect-ratio: auto; border: none; color: var(--sub); font-size: .85rem; text-align: center; }
 #perms { flex: 1; display: flex; flex-direction: column; gap: .8rem; min-height: 0; }
-#list { flex: 1; display: flex; flex-direction: column; gap: .6rem; overflow: hidden; }
+#list { flex: 1; display: flex; flex-direction: column; gap: .5rem; min-height: 8rem; overflow-y: auto; scrollbar-width: none; }
+#list .row { flex: none; padding: .6rem 1rem; }
+.tags { display: flex; gap: .4rem; flex-wrap: wrap; justify-content: flex-end; }
+.tag { font-size: .8rem; padding: .15rem .55rem; border-radius: 99rem; background: var(--teal-dim); color: var(--teal); }
+.tag.no { background: var(--panel); color: var(--sub); text-decoration: line-through; }
+.count { color: var(--sub); font-size: .9rem; }
 .checks { display: flex; gap: 1rem; margin-top: .5rem; }
 .check { display: inline-flex; align-items: center; gap: .45rem; font-size: .9rem; }
 .check i { width: 1.3rem; height: 1.3rem; border-radius: .25rem; border: .12rem solid rgba(47, 213, 179, .5); display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: .85rem; color: var(--teal); }
 .check.on i { background: var(--teal-dim); }
 .check.on i::after { content: '✓'; }
-.rm { color: #e07070; font-size: .85rem; }
 #add { display: flex; flex-direction: column; gap: .7rem; border-top: .1rem solid var(--line); padding-top: .9rem; }
 #add .line { display: flex; gap: .7rem; }
 #cid { flex: 1; min-width: 0; font-size: .95rem; background: rgba(0, 0, 0, .25); border: .1rem solid rgba(47, 213, 179, .4); border-radius: .4rem; padding: .45rem .8rem; white-space: nowrap; overflow: hidden; }
@@ -48,8 +52,8 @@ h2 { font-size: 1.35rem; font-weight: 600; }
 @keyframes blink { 50% { opacity: 0; } }
 button.btn { font-family: inherit; }
 .empty { color: var(--sub); font-size: .9rem; padding: .4rem 0; }
-.ro .check, .ro #dots div, .ro .rm { opacity: .5; }
-.btn:hover, .check:hover, #dots div:hover, .rm:hover, .exit:hover { filter: brightness(1.3); }
+.ro .check, .ro #dots div { opacity: .5; }
+.btn:hover, .check:hover, #dots div:hover, .exit:hover { filter: brightness(1.3); }
 #toast { position: fixed; left: 50%; bottom: 1.6rem; transform: translateX(-50%); padding: .7rem 1.2rem; border-radius: .5rem; background: #1b232b; border: .1rem solid var(--teal); font-size: .95rem; opacity: 0; transition: opacity .2s; white-space: nowrap; }
 #toast.bad { border-color: #e07070; }
 #cursor { position: fixed; left: 0; top: 0; width: 1.8rem; height: 1.8rem; z-index: 99; pointer-events: none; display: none; }
@@ -71,7 +75,7 @@ button.btn { font-family: inherit; }
         <div id="dots"></div>
     </div>
     <div class="panel" id="perms">
-        <div><h2>Permissions</h2><div class="sub">Change a user's permissions.</div></div>
+        <div class="top"><div><h2>Who has access</h2><div class="sub">Give keys below. Access can't be taken back.</div></div><span class="count" id="count"></span></div>
         <div id="list"></div>
         <form id="add" autocomplete="off">
             <div class="line"><div id="cid"></div><button class="btn" id="give">Give keys</button></div>
@@ -122,18 +126,12 @@ function Render(Tints) {
     document.body.classList.toggle('ro', !App.IsOwner);
 
     const List = $('list'), Keys = App.Keyholders || []; // the owner isn't in Keyholders
-    List.innerHTML = App.IsOwner ? `<div class="row"><div class="grow"><div class="name">${Esc(App.Me)}</div><div class="sub">owner</div></div></div>` : '';
-    if (!Keys.length) List.insertAdjacentHTML('beforeend', '<div class="empty">Nobody else has keys.</div>');
-    for (const K of Keys) {
-        const Row = document.createElement('div');
-        Row.className = 'row';
-        Row.innerHTML = `<div class="grow"><div class="name">${Esc(K.Name)}</div><div class="checks">` +
-            PERMS.map(([P, L]) => `<span class="check${K[P] ? ' on' : ''}" data-p="${P}">${L}<i></i></span>`).join('') +
-            `</div></div><span class="rm">Remove</span>`;
-        Row.querySelector('.rm').onclick = () => Do('removekey', { Cid: K.Cid });
-        Row.querySelectorAll('.check').forEach(E => E.onclick = () => Do('perm', { Cid: K.Cid, Perm: E.dataset.p, Value: !K[E.dataset.p] }));
-        List.appendChild(Row);
-    }
+    // Read-only list: who has access and what they got. Keys can only be added (no remove / no taking permissions away).
+    List.innerHTML = (App.IsOwner ? `<div class="row"><div class="grow"><div class="name">${Esc(App.Me)}</div></div><span class="tag">Owner</span></div>` : '') +
+        (Keys.length ? Keys.map(K => `<div class="row"><div class="grow"><div class="name">${Esc(K.Name || K.Cid)}</div><div class="sub">${Esc(K.Cid)}</div></div><div class="tags">` +
+            PERMS.map(([P, L]) => `<span class="tag${K[P] ? '' : ' no'}">${L}</span>`).join('') + '</div></div>').join('')
+        : '<div class="empty">Nobody else has keys.</div>');
+    $('count').textContent = App.MaxKeys != null ? `${Keys.length} / ${App.MaxKeys}` : '';
     const Full = App.MaxKeys != null && Keys.length >= App.MaxKeys;
     $('give').className = 'btn' + (App.IsOwner && !Full ? '' : ' off');
     $('add').style.display = App.IsOwner ? 'flex' : 'none';

@@ -1,6 +1,6 @@
 // NUI Functions
 import { get, writable } from "svelte/store";
-import { Attachments, DropdownData, Grants } from "../stores";
+import { DropdownData, Grants, RacingUsb } from "../stores";
 import { FetchNui } from "./TypedUtils";
 import { UseNuiEvent } from "./UseNuiEvent";
 
@@ -187,10 +187,10 @@ export const Notify = (Title, Text, Success = false) => AddNotification(
     Title, Text
 );
 
-// Server responses for attachments carry the full laptop state (Slots, Available, Grants).
+// Laptop state from the server: what the attachments unlock (Grants) + the Racing USB.
 export const ApplyAttachments = (Res, Title = "Attachments") => {
     if (!Res) return;
     if (Res.Success === false) return Notify(Title, Res.Msg || "Something went wrong.");
     Grants.set(Res.Grants || {});
-    if (Res.Slots) Attachments.set({ Slots: Res.Slots, Available: Res.Available || [] });
+    RacingUsb.set(Res.Usb || false);
 };

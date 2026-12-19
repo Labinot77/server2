@@ -447,7 +447,7 @@ AddEventHandler("fw-police:Client:OpenArmory", function()
     end
 
     if exports['fw-inventory']:CanOpenInventory() then
-        FW.TriggerServer('fw-inventory:Server:OpenInventory', 'Store', 'PoliceArmory')
+        exports['fw-shops']:OpenShop('PoliceArmory')
     end
 end)
 
@@ -459,7 +459,7 @@ AddEventHandler("fw-police:Client:OpenHCStore", function()
     end
 
     if exports['fw-inventory']:CanOpenInventory() then
-        FW.TriggerServer('fw-inventory:Server:OpenInventory', 'Store', 'PoliceHighcommandArmory')
+        exports['fw-shops']:OpenShop('PoliceHighcommandArmory')
     end
 end)
 

@@ -151,4 +151,67 @@ FW.RegisterServer("fw-inventory:Server:DetachFromWeapon", function(Source, Weapo
     WeaponChanged(Player, Weapon.Slot, Kind == 'Magazine' and 'MagOut' or 'Detach')
 end)
 
+-- // Item attachments (laptop: VPN, Racing USB) \\ --
+-- Same panel as weapons; Config.ItemAttachments says which items fit which slot of which host.
+local function GetHost(Player, Slot)
+    local Item = Player.PlayerData.inventory[tonumber(Slot)]
+    local Cfg = Item and Config.ItemAttachments[Item.Item]
+    if not Cfg then return false end
+    Item.Info = Item.Info or {}
+    return Item, Cfg
+end
+
+-- AddItem stamps a new CreateDate; put the original back so attaching doesn't reset decay.
+local function GiveBack(Player, Slot, Data)
+    if not Player.Functions.AddItem(Data.Item, 1, Slot, Data.Info or {}, false, Data.CustomType) then return false end
+    if Data.CreateDate then
+        exports['ghmattimysql']:executeSync("UPDATE `player_inventories` SET `createdate` = ? WHERE `inventory` = ? AND `slot` = ? AND `item_name` = ?", {
+            Data.CreateDate, 'ply-' .. Player.PlayerData.citizenid, Slot, Data.Item,
+        })
+    end
+    return true
+end
+
+FW.RegisterServer("fw-inventory:Server:AttachToItem", function(Source, HostSlot, ItemSlot)
+    local Player = FW.Functions.GetPlayer(Source)
+    if not Player then return end
+
+    local Host, Cfg = GetHost(Player, HostSlot)
+    local Item = Player.PlayerData.inventory[tonumber(ItemSlot)]
+    if not Host or not Item or Item.Slot == Host.Slot then return end
+
+    local Kind = Cfg.Items[Item.Item]
+    if not Kind then return Notify(Player, "Dit past hier niet.") end
+
+    local Attachments = CopyAttachments(Host)
+    local Old = Attachments[Kind]
+
+    if not Player.Functions.RemoveItem(Item.Item, 1, Item.Slot, false, Item.CustomType) then return end
+    if Old and Old.Item then GiveBack(Player, Item.Slot, Old) end -- swap
+
+    Attachments[Kind] = { Item = Item.Item, CustomType = Item.CustomType, Info = Item.Info or {}, CreateDate = Item.CreateDate }
+    Player.Functions.SetItemKV(Host.Item, Host.Slot, 'Attachments', Attachments)
+    RefreshSlots(Player, { Item.Slot, Host.Slot })
+end)
+
+FW.RegisterServer("fw-inventory:Server:DetachFromItem", function(Source, HostSlot, Kind, ToSlot)
+    local Player = FW.Functions.GetPlayer(Source)
+    if not Player then return end
+
+    local Host = GetHost(Player, HostSlot)
+    if not Host then return end
+
+    local Attachments = CopyAttachments(Host)
+    local Old = Attachments[Kind]
+    if not Old or not Old.Item or not Shared.Items[Old.Item] then return end
+
+    local Target = ResolveTargetSlot(Player, ToSlot, Old.Item, Old.CustomType)
+    if not Target then return Notify(Player, "Je hebt geen ruimte.") end
+    if not GiveBack(Player, Target, Old) then return end
+
+    Attachments[Kind] = nil
+    Player.Functions.SetItemKV(Host.Item, Host.Slot, 'Attachments', Attachments)
+    RefreshSlots(Player, { Target, Host.Slot })
+end)
+
 exports("GetWeaponMagType", GetWeaponMagType)

@@ -6,7 +6,7 @@
     import { OnEvent, SendEvent as _SendEvent } from "../../utils/Utils";
     const SendEvent = (Event, Parameters) => _SendEvent(Event, Parameters, null, "fw-characters");
 
-    // Same projection as the dispatch map (dispatchmap.png).
+    // Same projection as the dispatch map, so game coords map the same way.
     const CRS = L.extend({}, L.CRS.Simple, {
         projection: L.Projection.LonLat,
         scale: (Zoom) => Math.pow(2, Zoom),
@@ -22,6 +22,8 @@
         Jail: ["Correctional facility", "Your time is not up yet. Back to the yard."],
         Location: ["Public location", "Get dropped off here and start walking."],
     };
+
+    new Image().src = "./images/spawnmap.png"; // preload, so the map is ready the moment it opens
 
     let Visible = false;
     let Spawns = [];
@@ -39,9 +41,11 @@
 
     const InitMap = () => {
         Map = L.map(MapEl, { crs: CRS, minZoom: 2, maxZoom: 6, zoomSnap: 0.25, zoomControl: false, doubleClickZoom: false, attributionControl: false });
-        const Bounds = L.latLngBounds(Map.unproject([0, 1024], 2), Map.unproject([1024, 0], 2));
-        L.imageOverlay("./images/dispatchmap.png", Bounds).addTo(Map);
-        Map.setMaxBounds(Bounds.pad(0.1)).fitBounds(Bounds);
+        // spawnmap.png (2160x3840) placed in dispatch-map pixel space at zoom 2; Land = island area to fit on open.
+        const Box = (L1, T, R, B) => L.latLngBounds(Map.unproject([L1, B], 2), Map.unproject([R, T], 2));
+        const Bounds = Box(64.2, -225.6, 933.6, 1333.1);
+        L.imageOverlay("./images/spawnmap.png", Bounds).addTo(Map);
+        Map.setMaxBounds(Bounds).fitBounds(Box(217, 34, 773, 1009));
     };
 
     const Pick = (i, Pan) => {
@@ -106,7 +110,7 @@
     .spawn {
         position: absolute;
         inset: 0;
-        background: radial-gradient(ellipse at center, #1a1d22, #07080a);
+        background: #20242f;
         color: white;
         font-family: 'Barlow Semi Condensed', sans-serif;
         font-style: italic;

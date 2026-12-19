@@ -15,7 +15,6 @@
     import AppRacing from "./apps/Racing/App.svelte";
 
     import Settings from "./modals/Settings.svelte";
-    import AttachmentsPanel from "./modals/Attachments.svelte";
     import NotificationsWrapper from "./modals/NotificationsWrapper.svelte";
 
     const Apps = {
@@ -25,7 +24,6 @@
 
     let LaptopVisible = IsEnvBrowser();
     let LaptopType = 'Crime'; // Crime | Vault
-    let CanAttach = false;
     let LaptopTime = '12:00';
     let LaptopDate = new Date().toLocaleDateString('en-GB');
 
@@ -42,7 +40,6 @@
         LaptopTime = Data.Time || "00:00";
         LaptopDate = new Date().toLocaleDateString('en-GB');
         LaptopType = Data.Type;
-        CanAttach = !!Data.Attachments?.Slots;
         ApplyAttachments(Data.Attachments);
         LaptopPreferences.set(Data.Preferences);
         PlayerData.set(Data.PlayerData);
@@ -67,7 +64,7 @@
 
     const TogglePanel = Panel => OpenPanel.set($OpenPanel == Panel ? false : Panel);
 
-    // Ejecting hardware closes the apps it unlocked.
+    // Apps whose hardware is gone close.
     $: CloseLockedApps($Grants, LaptopType);
     const CloseLockedApps = (Grants, Type) => {
         const Allowed = $CurrentApps.filter(App => IsAvailable(App, Grants, Type));
@@ -94,7 +91,6 @@
         {/each}
 
         {#if $OpenPanel == "Settings"}<Settings/>{/if}
-        {#if $OpenPanel == "Attachments"}<AttachmentsPanel/>{/if}
         <NotificationsWrapper ShowContainer={$OpenPanel == "Notifications"}/>
 
         <footer class="bar">
@@ -116,9 +112,6 @@
                     <p class="date">{LaptopDate}</p>
                 </div>
                 <div class="actions">
-                    {#if CanAttach}
-                        <button class="action" class:active={$OpenPanel == "Attachments"} on:click={() => TogglePanel("Attachments")}><i class="fas fa-plug"></i></button>
-                    {/if}
                     <button class="action" class:active={$OpenPanel == "Settings"} on:click={() => TogglePanel("Settings")}><i class="fas fa-cog"></i></button>
                     <button class="action" class:active={$OpenPanel == "Notifications"} on:click={() => TogglePanel("Notifications")}>
                         <i class="fas fa-bell"></i>

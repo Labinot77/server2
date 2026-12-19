@@ -23,7 +23,7 @@ end)
 
 exports('IsInApartment', function() return InsideApartment end)
 
-local function Teleport(C)
+local function Teleport(C, Delay)
     local Ped = PlayerPedId()
     DoScreenFadeOut(250)
     while not IsScreenFadedOut() do Citizen.Wait(0) end
@@ -35,6 +35,12 @@ local function Teleport(C)
         RequestCollisionAtCoord(C.x, C.y, C.z)
         Citizen.Wait(100)
     end
+    local Interior = GetInteriorAtCoords(C.x, C.y, C.z)
+    if Interior ~= 0 then
+        PinInteriorInMemory(Interior)
+        while not IsInteriorReady(Interior) and GetGameTimer() < Timeout do Citizen.Wait(100) end
+    end
+    if Delay then Citizen.Wait(Delay) end -- let the IPL and the furnished room stream in
     SetEntityCoords(Ped, C.x, C.y, C.z, false, false, false, false)
     FreezeEntityPosition(Ped, false)
     DoScreenFadeIn(500)
@@ -45,14 +51,14 @@ local function IsBlocked(Number)
     return exports['fw-cityhall']:IsLockdownActive('apartments-' .. tostring(Number)) and Job ~= 'police' and Job ~= 'judge'
 end
 
-local function GoHome()
+local function GoHome(Delay)
     if not MyApt then
-        WantEnter = true
+        WantEnter = Delay or true
         RequestApartment()
         return Notify('Waiting for an apartment..')
     end
     if IsBlocked(FW.Functions.GetPlayerData().metadata.apartmentid) then return Notify('You can\'t do this right now..', 'error') end
-    Teleport(MyApt.Entry)
+    Teleport(MyApt.Entry, Delay)
 end
 
 local function VisitApartment()
@@ -71,7 +77,7 @@ end
 RegisterNetEvent('fw-apartments:Client:Assigned', function(Info)
     MyApt = Info
     Notify(('Your apartment: %s (floor %d)'):format(Info.Label, Info.Floor), 'success')
-    if WantEnter then WantEnter = false GoHome() end
+    if WantEnter then local D = WantEnter WantEnter = false GoHome(tonumber(D)) end
 end)
 
 RegisterNetEvent('fw-apartments:Client:Released', function() MyApt = nil end)
@@ -82,8 +88,9 @@ AddEventHandler('onClientResourceStart', function(Res) if Res == GetCurrentResou
 
 -- // Used by other resources (spawn selector, character creator) \\ --
 
-RegisterNetEvent('fw-apartments:Client:EnterApartment', GoHome)
-RegisterNetEvent('fw-apartment:Client:WakeUp', GoHome)
+local function SpawnHome() GoHome(Config.SpawnDelay) end -- login/spawn: give the interior time to load
+RegisterNetEvent('fw-apartments:Client:EnterApartment', SpawnHome)
+RegisterNetEvent('fw-apartment:Client:WakeUp', SpawnHome)
 RegisterNetEvent('fw-apartments:Client:CreateCharacter', function()
     FreezeEntityPosition(PlayerPedId(), false)
     TriggerEvent('fw-clothes:Client:CreateCharacter')
@@ -91,7 +98,7 @@ end)
 
 -- // Building: mailboxes, street door (the elevator is cl_elevator.lua) \\ --
 
-RegisterNetEvent('fw-apartments:Client:GoHome', GoHome)
+RegisterNetEvent('fw-apartments:Client:GoHome', function() GoHome() end)
 RegisterNetEvent('fw-apartments:Client:Visit', VisitApartment)
 RegisterNetEvent('fw-apartments:Client:Street', function(Data) Teleport(GetTowerPoint(Data.Tower, Config.Building.Street, 1)) end)
 

@@ -4,6 +4,7 @@
 //   Other slots  : Config.AttachmentSlots that have an attachment fitting this weapon
 //   Drag a magazine/attachment onto its slot -> attach (swaps with what's there)
 //   Drag a slot onto your inventory          -> detach
+//  Also opens for Layout.ItemAttachments hosts (laptop: VPN / Racing USB), with their own slots.
 // ============================================================================
 
 let AttachmentPanel = false; // { Slot }
@@ -27,19 +28,23 @@ const KindFits = (Kind) => {
 
 // Magazine (magazine guns) + every attachment slot; slots the weapon can't take render locked.
 const GetWeaponAttachmentSlots = (WeaponName) => {
+    if (GetHostConfig(WeaponName)) return GetHostConfig(WeaponName).Slots;
     const Slots = [];
     if (GetWeaponMagType(WeaponName)) Slots.push({ Kind: 'Magazine', Label: 'Magazine', Icon: 'bolt' });
     for (const Slot of (Layout.AttachmentSlots || [])) Slots.push(Slot);
     return Slots;
 };
 
-// Firearms only (melee weapons and attachment items like the silencer are flagged Weapon too).
-const HasAttachmentOptions = (WeaponName) => String(WeaponName).startsWith('weapon_') && !!GetWeaponMagType(WeaponName);
+// Non-weapon items that take attachments (laptop), from Config.ItemAttachments.
+const GetHostConfig = (ItemName) => (Layout.ItemAttachments || {})[ItemName] || false;
+
+// Firearms (melee weapons and attachment items like the silencer are flagged Weapon too) + host items.
+const HasAttachmentOptions = (ItemName) => !!GetHostConfig(ItemName) || (String(ItemName).startsWith('weapon_') && !!GetWeaponMagType(ItemName));
 
 const GetPanelWeapon = () => {
     if (!AttachmentPanel) return false;
     const Item = MyInventory[AttachmentPanel.Slot];
-    return (Item && ItemsList[Item.Item] && ItemsList[Item.Item].Weapon) ? Item : false;
+    return (Item && ItemsList[Item.Item] && (ItemsList[Item.Item].Weapon || GetHostConfig(Item.Item))) ? Item : false;
 };
 
 const CloseAttachmentsPanel = () => {
@@ -53,6 +58,15 @@ const OpenAttachmentsPanel = (Slot) => {
     if (!Weapon) return;
 
     AttachmentPanel = { Slot: Number(Slot), Fits: { Kinds: {}, Items: {} } };
+
+    // Host items: everything in their config fits, no game check needed.
+    const Host = GetHostConfig(Weapon.Item);
+    if (Host) {
+        AttachmentPanel.Host = Host;
+        Host.Slots.forEach(Val => AttachmentPanel.Fits.Kinds[Val.Kind] = true);
+        return RefreshAttachmentsPanel();
+    }
+
     RefreshAttachmentsPanel();
 
     $.post("https://fw-inventory/GetWeaponAttachmentFits", JSON.stringify({ Weapon: Weapon.Item }), function(Fits) {
@@ -106,6 +120,7 @@ const RefreshAttachmentsPanel = () => {
 const GetTargetKind = (Item) => {
     const Weapon = GetPanelWeapon();
     if (!Weapon || !Item) return false;
+    if (AttachmentPanel.Host) return AttachmentPanel.Host.Items[Item.Item] || false;
     if (Item.Item == 'magazine') return Item.CustomType == GetWeaponMagType(Weapon.Item) ? 'Magazine' : false;
     const Fits = AttachmentFits(Item.Item);
     return Fits ? Fits.Kind : false;
@@ -132,6 +147,7 @@ $(document).on('mouseup', '.att-slot', function(e) {
     const Kind = GetTargetKind(FromItem);
     if (!Kind || Kind != $(this).attr('data-kind')) {
         FlashSlot(this, false);
+        if (AttachmentPanel.Host) return InventoryLog('[Error]: Dit past hier niet.');
         if (FromItem.Item == 'magazine') return InventoryLog(`[Error]: Dit wapen neemt alleen ${GetMagazineConfig(GetWeaponMagType(Weapon.Item)).Label} magazijnen.`);
         const Data = GetAttachmentData(FromItem.Item);
         if (Data && Data.Kind == $(this).attr('data-kind')) return InventoryLog(`[Error]: Deze ${ItemsList[FromItem.Item].Label} past niet op dit wapen.`);
@@ -140,6 +156,7 @@ $(document).on('mouseup', '.att-slot', function(e) {
     }
 
     FlashSlot(this, true);
+    if (AttachmentPanel.Host) return $.post("https://fw-inventory/AttachToItem", JSON.stringify({ HostSlot: AttachmentPanel.Slot, ItemSlot: FromSlot }));
     $.post("https://fw-inventory/AttachToWeapon", JSON.stringify({ WeaponSlot: AttachmentPanel.Slot, ItemSlot: FromSlot }));
 });
 
@@ -165,5 +182,6 @@ const FinishAttachmentDetach = (ToContainer, ToSlot) => {
     ResetDrag();
 
     if (ToContainer != 'player') return InventoryLog('[Error]: Leg het eerst in je eigen inventory.');
+    if (AttachmentPanel && AttachmentPanel.Host) return $.post("https://fw-inventory/DetachFromItem", JSON.stringify({ HostSlot: WeaponSlot, Kind, ToSlot }));
     $.post("https://fw-inventory/DetachFromWeapon", JSON.stringify({ WeaponSlot, Kind, ToSlot }));
 };

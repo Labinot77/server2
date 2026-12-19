@@ -6,15 +6,13 @@ Config.BlacklistedSaleItems = {
     ["laptop"] = true,
 }
 
--- Attachments: items that can be inserted into a laptop.
--- Slot = which port it occupies, Grants = what it unlocks (apps check these in web/src/config.js -> Requires).
-Config.AttachmentSlots = {
-    { Id = "Network", Label = "Network Adapter", Icon = "wifi" },
-    { Id = "USB", Label = "USB Port", Icon = "usb" },
+-- Attachments are put in from the inventory (right-click laptop -> Attachments, see fw-inventory Config.ItemAttachments).
+-- This says what each attached item unlocks; apps check it in web/src/config.js -> Requires.
+Config.AttachmentGrants = {
+    ["vpn"] = { VPN = true },
+    ["advanced-vpn"] = { VPN = true, AdvancedVPN = true },
+    ["racing-usb"] = { Racing = true },
 }
 
-Config.Attachments = {
-    ["vpn"] = { Slot = "Network", Grants = { VPN = true } },
-    ["advanced-vpn"] = { Slot = "Network", Grants = { VPN = true, AdvancedVPN = true } },
-    ["racing-usb"] = { Slot = "USB", Grants = { Racing = true } },
-}
+-- Laptop groups (separate from the phone/job groups)
+Config.GroupSize = 4

@@ -13,7 +13,7 @@ export const PresetBackgrounds = [
     "https://i.imgur.com/3uH0m4n.jpg",
 ]
 
-// Requires = attachment grant needed to show the app (see Config.Attachments in config.lua).
+// Requires = attachment grant needed to show the app (see Config.AttachmentGrants in config.lua).
 // Dock = shown in the bottom dock instead of the desktop. Icon = Font Awesome icon instead of Image.
 export const LaptopApps = [
     {

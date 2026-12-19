@@ -98,6 +98,10 @@ FW.Functions.CreateCallback('fw-inventory:Server:CanBuyWeapon', function(Source,
     Cb(not WeaponBuyers[Player.PlayerData.citizenid])
 end)
 
+-- Used by fw-shops
+exports("GetStore", function(Name) return Config.Stores[Name] end)
+exports("SetWeaponBuyer", function(CitizenId) WeaponBuyers[CitizenId] = true end)
+
 FW.Functions.CreateCallback('fw-inventory:Server:GetPlyItems', function(Source, Cb)
     local Player = FW.Functions.GetPlayer(Source)
     if Player == nil then return end

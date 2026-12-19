@@ -82,7 +82,7 @@ $(document).on('mousedown', '.inventory-box-slot', function(e) {
 
     // The weapon in the attachments panel stays put while it's open.
     if (AttachmentPanel && FromContainer == 'player' && Number(FromSlot) == AttachmentPanel.Slot) {
-        return InventoryLog('[Error]: Sluit eerst de attachments van dit wapen.');
+        return InventoryLog('[Error]: Sluit eerst de attachments van dit item.');
     }
 
     // Loading a magazine: click it to stop; it and its bullets stay put meanwhile.

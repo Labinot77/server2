@@ -404,6 +404,19 @@ function GetWeaponAttachment(ItemName, WeaponName)
     return Data, Fixed
 end
 
+-- // Item attachments (right-click a laptop -> Attachments) \\ --
+-- Same panel as weapons. Stored on the host item: Info.Attachments[Kind] = { Item, Info, CreateDate }.
+-- CreateDate is kept, so a VPN keeps decaying while it's inside the laptop. What they unlock: fw-laptop/config.lua.
+Config.ItemAttachments = {
+    ['laptop'] = {
+        Slots = {
+            { Kind = 'Network', Label = 'Network', Icon = 'wifi' },
+            { Kind = 'USB',     Label = 'USB',     Icon = 'usb' },
+        },
+        Items = { ['vpn'] = 'Network', ['advanced-vpn'] = 'Network', ['racing-usb'] = 'USB' },
+    },
+}
+
 -- // Open sounds \\ --
 -- fw-inventory plays these itself when that inventory type actually opens (fw-misc sound ids).
 -- If the script that opened it already played the same sound just before, it isn't played twice.

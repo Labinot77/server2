@@ -99,7 +99,7 @@ Config.Blips = {
     {Name = 'Voertuigen Depot',     SpriteId = 317, Color = 44, Scale = 0.5, Pos = vector3(1015.74, -2331.84, 30.65)},
     {Name = 'Boot Verhuur',         SpriteId = 356, Color = 3,  Scale = 0.5, Pos = vector3(-845.28, -1366.94, 1.6)},
     {Name = 'Voertuig Verhuur',     SpriteId = 225, Color = 11, Scale = 0.5, Pos = vector3(110.9, -1090.69, 29.3)},
-    {Name = 'Alta Appartementen',   SpriteId = 475, Color = 3,  Scale = 0.5, Pos = vector3(-258.70, -976.47, 31.22)},
+    {Name = 'Appartementen',        SpriteId = 475, Color = 3,  Scale = 0.5, Pos = vector3(-668.24, -1104.74, 14.70)},
     {Name = 'Graffiti Winkel',      SpriteId = 72,  Color = 0,  Scale = 0.5, Pos = vector3(-297.47, -1332.28, 31.54)},
     -- {Name = 'Materialen Verkoop',   SpriteId = 478, Color = 7,  Scale = 0.5, Pos = vector3(-229.76, -1377.1, 30.26)},
     -- {Name = 'Ingredienten Verkoop', SpriteId = 478, Color = 7,  Scale = 0.5, Pos = vector3(95.21, -1810.32, 27.08)},

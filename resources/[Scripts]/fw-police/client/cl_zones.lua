@@ -282,7 +282,7 @@ AddEventHandler("fw-ui:Ready", function()
 
         CheckForKeypress(38, "[E] Wapenkluis", function()
             if exports['fw-inventory']:CanOpenInventory() then
-                FW.TriggerServer('fw-inventory:Server:OpenInventory', 'Store', 'PoliceArmory')
+                exports['fw-shops']:OpenShop('PoliceArmory')
             end
         end)
     end)

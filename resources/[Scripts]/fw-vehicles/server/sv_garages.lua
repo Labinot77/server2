@@ -11,6 +11,9 @@ end)
 Citizen.CreateThread(function()
     local Result = exports['ghmattimysql']:executeSync("UPDATE `player_vehicles` SET `state` = 'in' WHERE `state` = 'out'")
     print(Result.affectedRows .. " vehicles where re-stated into their garages.")
+
+    -- The old 'impound_01' garage is gone: anything left there goes to the impound lot
+    exports['ghmattimysql']:executeSync("UPDATE `player_vehicles` SET `state` = 'depot' WHERE `state` = 'impound_01' OR (`garage` = 'impound_01' AND `state` = 'in')")
     
     local Houses = exports['ghmattimysql']:executeSync("SELECT `name`, `garage` FROM `player_houses`")
     for k, v in pairs(Houses) do
@@ -74,7 +77,7 @@ FW.Functions.CreateCallback("fw-vehicles:Server:GetVehicleCoords", function(Sour
     if Vehicle[1] == nil then return Cb(false) end
 
     if Vehicle[1].state == 'depot' then
-        Cb(vector3(1002.37, -2310.99, 30.64)) -- Depot
+        Cb(vector3(-192.49, -1161.94, 24.5)) -- Depot
     elseif Vehicle[1].state == 'out' then
         Cb(false) -- out, but not traceable..?
     else
@@ -127,6 +130,21 @@ FW.Functions.CreateCallback("fw-vehicles:Server:GetVehiclesFromCid", function(So
 end)
 
 local GovOwners = { police = 'gov_pd', ems = 'gov_ems', doc = 'gov_doc' }
+
+-- Gov garage: your personal vehicles + the shared fleet parked here
+FW.Functions.CreateCallback("fw-vehicles:Server:GetGovGarageVehicles", function(Source, Cb, Garage)
+    local Player = FW.Functions.GetPlayer(Source)
+    local GarageData = Config.Garages[Garage]
+    if Player == nil or not GarageData or not GarageData.Owner or not GovOwners[Player.PlayerData.job.name] then
+        return Cb({})
+    end
+
+    Cb(exports['ghmattimysql']:executeSync("SELECT * FROM `player_vehicles` WHERE `garage` = @Garage AND (`citizenid` = @Cid OR `citizenid` = @Owner)", {
+        ['@Garage'] = Garage,
+        ['@Cid'] = Player.PlayerData.citizenid,
+        ['@Owner'] = GarageData.Owner,
+    }))
+end)
 
 FW.Functions.CreateCallback("fw-vehicles:Server:GetDepotVehicles", function(Source, Cb, Garage)
     local Player = FW.Functions.GetPlayer(Source)

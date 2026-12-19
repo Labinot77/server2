@@ -9,6 +9,7 @@ Config.Stash = { Crates = 1, Model = 'prop_ld_int_safe_01', Slots = 40, Weight =
 -- Furnished interior: the MLO rooms are empty; this prop (kitchen, bathroom, carpet) is placed in every unit near you.
 Config.RoomModel = '3dp_apt_room_default'
 Config.RoomStreamDistance = 18.0
+Config.SpawnDelay = 2500 -- ms to wait (screen black) after spawning into your apartment, so the IPL/room loads
 
 -- Wall colour (apartment tablet): the furnished room's wall texture is recoloured (fw-housing Surfaces), no props.
 Config.WallColors = { '#FFFFFF', '#EADDC4', '#CDB891', '#B5B5B5', '#6E6E6E', '#2B2B2B', '#9CAF88', '#2F4B37',

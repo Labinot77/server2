@@ -1,6 +1,6 @@
 <script>
     import AppContainer from "../components/AppContainer.svelte";
-    import { Attachments, PlayerData } from "../../../../stores";
+    import { PlayerData, RacingUsb } from "../../../../stores";
     import { ApplyAttachments, Notify, SendEvent } from "../../../../utils/Utils";
 
     const Classes = ["Open", "S", "A", "B", "C", "D", "M"];
@@ -12,7 +12,7 @@
     let Leaderboard = false; // { Track, Rows }
     let Form = {};
 
-    $: Usb = $Attachments.Slots.find(Port => Port.Id == "USB")?.Item;
+    $: Usb = $RacingUsb;
     $: if (Usb?.Alias) Refresh(Tab);
 
     const Call = (Event, Data = {}) => new Promise(Res => SendEvent(`Racing/${Event}`, Data, (Ok, Result) => Res(Ok ? Result : false)));
@@ -57,7 +57,7 @@
 <AppContainer class="t-app" AppId="Racing" App="Racing">
     <div class="racing">
         {#if !Usb}
-            <div class="center"><p class="t-muted">Insert a Racing USB to use this app.</p></div>
+            <div class="center"><p class="t-muted">Put a Racing USB in this laptop from your inventory (right-click the laptop → Attachments).</p></div>
         {:else if Usb.Foreign}
             <div class="center">
                 <i class="fas fa-lock big"></i>

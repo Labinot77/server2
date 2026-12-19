@@ -4,7 +4,7 @@
     import { PlayerData } from "../../../../stores";
     import { Notify, OnEvent, SendEvent } from "../../../../utils/Utils";
 
-    let State = { JobId: false, JobName: false, Group: false };
+    let Group = false;
     let InviteCid = '';
 
     const Action = (Event, Data = {}) => SendEvent(`Groups/${Event}`, Data, (Ok, Res) => {
@@ -13,38 +13,35 @@
     });
 
     const Invite = () => {
-        if (!InviteCid) return;
+        if (!InviteCid.trim()) return;
         Action("Invite", { Cid: InviteCid.trim() });
         InviteCid = '';
     };
 
-    onMount(() => SendEvent("Groups/Get", {}, (Ok, Res) => Ok && (State = Res)));
-    OnEvent("Groups/SetState", Data => State = Data);
+    onMount(() => SendEvent("Groups/Get", {}, (Ok, Res) => Ok && (Group = Res.Group)));
+    OnEvent("Groups/SetState", Data => Group = Data);
 
-    $: Members = State.Group ? State.Group.Members : [];
+    $: Members = Group ? Group.Members : [];
     $: IsLeader = Members[0]?.Cid == $PlayerData.Cid;
-    $: IsFull = State.Group && Members.length >= State.Group.MaxSize;
-    $: IsBusy = State.Group?.State == 'Busy';
+    $: IsFull = Group && Members.length >= Group.MaxSize;
 </script>
 
 <AppContainer class="t-app" AppId="Groups" App="Groups">
     <div class="groups">
-        {#if !State.JobId || !State.Group}
+        {#if !Group}
             <div class="empty">
-                <i class="fas fa-{State.JobId ? 'users' : 'briefcase'}"></i>
-                <p class="t-title">{State.JobName || "No active job"}</p>
-                <p class="t-muted">
-                    {State.JobId ? "You're not in a group yet. Create one and invite people by CID." : "Sign in at a job to start a group, or accept an invite from a group leader."}
-                </p>
-                {#if State.JobId}<button class="t-btn" on:click={() => Action("Create")}>Create Group</button>{/if}
+                <i class="fas fa-users"></i>
+                <p class="t-title">No group</p>
+                <p class="t-muted">Create a group and invite people by CID, or accept an invite from a group leader.</p>
+                <button class="t-btn" on:click={() => Action("Create")}>Create Group</button>
             </div>
         {:else}
             <div class="head">
                 <div>
-                    <p class="t-title">{State.JobName}</p>
-                    <p class="t-muted">{Members.length}/{State.Group.MaxSize} members</p>
+                    <p class="t-title">Your Group</p>
+                    <p class="t-muted">{Members.length}/{Group.MaxSize} members</p>
                 </div>
-                <span class="t-badge" class:idle={!IsBusy}>{IsBusy ? "Looking for work" : "Idle"}</span>
+                <span class="t-badge">#{Group.Id}</span>
             </div>
             <div class="t-splitter"></div>
 
@@ -55,11 +52,11 @@
                             <div class="avatar">{Member.Name.charAt(0)}</div>
                             <div class="info">
                                 <p class="t-text">{Member.Name}</p>
-                                <p class="t-muted">{Index == 0 ? "Leader" : "Member"}</p>
+                                <p class="t-muted">{Index == 0 ? "Leader" : "Member"} · CID {Member.Cid}</p>
                             </div>
                             {#if Index == 0}<i class="fas fa-crown crown"></i>{/if}
                             {#if IsLeader && Index > 0}
-                                <button class="t-btn ghost" on:click={() => Action("Kick", { Member: Index + 1 })}>Kick</button>
+                                <button class="t-btn ghost" on:click={() => Action("Kick", { Cid: Member.Cid })}>Kick</button>
                             {/if}
                         </div>
                     {/each}
@@ -73,12 +70,11 @@
                             <input class="t-input" placeholder="CID" bind:value={InviteCid} on:keyup={e => e.key == 'Enter' && Invite()}/>
                             <button class="t-btn" disabled={!InviteCid || IsFull} on:click={Invite}>{IsFull ? "Group is full" : "Send Invite"}</button>
                         </div>
-                        <button class="t-btn ghost" on:click={() => Action("Ready")}>{IsBusy ? "Stop looking for work" : "Ready for work"}</button>
                         <button class="t-btn danger" on:click={() => Action("Disband")}>Disband Group</button>
                     {:else}
-                        <p class="t-muted">Only the leader can invite members and take jobs.</p>
-                        <button class="t-btn danger" on:click={() => Action("Leave")}>Leave Group</button>
+                        <p class="t-muted">Only the leader can invite or kick members.</p>
                     {/if}
+                    <button class="t-btn ghost" on:click={() => Action("Leave")}>Leave Group</button>
                 </div>
             </div>
         {/if}
@@ -92,7 +88,6 @@
     .empty > i { font-size: 5vh; margin-bottom: 1vh; background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
 
     .head { display: flex; align-items: center; justify-content: space-between; }
-    .t-badge.idle { background: rgba(255, 255, 255, .16); color: #fff; }
 
     .columns { flex: 1; min-height: 0; display: flex; gap: 2.5vh; }
 

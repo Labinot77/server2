@@ -257,6 +257,16 @@ RegisterNUICallback("DetachFromWeapon", function(Data, Cb)
     FW.TriggerServer('fw-inventory:Server:DetachFromWeapon', Data.WeaponSlot, Data.Kind, Data.ToSlot)
 end)
 
+RegisterNUICallback("AttachToItem", function(Data, Cb)
+    Cb("Ok")
+    FW.TriggerServer('fw-inventory:Server:AttachToItem', Data.HostSlot, Data.ItemSlot)
+end)
+
+RegisterNUICallback("DetachFromItem", function(Data, Cb)
+    Cb("Ok")
+    FW.TriggerServer('fw-inventory:Server:DetachFromItem', Data.HostSlot, Data.Kind, Data.ToSlot)
+end)
+
 RegisterNUICallback("UnloadMagazine", function(Data, Cb)
     Cb("Ok")
     FW.TriggerServer('fw-inventory:Server:UnloadMagazine', Data.MagSlot, Data.Amount, Data.ToSlot)

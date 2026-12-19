@@ -60,7 +60,7 @@ const BuildContextOptions = (Container, Slot, Item) => {
     if (Container == 'player' && Item.Item == 'magazine') {
         Options.push({ Id: 'unload', Label: 'Unload', Icon: 'eject', Disabled: GetMagazineBullets(Item) <= 0 || IsMagazineLoading(Slot) });
     }
-    if (Container == 'player' && ItemsList[Item.Item] && ItemsList[Item.Item].Weapon && HasAttachmentOptions(Item.Item)) {
+    if (Container == 'player' && ItemsList[Item.Item] && HasAttachmentOptions(Item.Item)) {
         Options.push({ Id: 'attachments', Label: 'Attachments', Icon: 'build' });
     }
 

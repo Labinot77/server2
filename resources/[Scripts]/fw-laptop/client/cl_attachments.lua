@@ -1,13 +1,8 @@
--- Attachments + Racing alias: all act on the laptop that was opened (LaptopSlot).
-local function LaptopCall(Name, ...)
-    if not LaptopSlot then return { Success = false, Msg = "Open the laptop from your inventory." } end
-    return FW.SendCallback("fw-laptop:Server:" .. Name, LaptopSlot, ...)
-end
-
-RegisterNUICallback("Attachments/Get", function(Data, Cb) Cb(LaptopCall("GetAttachments")) end)
-RegisterNUICallback("Attachments/Attach", function(Data, Cb) Cb(LaptopCall("Attach", Data.Slot)) end)
-RegisterNUICallback("Attachments/Detach", function(Data, Cb) Cb(LaptopCall("Detach", Data.Port)) end)
-RegisterNUICallback("Racing/SetAlias", function(Data, Cb) Cb(LaptopCall("SetRacingAlias", Data.Alias)) end)
+-- Racing: alias is saved on the USB inside the opened laptop (LaptopSlot).
+RegisterNUICallback("Racing/SetAlias", function(Data, Cb)
+    if not LaptopSlot then return Cb({ Success = false, Msg = "Open the laptop from your inventory." }) end
+    Cb(FW.SendCallback("fw-laptop:Server:SetRacingAlias", LaptopSlot, Data.Alias))
+end)
 
 -- Racing: thin wrappers around fw-racing (same as the phone app).
 local RacingExports = {

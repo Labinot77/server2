@@ -171,6 +171,7 @@ function GetNuiLayout()
         AttachmentSlots = Config.AttachmentSlots,
         WeaponAttachments = GetNuiWeaponAttachments(),
         WeaponMagTypes = GetNuiWeaponMagTypes(),
+        ItemAttachments = Config.ItemAttachments,
     }
 end
 

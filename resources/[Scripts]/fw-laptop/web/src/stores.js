@@ -7,7 +7,7 @@ export const DropdownData = writable({Show: false});
 // Global
 export const PlayerData = writable({});
 export const Grants = writable({});
-export const Attachments = writable({ Slots: [], Available: [] });
+export const RacingUsb = writable(false); // { Alias, Foreign } of the USB in the laptop
 export const OpenPanel = writable(false);
 export const FocusedApp = writable({});
 export const CurrentApps = writable([]);

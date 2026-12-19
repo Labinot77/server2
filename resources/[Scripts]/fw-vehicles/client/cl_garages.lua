@@ -78,38 +78,6 @@ Citizen.CreateThread(function()
             EndTextCommandSetBlipName(Blip)
         end
     end
-
-    exports['PolyZone']:CreateBox({
-        center = vector3(1002.51, -2310.7, 30.64),
-        length = 1.8,
-        width = 2.4,
-    }, {
-        name = "garage-depot",
-        heading = 355,
-        minZ = 29.64, maxZ = 32.04,
-
-        center = vector3(1002.51, -2310.7, 30.64),
-        IsMultiple = false, debugPoly = false,
-    }, function(IsInside, Zone, Point)
-        if IsInside then
-            CurrentGarage = 'depot'
-            exports['fw-ui']:ShowInteraction("[E] Voertuig Depot")
-
-            Citizen.CreateThread(function()
-                while CurrentGarage == 'depot' do
-
-                    if IsControlJustPressed(0, 38) then
-                        TriggerEvent('fw-vehicles:Client:OpenDepot')
-                    end
-
-                    Citizen.Wait(4)
-                end
-            end)
-        else
-            CurrentGarage = nil
-            exports['fw-ui']:HideInteraction()
-        end
-    end)
 end)
 
 function GetClosestGarage()
@@ -164,77 +132,8 @@ AddEventHandler("fw-vehicles:Client:LoadHouseGarage", function(HouseId, Data)
     end)
 end)
 
--- RegisterNetEvent("fw-vehicles:Client:OpenGarage")
--- AddEventHandler("fw-vehicles:Client:OpenGarage", function(Data)
---     local IsGov = string.sub(CurrentGarage, 1, 4) == "gov_"
---     if IsGov and (FW.Functions.GetPlayerData().job.name == 'police' or FW.Functions.GetPlayerData().job.name == 'doc' or FW.Functions.GetPlayerData().job.name == 'ems') and not Data.Forced then
---         TriggerEvent("fw-police:Client:GarageMenu", CurrentGarage)
---         return
---     end
-
---     local HasDebts = false
---     if Config.Garages[CurrentGarage].IsHouse then
---         HasDebts = HasHousingOverdueDebts(Config.Garages[CurrentGarage].IsHouse)
---     end
-    
---     if Config.Garages[CurrentGarage].IsGang then
---         local Adress = exports['fw-misc']:GetAdressByGang(Config.Garages[CurrentGarage].IsGang)
---         if Adress then
---             HasDebts = HasHousingOverdueDebts(Adress)
---         end
---     end
-
---     if HasDebts then
---         return FW.Functions.Notify("Geen toegang..", "error")
---     end
-
---     local Vehicles = FW.SendCallback("fw-vehicles:Server:GetGarageVehicles", CurrentGarage, IsGov and Data.Owner or false)
---     local MenuItems = {}
-
---     for k, v in pairs(Vehicles) do
---         local SharedVehicle = FW.Shared.HashVehicles[GetHashKey(v.vehicle)]
---         local MetaData = json.decode(v.metadata)
-
---         MenuItems[#MenuItems + 1] = {
---             Icon = 'car',
---             Title = SharedVehicle and SharedVehicle.Name or GetLabelText(GetDisplayNameFromVehicleModel(GetHashKey(v.vehicle))),
---             Desc = ("Plate: %s | %s"):format(v.plate, v.state == 'in' and 'Binnen' or 'Buiten'),
---             Data = { Event = 'fw-vehicles:Client:SpawnPreview', Type = 'Client', Vehicle = v },
---             SecondMenu = {
---                 {
---                     CloseMenu = true,
---                     Disabled = v.state ~= 'in',
---                     Title = 'Voertuig Meenemen',
---                     Data = {Event = "fw-vehicles:Client:SpawnVehicle", Type = "Client", Vehicle = v },
---                 },
---                 {
---                     Title = 'Voertuig Status',
---                     Desc = ('%s | Engine: %s%% | Body: %s%%'):format(v.state == 'In' and 'Binnen' or 'Buiten', math.ceil(MetaData.Engine / 10), math.ceil(MetaData.Body / 10)),
---                 }
---             },
---         }
---     end
-
-
-
---     FW.Functions.OpenMenu({
---         MainMenuItems = MenuItems,
---         ReturnEvent = { Event = "fw-vehicles:Client:DeletePreview", Type = "Client" },
---         CloseEvent = { Event = "fw-vehicles:Client:DeletePreview", Type = "Client" },
---     })
--- end)
-
-
-
-
 RegisterNetEvent("fw-vehicles:Client:OpenGarage")
 AddEventHandler("fw-vehicles:Client:OpenGarage", function(Data)
-    local IsGov = string.sub(CurrentGarage, 1, 4) == "gov_"
-    if IsGov and (FW.Functions.GetPlayerData().job.name == 'police' or FW.Functions.GetPlayerData().job.name == 'doc' or FW.Functions.GetPlayerData().job.name == 'ems') and not Data.Forced then
-        TriggerEvent("fw-police:Client:GarageMenu", CurrentGarage)
-        return
-    end
- 
     local HasDebts = false
     if Config.Garages[CurrentGarage].IsHouse then
         HasDebts = HasHousingOverdueDebts(Config.Garages[CurrentGarage].IsHouse)
@@ -255,7 +154,10 @@ AddEventHandler("fw-vehicles:Client:OpenGarage", function(Data)
         return OpenImpound(Config.Garages[CurrentGarage].Name)
     end
 
-    local Vehicles = FW.SendCallback("fw-vehicles:Server:GetGarageVehicles", CurrentGarage, IsGov and Data.Owner or false)
+    -- Gov garages (PD/EMS/DOC): personal + shared fleet in one list, split by the UI tabs
+    local Vehicles = Config.Garages[CurrentGarage].Owner
+        and FW.SendCallback("fw-vehicles:Server:GetGovGarageVehicles", CurrentGarage)
+        or FW.SendCallback("fw-vehicles:Server:GetGarageVehicles", CurrentGarage, false)
     GarageMode = 'garage'
 
     local Payload = {}
@@ -276,6 +178,15 @@ AddEventHandler("fw-vehicles:Client:OpenGarage", function(Data)
 end)
 
 
+-- ModArchCover = department livery on gov vehicles
+local CallsignToDepartment = { ["2"] = "SASP", ["3"] = "BCSO", ["4"] = "LSPD", ["5"] = "SAPR", ["6"] = "UPD", ["7"] = "DOC" }
+
+local function GetVehicleDepartment(v)
+    if not IsGovGarage and string.sub(v.citizenid or "", 1, 4) ~= "gov_" then return nil end
+    local Mods = type(v.mods) == 'string' and json.decode(v.mods) or v.mods
+    return Mods and CallsignToDepartment[tostring(Mods.ModArchCover)]
+end
+
 function BuildVehiclePayload(v)
     local Hash = GetHashKey(v.vehicle)
     local SharedVehicle = FW.Shared.HashVehicles[Hash]
@@ -289,10 +200,13 @@ function BuildVehiclePayload(v)
         State = 'Impounded'
     end
 
+    local Name = SharedVehicle and SharedVehicle.Name or GetLabelText(GetDisplayNameFromVehicleModel(Hash))
+    local Department = GetVehicleDepartment(v)
+
     return {
         Plate = v.plate,
         Model = v.vehicle,
-        Name = SharedVehicle and SharedVehicle.Name or GetLabelText(GetDisplayNameFromVehicleModel(Hash)),
+        Name = Department and (Name .. " " .. Department) or Name,
         State = State,
         -- Owned by you = Personal, anything else in this garage (house / gang / gov) = Shared
         Type = v.citizenid == Cid and 'Personal' or 'Shared',
