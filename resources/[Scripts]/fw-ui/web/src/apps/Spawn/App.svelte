@@ -6,7 +6,7 @@
     import { OnEvent, SendEvent as _SendEvent } from "../../utils/Utils";
     const SendEvent = (Event, Parameters) => _SendEvent(Event, Parameters, null, "fw-characters");
 
-    // Same projection as the dispatch map (dispatchmap.png).
+    // Same projection as the dispatch map; spawnmap.jpg is fitted onto its 1024 grid.
     const CRS = L.extend({}, L.CRS.Simple, {
         projection: L.Projection.LonLat,
         scale: (Zoom) => Math.pow(2, Zoom),
@@ -39,9 +39,9 @@
 
     const InitMap = () => {
         Map = L.map(MapEl, { crs: CRS, minZoom: 2, maxZoom: 6, zoomSnap: 0.25, zoomControl: false, doubleClickZoom: false, attributionControl: false });
-        const Bounds = L.latLngBounds(Map.unproject([0, 1024], 2), Map.unproject([1024, 0], 2));
-        L.imageOverlay("./images/dispatchmap.png", Bounds).addTo(Map);
-        Map.setMaxBounds(Bounds.pad(0.1)).fitBounds(Bounds);
+        const Bounds = L.latLngBounds(Map.unproject([47.9, 1352.2], 2), Map.unproject([942.2, -284.4], 2));
+        L.imageOverlay("./images/spawnmap.jpg", Bounds).addTo(Map);
+        Map.setMaxBounds(Bounds).fitBounds(Bounds);
     };
 
     const Pick = (i, Pan) => {
@@ -106,7 +106,7 @@
     .spawn {
         position: absolute;
         inset: 0;
-        background: radial-gradient(ellipse at center, #1a1d22, #07080a);
+        background: #20242f;
         color: white;
         font-family: 'Barlow Semi Condensed', sans-serif;
         font-style: italic;
