@@ -128,6 +128,21 @@ end)
 
 local GovOwners = { police = 'gov_pd', ems = 'gov_ems', doc = 'gov_doc' }
 
+-- Gov garage: your personal vehicles + the shared fleet parked here
+FW.Functions.CreateCallback("fw-vehicles:Server:GetGovGarageVehicles", function(Source, Cb, Garage)
+    local Player = FW.Functions.GetPlayer(Source)
+    local GarageData = Config.Garages[Garage]
+    if Player == nil or not GarageData or not GarageData.Owner or not GovOwners[Player.PlayerData.job.name] then
+        return Cb({})
+    end
+
+    Cb(exports['ghmattimysql']:executeSync("SELECT * FROM `player_vehicles` WHERE `garage` = @Garage AND (`citizenid` = @Cid OR `citizenid` = @Owner)", {
+        ['@Garage'] = Garage,
+        ['@Cid'] = Player.PlayerData.citizenid,
+        ['@Owner'] = GarageData.Owner,
+    }))
+end)
+
 FW.Functions.CreateCallback("fw-vehicles:Server:GetDepotVehicles", function(Source, Cb, Garage)
     local Player = FW.Functions.GetPlayer(Source)
     if Player == nil then return end
