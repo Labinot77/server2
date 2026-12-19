@@ -50,8 +50,6 @@ AddEventHandler("fw-charachters:Client:OpenSpawn", function(PlayerData)
     SetCamActive(SpawnCam, true)
     RenderScriptCams(true, false, 0, true, true)
 
-    DoScreenFadeIn(250)
-
     exports['fw-ui']:SetUIFocus(true, true)
 
     -- Get the spawn options
@@ -116,6 +114,9 @@ AddEventHandler("fw-charachters:Client:OpenSpawn", function(PlayerData)
     exports['fw-ui']:SendUIMessage("Spawn", "SetupSpawns", {
         Spawns = SpawnLocations,
     })
+
+    Citizen.Wait(300) -- let the map paint before the screen fades in
+    DoScreenFadeIn(250)
 end)
 
 RegisterNUICallback('Spawn/SelectSpawn', function(Data, Cb)

@@ -40,7 +40,7 @@
     const InitMap = () => {
         Map = L.map(MapEl, { crs: CRS, minZoom: 2, maxZoom: 6, zoomSnap: 0.25, zoomControl: false, doubleClickZoom: false, attributionControl: false });
         const Bounds = L.latLngBounds(Map.unproject([47.9, 1352.2], 2), Map.unproject([942.2, -284.4], 2));
-        L.imageOverlay("./images/spawnmap.jpg", Bounds).addTo(Map);
+        L.imageOverlay("./images/spawnmap.png", Bounds).addTo(Map);
         Map.setMaxBounds(Bounds).fitBounds(Bounds);
     };
 
