@@ -4,24 +4,25 @@ local M = C.Minigame
 local TICK = 360.0 / M.Ticks
 local Props, Open, Dials = {}, {}, {} -- Props[Id] = { Body, Door, Dial, Stand, Cash, Loaded, Ready }, Open[Id] = { [Slot] = true }, Dials[Id] = { Dir, Angle, Hold, Slow }
 local Busy, CurrentId, TestMode = false, nil, false
+-- IsLaw, LoadDict and CreateProp are also used by cl_stores.lua
 local LawJobs = { police = true, storesecurity = true }
 
-local function IsLaw()
+function IsLaw()
     local Job = FW.Functions.GetPlayerData().job
     return Job and LawJobs[Job.name] and Job.onduty
 end
 
-local function LoadDict(Dict)
+function LoadDict(Dict)
     RequestAnimDict(Dict)
     while not HasAnimDictLoaded(Dict) do Wait(10) end
 end
 
-local function CreateProp(Model, Coords, Heading)
+function CreateProp(Model, Coords, Heading)
     local Hash = GetHashKey(Model)
     RequestModel(Hash)
     local Timeout = GetGameTimer() + 5000
     while not HasModelLoaded(Hash) do
-        if GetGameTimer() > Timeout then return print(("[fw-heists] Safe model %s did not load"):format(Model)) end
+        if GetGameTimer() > Timeout then return print(("[fw-heists] Model %s did not load"):format(Model)) end
         Wait(10)
     end
     local Obj = CreateObjectNoOffset(Hash, Coords.x, Coords.y, Coords.z, false, false, false)
