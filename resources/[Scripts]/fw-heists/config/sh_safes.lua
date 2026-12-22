@@ -16,6 +16,7 @@ Config.StoreSafe = {
         Travel = { 30, 95 },      -- clicks to the next number
         Tolerance = 1,            -- clicks you may be off
         Speed = { 50.0, 200.0 },  -- degrees per second, from tapping to holding
+        SlowSpeed = 15.0,         -- degrees per second with SHIFT held
         RampTime = 1.5,           -- seconds of holding to reach full speed
         MaxMistakes = 3,
         TimeLimit = 90000,        -- ms

@@ -2,8 +2,8 @@
 local C = Config.StoreSafe
 local M = C.Minigame
 local TICK = 360.0 / M.Ticks
-local Props, Open, Dials = {}, {}, {} -- Props[Id] = { Body, Door, Dial, Stand, Cash, Loaded, Ready }, Open[Id] = { [Slot] = true }, Dials[Id] = { Dir, Angle, Hold }
-local Busy, CurrentId = false, nil
+local Props, Open, Dials = {}, {}, {} -- Props[Id] = { Body, Door, Dial, Stand, Cash, Loaded, Ready }, Open[Id] = { [Slot] = true }, Dials[Id] = { Dir, Angle, Hold, Slow }
+local Busy, CurrentId, TestMode = false, nil, false
 local LawJobs = { police = true, storesecurity = true }
 
 local function IsLaw()
@@ -40,7 +40,8 @@ end
 local function StepDial(D)
     local Dt = GetFrameTime()
     D.Hold = math.min(D.Hold + Dt, M.RampTime)
-    D.Angle = D.Angle + D.Dir * (M.Speed[1] + (M.Speed[2] - M.Speed[1]) * D.Hold / M.RampTime) * Dt
+    local Speed = D.Slow and M.SlowSpeed or M.Speed[1] + (M.Speed[2] - M.Speed[1]) * D.Hold / M.RampTime
+    D.Angle = D.Angle + D.Dir * Speed * Dt
 end
 
 -- Cash
@@ -96,85 +97,118 @@ local function CreateDialCam(Safe)
     return Cam
 end
 
+-- Clicks count up when turning right, the painted numbers count down
+local function DialNumber(Tick) return -Tick % M.Ticks end
+
 -- Turn the dial until a pin clicks, then confirm. Only clicks when passed in the lock's own direction.
 local function CrackMinigame(Id)
     local P, Ped, Dict = Props[Id], PlayerPedId(), C.Player.Dict
-    local D = { Dir = 0, Angle = 0.0, Hold = 0.0 }
-    local Lock, Mistakes, Tick, Target, Anim, Hot = 1, 0, 0, nil, nil, nil
+    local D = { Dir = 0, Angle = 0.0, Hold = 0.0, Slow = false }
+    local Lock, Mistakes, Tick, Anim, Shown = 1, 0, 0, nil, nil
+    local Targets, Numbers, Unsent, LastSend, ScrollEnds = {}, {}, false, 0, 0
     local Ends = GetGameTimer() + M.TimeLimit
+
+    local function LockDir(L) return L % 2 == 1 and 1 or -1 end
+    for L = 1, M.Locks do
+        Targets[L] = (Targets[L - 1] or 0) + LockDir(L) * math.random(M.Travel[1], M.Travel[2])
+        Numbers[L] = ("%d %s"):format(DialNumber(Targets[L]), LockDir(L) == 1 and "right" or "left")
+    end
+    Numbers = table.concat(Numbers, " / ")
+    if TestMode then print("[safetest] " .. Numbers) end
 
     local function Play(Name, Flag)
         if Anim == Name then return end
         Anim = Name
         TaskPlayAnim(Ped, Dict, Name, 3.0, 3.0, -1, Flag or 1, 0.0, false, false, false)
     end
-    local function LockDir() return Lock % 2 == 1 and 1 or -1 end
-    local function NextTarget() Target = Tick + LockDir() * math.random(M.Travel[1], M.Travel[2]) end
-    local function Offset(T) -- clicks from T to the target, the short way round
-        return (T - Target + M.Ticks // 2) % M.Ticks - M.Ticks // 2
+    local function Offset(T) -- clicks from T to the pin, the short way round
+        return (T - Targets[Lock] + M.Ticks // 2) % M.Ticks - M.Ticks // 2
+    end
+    local function SendDial()
+        Unsent, LastSend = false, GetGameTimer()
+        FW.TriggerServer("fw-heists:Server:Safe:Dial", Id, D.Dir, D.Angle, D.Slow)
     end
     local function ShowHints()
-        SendNUIMessage({ action = 'hints', hints = { { key = LockDir() == 1 and 'D' or 'A', label = LockDir() == 1 and 'Turn right' or 'Turn left' }, { key = 'E', label = 'Set pin' }, { key = 'X', label = 'Stop' } } })
+        local Right = LockDir(Lock) == 1
+        exports['fw-ui']:ShowKeyHints({
+            { Right and 'D' or 'A', Right and 'Turn right' or 'Turn left' },
+            { { 'SHIFT', '+', Right and 'D' or 'A' }, 'Turn slowly' },
+            { 'SCROLL', 'One click' },
+            { 'E', 'Set pin' },
+            { 'X', 'Stop' },
+        })
     end
-    local function ShowLocks(IsHot)
-        Hot = IsHot
-        SendNUIMessage({ action = 'locks', done = Lock - 1, total = M.Locks, hot = IsHot })
+    local function ShowLocks(Hot)
+        local Debug = TestMode and ("%s | dial %d"):format(Numbers, DialNumber(Tick)) or nil
+        local State = ("%d%s%s"):format(Lock, Hot, Debug)
+        if State == Shown then return end
+        Shown = State
+        SendNUIMessage({ action = 'locks', done = Lock - 1, total = M.Locks, hot = Hot, debug = Debug })
     end
 
-    NextTarget()
     ShowHints()
-    ShowLocks(false)
 
     while Lock <= M.Locks and Mistakes < M.MaxMistakes do
         Wait(0)
         DisableAllControlActions(0)
         EnableControlAction(0, 249, true) -- push to talk
-        if CurrentId ~= Id or Props[Id] ~= P or GetGameTimer() > Ends or IsEntityDead(Ped) or IsPedRagdoll(Ped) or IsDisabledControlJustPressed(0, 73) then break end
+        local Time = GetGameTimer()
+        if CurrentId ~= Id or Props[Id] ~= P or Time > Ends or IsEntityDead(Ped) or IsPedRagdoll(Ped) or IsDisabledControlJustPressed(0, 73) then break end
 
         local Dir = (IsDisabledControlPressed(0, 35) and 1 or 0) - (IsDisabledControlPressed(0, 34) and 1 or 0)
-        if Dir ~= D.Dir then
-            D.Dir, D.Hold = Dir, 0.0
-            FW.TriggerServer("fw-heists:Server:Safe:Dial", Id, Dir, D.Angle)
+        local Slow = IsDisabledControlPressed(0, 21)
+        if Dir ~= D.Dir or (Dir ~= 0 and Slow ~= D.Slow) then
+            D.Dir, D.Slow, D.Hold = Dir, Slow, 0.0
+            SendDial()
         end
-        Play(Dir == 1 and 'dial_turn_clock_normal' or Dir == -1 and 'dial_turn_anti_normal' or 'idle_base')
 
+        local Turned = Dir
         if Dir ~= 0 then
             StepDial(D)
+        else
+            Turned = (IsDisabledControlJustPressed(0, 241) and 1 or 0) - (IsDisabledControlJustPressed(0, 242) and 1 or 0)
+            if Turned ~= 0 then
+                D.Angle, Unsent, ScrollEnds = (Tick + Turned) * TICK, true, Time + 300
+            end
+        end
+        if Unsent and Time - LastSend > 100 then SendDial() end
+
+        if Turned ~= 0 then
+            Play(Turned == 1 and 'dial_turn_clock_normal' or 'dial_turn_anti_normal')
             SetDial(P, D.Angle)
             local Now = math.floor(D.Angle / TICK + 0.5)
             if Now ~= Tick then
                 PlaySoundFrontend(-1, "TUMBLER_TURN", "SAFE_CRACK_SOUNDSET", true)
                 -- Every click passed this frame counts, so a slow frame can't skip the pin
-                for T = Tick + Dir, Now, Dir do
-                    if Dir == LockDir() and Offset(T) == 0 then PlaySoundFrontend(-1, "TUMBLER_PIN_FALL", "SAFE_CRACK_SOUNDSET", true) end
+                for T = Tick + Turned, Now, Turned do
+                    if Turned == LockDir(Lock) and Offset(T) == 0 then PlaySoundFrontend(-1, "TUMBLER_PIN_FALL", "SAFE_CRACK_SOUNDSET", true) end
                 end
                 Tick = Now
             end
+        elseif Time > ScrollEnds then
+            Play('idle_base')
         end
 
         local OnPin = math.abs(Offset(Tick)) <= M.Tolerance
-        if OnPin ~= Hot then ShowLocks(OnPin) end
+        ShowLocks(OnPin)
 
         if IsDisabledControlJustPressed(0, 38) then
-            if D.Dir ~= 0 then
-                D.Dir, D.Hold = 0, 0.0
-                FW.TriggerServer("fw-heists:Server:Safe:Dial", Id, 0, D.Angle)
-            end
+            D.Dir, D.Hold = 0, 0.0
+            SendDial()
             if OnPin then
                 PlaySoundFrontend(-1, "TUMBLER_RESET", "SAFE_CRACK_SOUNDSET", true)
                 Lock = Lock + 1
+                if Lock <= M.Locks then ShowHints() end
             else
                 Mistakes = Mistakes + 1
                 PlaySoundFrontend(-1, "ERROR", "HUD_FRONTEND_DEFAULT_SOUNDSET", true)
                 Play('dial_turn_fail_2', 0)
                 Wait(1200)
             end
-            if Lock <= M.Locks then NextTarget() ShowHints() ShowLocks(false) end
         end
     end
 
-    if Lock > M.Locks then ShowLocks(false) end
-    SendNUIMessage({ action = 'hints' })
+    exports['fw-ui']:HideKeyHints()
     return Lock > M.Locks
 end
 
@@ -343,15 +377,15 @@ end)
 
 -- Sync
 
-RegisterNetEvent("fw-heists:Client:Safe:Dial", function(Id, Robber, Dir, Angle)
+RegisterNetEvent("fw-heists:Client:Safe:Dial", function(Id, Robber, Dir, Angle, Slow)
     if Robber == GetPlayerServerId(PlayerId()) or not (Props[Id] and Props[Id].Loaded) then return end
     local D = Dials[Id]
     if D then
-        D.Dir, D.Angle, D.Hold = Dir, Angle, 0.0
+        D.Dir, D.Angle, D.Hold, D.Slow = Dir, Angle, 0.0, Slow
         return
     end
 
-    D = { Dir = Dir, Angle = Angle, Hold = 0.0 }
+    D = { Dir = Dir, Angle = Angle, Hold = 0.0, Slow = Slow }
     Dials[Id] = D
     while Dials[Id] == D and Props[Id] do
         if D.Dir ~= 0 then StepDial(D) end
@@ -389,6 +423,11 @@ RegisterNetEvent("fw-heists:Client:Safe:Close", function(Id)
     SetDial(P, 0.0)
 end)
 
+RegisterNetEvent("fw-heists:Client:Safe:Test", function()
+    TestMode = not TestMode
+    FW.Functions.Notify(TestMode and "Safe numbers on: crack a safe to see them" or "Safe numbers off", "success")
+end)
+
 local function Sync()
     for _, S in ipairs(FW.SendCallback("fw-heists:Server:Safe:GetState") or {}) do
         Open[S.Id] = {}
@@ -409,6 +448,7 @@ AddEventHandler("onResourceStop", function(Resource)
     for Id in pairs(Props) do Despawn(Id) end
     if not CurrentId then return end
     exports.interact:Disable(false)
+    exports['fw-ui']:HideKeyHints()
     RenderScriptCams(false, false, 0, true, true)
     FreezeEntityPosition(PlayerPedId(), false)
 end)

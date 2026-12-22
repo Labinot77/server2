@@ -56,10 +56,10 @@ FW.Functions.CreateCallback("fw-heists:Server:Safe:Start", function(Source, Cb, 
 end)
 
 -- Dial direction changes, so everyone nearby sees it turn
-FW.RegisterServer("fw-heists:Server:Safe:Dial", function(Source, Id, Dir, Angle)
+FW.RegisterServer("fw-heists:Server:Safe:Dial", function(Source, Id, Dir, Angle, Slow)
     local S = Safes[Id]
     if not S or S.Owner ~= Source or S.Stage ~= 'cracking' or type(Dir) ~= 'number' or type(Angle) ~= 'number' then return end
-    TriggerClientEvent("fw-heists:Client:Safe:Dial", -1, Id, Source, Dir, Angle)
+    TriggerClientEvent("fw-heists:Client:Safe:Dial", -1, Id, Source, Dir, Angle, Slow == true)
 end)
 
 FW.RegisterServer("fw-heists:Server:Safe:Cancel", function(Source, Id)
@@ -112,3 +112,8 @@ AddEventHandler("playerDropped", function()
         if S.Owner == Source and S.Stage == 'cracking' then Cancel(Id) end
     end
 end)
+
+-- Shows the numbers while you crack a safe
+FW.Commands.Add('safetest', 'Toggle showing the store safe numbers', {}, false, function(Source)
+    TriggerClientEvent("fw-heists:Client:Safe:Test", Source)
+end, 'admin')
