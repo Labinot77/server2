@@ -85,7 +85,7 @@
     .groups { height: calc(100% - 3vh); box-sizing: border-box; padding: 2.5vh 3vh; display: flex; flex-direction: column; }
 
     .empty { margin: auto; max-width: 40vh; display: flex; flex-direction: column; align-items: center; gap: 1.2vh; text-align: center; }
-    .empty > i { font-size: 5vh; margin-bottom: 1vh; background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .empty > i { font-size: 5vh; margin-bottom: 1vh; color: var(--accent); }
 
     .head { display: flex; align-items: center; justify-content: space-between; }
 
@@ -106,8 +106,8 @@
         font-family: var(--font);
         font-weight: 700;
         font-size: 1.6vh;
-        color: rgba(0, 0, 0, .6);
-        background: var(--gradient);
+        color: var(--ink);
+        background: var(--accent);
     }
 
     .crown { color: #f5c542; font-size: 1.4vh; }

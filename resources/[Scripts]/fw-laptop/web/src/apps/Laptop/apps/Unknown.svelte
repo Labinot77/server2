@@ -1,49 +1,12 @@
 <script>
     import TextField from "../../../components/TextField/TextField.svelte";
     import Button from "../../../components/Button/Button.svelte";
-    import { CurrentApps, PlayerData } from "../../../stores";
+    import { PlayerData } from "../../../stores";
     import AppContainer from "./components/AppContainer.svelte";
     import ModalContainer from "./components/ModalContainer.svelte";
     import { onMount } from "svelte";
     import { ExtractImageUrls, GetLongTimeLabel, GetTimeLabel, OnEvent, SendEvent } from "../../../utils/Utils";
     import ImageContainer from "./components/ImageContainer.svelte";
-
-    // Basic Application Functions
-    const CloseApp = () => {
-        CurrentApps.set($CurrentApps.filter(Val => Val.Id != "Unknown"));
-        if ($CurrentApps.length > 0) FocusedApp.set($CurrentApps[$CurrentApps.length - 1].Id);
-    };
-
-    let innerWidth = 0
-    let innerHeight = 0
-    
-    let DraggingApp = false;
-    let Left = 0;
-    let Top = 0;
-
-    // center shit dud
-    onMount(() => {
-        Left = innerWidth * 0.0843749999;
-        Top = innerHeight * 0.0851851852;
-    })
-
-	const onMouseDown = () => {
-		DraggingApp = true;
-	}
-	
-	const onMouseMove = e => {
-		if (!DraggingApp) return;
-
-        Left += e.movementX;
-        Top += e.movementY;
-
-        if (Left < 0) Left = 0;
-        if (Top < 0) Top = 0;
-	}
-	
-	const onMouseUp = () => {
-		DraggingApp = false;
-	}
 
     // In-app Functions
     let CurrentTab = "Info";
@@ -90,8 +53,6 @@
     })
 </script>
 
-<svelte:window bind:innerWidth bind:innerHeight />
-
 <!-- Would rather have the modals in another file, but fuck it, its just one modal here. -->
 {#if AddingMember}
     <ModalContainer>
@@ -107,13 +68,12 @@
     </ModalContainer>
 {/if}
 
-<AppContainer class="app-unknown-container" AppId="Unknown" style="left: {Left}px; top: {Top}px;" HideTopbar={true}>
-    <div class="app-topbar" on:mousedown={onMouseDown} on:mouseup={onMouseUp} on:mouseleave={onMouseUp} on:mousemove={onMouseMove}>
-        <div on:keyup on:click={() => { CurrentTab = "Info" }} class="app-topbar-item {CurrentTab == "Info" ? "active" : ""}"><p>Group Info</p></div>
-        <div on:keyup on:click={() => { CurrentTab = "Progression" }} class="app-topbar-item {CurrentTab == "Progression" ? "active" : ""}"><p>Progression</p></div>
-        <div on:keyup on:click={() => { CurrentTab = "Members" }} class="app-topbar-item {CurrentTab == "Members" ? "active" : ""}"><p>Members</p></div>
-        <div on:keyup on:click={() => { CurrentTab = "Chat"; FetchGangMessages() }} class="app-topbar-item {CurrentTab == "Chat" ? "active" : ""}"><p>Chat</p></div>
-        <div on:keyup on:click={CloseApp} class="app-topbar-item"><i class="fas fa-times"></i></div>
+<AppContainer class="app-unknown-container" AppId="Unknown" App="Unknown">
+    <div class="app-tabs">
+        <div on:keyup on:click={() => { CurrentTab = "Info" }} class="app-tab {CurrentTab == "Info" ? "active" : ""}"><p>Group Info</p></div>
+        <div on:keyup on:click={() => { CurrentTab = "Progression" }} class="app-tab {CurrentTab == "Progression" ? "active" : ""}"><p>Progression</p></div>
+        <div on:keyup on:click={() => { CurrentTab = "Members" }} class="app-tab {CurrentTab == "Members" ? "active" : ""}"><p>Members</p></div>
+        <div on:keyup on:click={() => { CurrentTab = "Chat"; FetchGangMessages() }} class="app-tab {CurrentTab == "Chat" ? "active" : ""}"><p>Chat</p></div>
     </div>
 
     <div class="app-container">
@@ -280,15 +240,14 @@
         background-color: #0b0d11 !important;
     }
 
-    .app-topbar {
+    .app-tabs {
         display: flex;
         height: 6.5vh;
         width: 100%;
         border-bottom: 0.1vh solid rgba(255, 255, 255, 0.5);
-        cursor: grab;
     }
 
-    .app-topbar > .app-topbar-item {
+    .app-tabs > .app-tab {
         height: 100%;
         line-height: 6.5vh;
         
@@ -302,17 +261,13 @@
         cursor: pointer;
     }
 
-    .app-topbar > .app-topbar-item.active {
+    .app-tabs > .app-tab.active {
         color: rgb(216, 255, 245);
         text-shadow: 0 0 .9vh rgb(0, 255, 187);
     }
 
-    .app-topbar > .app-topbar-item:last-of-type {
-        margin-left: auto;
-    }
-
     .app-container {
-        margin: 6vh auto 0 auto;
+        margin: 4vh auto 0 auto;
 
         width: 80%;
         height: 70%;

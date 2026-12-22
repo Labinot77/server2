@@ -11,23 +11,18 @@
     };
 </script>
 
-<Panel Icon="cog" Title="Settings" Description="Personalize your tablet.">
+<Panel Icon="cog" Title="Settings" Description="Personalize your laptop.">
     <label class="field">
-        <span class="t-text">Tablet Wallpaper</span>
-        <input class="t-input" placeholder="Enter image url..." bind:value={$LaptopPreferences.background}/>
+        <span class="t-text">Wallpaper</span>
+        <input class="t-input" placeholder="Enter image url, empty = default" bind:value={$LaptopPreferences.background}/>
     </label>
 
     <span class="t-text">Presets</span>
     <div class="presets">
         {#each PresetBackgrounds as Url}
-            <div on:keyup on:click={() => $LaptopPreferences.background = Url} class="preset" class:active={$LaptopPreferences.background == Url} style="background-image: url({Url || './images/wallpapers/default.png'})"></div>
+            <div on:keyup on:click={() => $LaptopPreferences.background = Url} class="preset" class:active={$LaptopPreferences.background == Url} style="{Url ? `background-image: url(${Url})` : 'background: var(--desktop)'}"></div>
         {/each}
     </div>
-
-    <label class="toggle t-text">
-        <input type="checkbox" bind:checked={$LaptopPreferences.whiteFont}/>
-        White icon labels
-    </label>
 
     <button slot="footer" class="t-btn" on:click={SavePreferences}>Save Changes</button>
 </Panel>
@@ -39,16 +34,13 @@
 
     .preset {
         aspect-ratio: 16 / 9;
-        border-radius: .37vh;
+        border-radius: .8vh;
         background-size: cover;
         background-position: center;
-        border: .19vh solid rgba(255, 255, 255, .12);
+        border: .25vh solid var(--line);
         cursor: pointer;
         transition: border-color .15s;
     }
 
-    .preset:hover, .preset.active { border-color: var(--accent); }
-
-    .toggle { display: flex; align-items: center; gap: .8vh; cursor: pointer; }
-    .toggle input { accent-color: var(--accent); width: 1.4vh; height: 1.4vh; }
+    .preset:hover, .preset.active { border-color: #1f6fe0; }
 </style>

@@ -305,8 +305,7 @@ end
 -- Events
 RegisterNetEvent("fw-housing:Client:LockProperty")
 AddEventHandler("fw-housing:Client:LockProperty", function(HouseId, IsDetcord)
-    local House = CurrentHouse
-    if House == nil then House = Config.Houses[HouseId] end
+    local House = Config.Houses[HouseId] or CurrentHouse
 
     if House == nil then return end
     if House.Locked and not IsDetcord and not HasKeyToCurrent() and not HasKeyToHouseId(House.Id) then return end

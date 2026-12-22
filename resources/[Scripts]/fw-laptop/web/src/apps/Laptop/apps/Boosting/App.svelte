@@ -163,10 +163,6 @@
         background-color: #1a1922 !important;
     }
 
-    :global(.app-boosting-container > .app-topbar) {
-        background-color: #22212a !important;
-    }
-
     .app-container {
         margin: 0 auto;
         margin-top: 4vh;

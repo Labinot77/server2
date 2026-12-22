@@ -3,9 +3,6 @@ import { writable } from "svelte/store";
 // Global
 export const Brand = writable('Android') // Android | iOS
 export const HasVpn = writable(false); // false | true
-export const HasRacingUsb = writable(true); // false | true
-export const HasPDRacingUsb = writable(false); // false | true
-export const RacingAlias = writable("");
 export const PlayerData = writable({
     Id: 0,
     Cid: '2001',

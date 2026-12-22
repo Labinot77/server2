@@ -34,7 +34,6 @@ Config.Webhooks = {
     ["yellowpages"] = "",
     ["conversations"] = "",
     ["debt"] = "",
-    ["wenmo"] = "",
     ["crypto"] = "",
     ["crypto-temp"] = "",
 

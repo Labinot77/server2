@@ -1,5 +1,5 @@
 export const PresetBackgrounds = [
-    "", // empty = default
+    "", // empty = the default desktop
     "https://i.imgur.com/YbLG5bG.png",
     "https://i.imgur.com/0k3qMUn.jpg",
     "https://i.imgur.com/uEUZoxk.png",
@@ -14,66 +14,61 @@ export const PresetBackgrounds = [
 ]
 
 // Requires = attachment grant needed to show the app (see Config.AttachmentGrants in config.lua).
-// Dock = shown in the bottom dock instead of the desktop. Icon = Font Awesome icon instead of Image.
+// Icon = Font Awesome icon, Color = dock tile. Same look as the apps on the fw-dui desktop.
 export const LaptopApps = [
-    {
-        Id: "Internet",
-        Label: "Browser",
-        Image: "internetexplorer.svg",
-        Dock: true, IgnoreType: true
-    },
-    {
-        Id: "Folder",
-        Label: "Explorer",
-        Image: "folder.png",
-        IsFake: true, Dock: true, IgnoreType: true
-    },
-    {
-        Id: "Trash",
-        Label: "Recycle",
-        Image: "trash.png",
-        IsFake: true, Dock: true, IgnoreType: true
-    },
-    {
-        Id: "Groups",
-        Label: "Groups",
-        Icon: "users",
-        Type: "Crime",
-    },
-    {
-        Id: "Racing",
-        Label: "Racing",
-        Icon: "flag-checkered",
-        Requires: "Racing", Type: "Crime",
-    },
-    {
-        Id: "Boosting",
-        Label: "Boosting",
-        Image: "boosting.svg",
-        Requires: "VPN", Type: "Crime",
-    },
-    // {
-    //     Id: "Bennys",
-    //     Label: "Bennys Parts",
-    //     Image: "bennys.svg",
-    //     Requires: "VPN", Type: "Crime",
-    // },
-    {
-        Id: "Unknown",
-        Label: "Unknown",
-        Image: "unknown.svg",
-        Requires: "VPN", Type: "Crime",
-    },
-    {
-        Id: "SecureGuard",
-        Label: "SecureGuard",
-        Image: "secureguard.png",
-        Type: "Vault",
-    },
-    {
-        Id: "Market",
-        Label: "Holle Bolle Market",
-        Image: "market.png",
-        Requires: "AdvancedVPN", Type: "Crime",
-    },
+    { Id: "Internet", Label: "Browser", Icon: "globe", Color: "linear-gradient(160deg, #6cb8ff, #1f6fe0)", IgnoreType: true },
+    { Id: "Property", Label: "Property", Icon: "home", Color: "linear-gradient(160deg, #7ee06a, #2f9e44)", Type: "Crime" },
+    { Id: "Groups", Label: "Groups", Icon: "users", Color: "linear-gradient(160deg, #3fd8e6, #1b9fb0)", Type: "Crime" },
+    { Id: "Racing", Label: "Racing", Icon: "flag-checkered", Color: "linear-gradient(160deg, #ff7a6b, #d12f2f)", Requires: "Racing", Type: "Crime" },
+    { Id: "Boosting", Label: "Boosting", Icon: "car", Color: "linear-gradient(160deg, #ffc24a, #f08a12)", Requires: "VPN", Type: "Crime" },
+    // { Id: "Bennys", Label: "Bennys Parts", Icon: "wrench", Color: "linear-gradient(160deg, #ffa53a, #f47a17)", Requires: "VPN", Type: "Crime" },
+    { Id: "Unknown", Label: "Unknown", Icon: "user-secret", Color: "linear-gradient(160deg, #4a4f5c, #15171c)", Requires: "VPN", Type: "Crime" },
+    { Id: "SecureGuard", Label: "SecureGuard", Icon: "shield-alt", Color: "linear-gradient(160deg, #6fcf97, #27734a)", Type: "Vault" },
+    { Id: "Market", Label: "Holle Bolle Market", Icon: "shopping-basket", Color: "linear-gradient(160deg, #a88bff, #6741d9)", Requires: "AdvancedVPN", Type: "Crime" },
 ];
+
+// Property app
+export const HouseCategoryIcons = {
+    housing: "home",
+    warehouse: "warehouse",
+    store: "store",
+    office: "building",
+}
+
+export const HouseClasses = [
+    "Low Tier", // Houses under 150k
+    "Mid Tier", // Houses under 250k
+    "High Tier", // Houses under 300k
+    "Top Tier", // Houses under 400k
+    "Extreme Tier", // Houses under 600k
+]
+
+// Interiors per class: [tier, label]
+export const HouseTiersLabels = [
+    [
+        [3, "General House"],
+        [6, "Trevors Camper"],
+        [9, "Lesters House"],
+        [13, "Tiny Storage"],
+        [14, "Liquor Storefront"],
+    ],
+    [
+        [1, "Basic House"],
+        [2, "Casual House"],
+        [11, "Garage"],
+        [16, "Farm Warehouse"],
+    ],
+    [
+        [12, "Warehouse"],
+    ],
+    [
+        [4, "Small Villa"],
+        [5, "Big Villa"],
+        [7, "Big Apartment"],
+        [8, "Big Apartment 2"],
+        [15, "Office"],
+    ],
+    [
+        [10, "La Fuenta Blanca"],
+    ]
+]

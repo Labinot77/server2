@@ -1,5 +1,5 @@
 <script>
-    import { HasVpn, HasPDRacingUsb, HasRacingUsb } from "./phone.stores";
+    import { HasVpn } from "./phone.stores";
 
     import Bank from "./Apps/Bank.svelte"
     import BankBusters from "./Apps/BankBusters.svelte"
@@ -14,19 +14,16 @@
     import Documents from "./Apps/Documents.svelte"
     import DOJ from "./Apps/DOJ.svelte"
     import Employment from "./Apps/Employment.svelte"
-    import Housing from "./Apps/Housing.svelte"
     import JobCenter from "./Apps/JobCenter.svelte"
     import Mails from "./Apps/Mails.svelte"
     import Messages from "./Apps/Messages.svelte"
     import MilkRoad from "./Apps/MilkRoad.svelte"
     import News from "./Apps/News.svelte"
     import Pinger from "./Apps/Pinger.svelte"
-    import Racing from "./Apps/Racing.svelte"
     import Settings from "./Apps/Settings.svelte"
     import TierUp from "./Apps/TierUp.svelte"
     import Twatter from "./Apps/Twatter.svelte"
     import Vehicles from "./Apps/Vehicles.svelte"
-    import Wenmo from "./Apps/Wenmo.svelte"
     import YellowPages from "./Apps/YellowPages.svelte"
 
     export let App = 'details';
@@ -52,12 +49,8 @@
     <Vehicles />
 {:else if App == 'debt'}
     <Debt />
-{:else if App == 'wenmo'}
-    <Wenmo />
 {:else if App == 'documents'}
     <Documents />
-{:else if App == 'housing'}
-    <Housing />
 {:else if App == 'crypto'}
     <Crypto />
 {:else if App == 'jobcenter'}
@@ -68,8 +61,6 @@
     <News NewsNetwork="weazelnews" />
 {:else if App == 'bin'}
     <News NewsNetwork="bin" />
-{:else if (App == 'racing' || App == 'time-trials') && ($HasRacingUsb || $HasPDRacingUsb)}
-    <Racing Type={App == "time-trials" ? "Gov" : "Crime"} />
 {:else if App == 'milkroad'}
     <MilkRoad />
 {:else if App == 'calculator'}

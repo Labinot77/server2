@@ -7,7 +7,7 @@ AddEventHandler('FW:Client:OnPlayerLoaded', function()
     SetGlobalData()
 
     if GetResourceKvpString("fw-laptop_preferences") == nil then
-        SetResourceKvp("fw-laptop_preferences", json.encode({ background = '', whiteFont = true }))
+        SetResourceKvp("fw-laptop_preferences", json.encode({ background = '' }))
     end
 end)
 
@@ -42,8 +42,10 @@ AddEventHandler("fw-laptop:Client:Open", function(Type, Slot)
         Time = (Time.Hour < 10 and "0" .. Time.Hour or Time.Hour) .. ":" .. (Time.Minute < 10 and "0" .. Time.Minute or Time.Minute),
         Preferences = json.decode(GetResourceKvpString("fw-laptop_preferences")),
         Type = Type,
+        RacingGov = Type ~= "Vault" and exports['fw-racing']:IsGovWithUsb() or false,
         PlayerData = {
-            Cid = PlayerData.citizenid
+            Cid = PlayerData.citizenid,
+            Phone = PlayerData.charinfo.phone,
         },
     })
 end)

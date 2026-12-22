@@ -41,8 +41,8 @@
 <style>
     .toasts {
         position: absolute;
-        right: 2.78vh;
-        bottom: 12.5vh;
+        right: 1vh;
+        top: calc(var(--menubar) + 1vh);
         z-index: 1000;
         display: flex;
         flex-direction: column;
@@ -55,11 +55,18 @@
         display: flex;
         gap: 1.2vh;
         padding: 1.2vh;
-        border-radius: .46vh;
-        background: radial-gradient(116.96% 90.47% at 50.42% 13.87%, rgba(255, 255, 255, .22) 0%, rgba(255, 255, 255, .055) 100%);
+        border-radius: 1vh;
+        background: var(--card);
     }
 
-    .toast { width: 27.78vh; backdrop-filter: blur(1.39vh); background-color: rgba(16, 23, 41, .6); }
+    .toast {
+        --text: #1d1f24;
+        --muted: #6b7280;
+        width: 32vh;
+        box-sizing: border-box;
+        background: #f5f7fa;
+        box-shadow: 0 1vh 3vh rgba(0, 0, 0, .3);
+    }
 
     .icon {
         display: flex;
@@ -68,15 +75,15 @@
         flex-shrink: 0;
         width: 3.7vh;
         height: 3.7vh;
-        border-radius: .74vh;
+        border-radius: 1vh;
         font-size: 1.5vh;
     }
 
     .icon img { width: 2.6vh; height: 2.6vh; object-fit: contain; }
 
     .text { min-width: 0; padding-right: 1.4vh; }
-    .title { font-family: var(--font); font-weight: 600; font-size: 1.48vh; color: #fff; margin-bottom: .28vh; }
+    .title { font-family: var(--font); font-weight: 600; font-size: 1.48vh; color: var(--text); margin-bottom: .28vh; }
 
-    .close { position: absolute; top: 1vh; right: 1vh; font-size: 1.2vh; color: rgba(255, 255, 255, .55); cursor: pointer; }
-    .close:hover { color: #fff; }
+    .close { position: absolute; top: 1vh; right: 1vh; font-size: 1.2vh; color: var(--muted); cursor: pointer; }
+    .close:hover { color: var(--text); }
 </style>

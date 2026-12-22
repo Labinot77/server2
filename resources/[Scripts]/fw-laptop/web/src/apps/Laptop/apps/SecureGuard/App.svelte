@@ -167,10 +167,6 @@
         background-color: #222426 !important;
     }
 
-    :global(.app-secureguard-container > .app-topbar) {
-        background-color: rgb(30, 32, 34) !important;
-    }
-
     p {
         width: 92%;
         left: 0;

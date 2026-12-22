@@ -274,7 +274,6 @@ function OpenPhone(IsPressed, IsBurner)
     exports['fw-ui']:SendUIMessage("Hud", "SetPhoneOpen", true)
     exports['fw-hud']:SetHudBlocked('vehicle')
     local HasVPN = exports['fw-laptop']:HasVPN() and PlayerData.job.name ~= 'police'
-    local HasRacingUsb, HasPDRacingUsb, RacingAlias = table.unpack(exports['fw-racing']:HasRacingUsb())
 
     local DisableMovement = exports['fw-hud']:GetPreferenceById('Phone.DisableMovement')
     SetNuiFocus(true, true)
@@ -347,9 +346,6 @@ function OpenPhone(IsPressed, IsBurner)
         Action = "OpenPhone",
         IsBurner = IsBurner,
         HasVPN = HasVPN,
-        HasRacingUsb = HasRacingUsb,
-        HasPDRacingUsb = HasPDRacingUsb,
-        RacingAlias = RacingAlias,
         Weather = exports['fw-sync']:GetCurrentWeather(),
         Time = {Time.Hour, Time.Minute},
         Location = GetLabelText(GetNameOfZone(Coords.x, Coords.y, Coords.z)),

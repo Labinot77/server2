@@ -288,22 +288,30 @@ FW.Functions.CreateCallback("fw-housing:Server:SellHouse", function(Source, Cb, 
     Cb(Result.affectedRows > 0)
 end)
 
-FW.Functions.CreateCallback("fw-housing:Server:PurchaseHouse", function(Source, Cb, HouseId)
+-- Listing (optional) = { DbId, Price } the buyer saw: a changed listing isn't sold.
+FW.Functions.CreateCallback("fw-housing:Server:PurchaseHouse", function(Source, Cb, HouseId, Listing)
     local Player = FW.Functions.GetPlayer(Source)
     if Player == nil then return end
 
     if not Config.Houses[HouseId] or Config.Houses[HouseId].Virtual then
-        return Cb({Success = false, Msg = "Ongeldig Huis" })
+        return Cb({Success = false, Msg = "This house no longer exists." })
     end
 
-    if not Config.Houses[HouseId].Selling then
-        return Cb({Success = false, Msg = "Huis staat niet te koop" })
+    if not Config.Houses[HouseId].Selling or Config.Houses[HouseId].Owned then
+        return Cb({Success = false, Msg = "This house is not for sale." })
     end
+
+    if Listing and (Listing.DbId ~= Config.Houses[HouseId].DbId or Listing.Price ~= Config.Houses[HouseId].Price) then
+        return Cb({Success = false, Msg = "This listing has changed, check it again." })
+    end
+
+    Config.Houses[HouseId].Selling = false -- reserved: the payment yields, nobody else can buy it meanwhile
 
     if exports['fw-financials']:RemoveMoneyFromAccount("1001", exports['fw-businesses']:GetBusinessAccount("Dynasty 8"), Player.PlayerData.charinfo.account, Config.Houses[HouseId].Price, 'PURCHASE', 'Huis gekocht: ' .. Config.Houses[HouseId].Adress) then
         Config.Houses[HouseId].Owned = true
         Config.Houses[HouseId].Owner = Player.PlayerData.citizenid
-        Config.Houses[HouseId].Selling = false
+        Config.Houses[HouseId].Keyholders = { Player.PlayerData.citizenid }
+        if Config.Houses[HouseId].Mlo then RefreshMloDoorAccess(HouseId) end -- the buyer's doors
         TriggerClientEvent("fw-housing:Client:SyncHouse", -1, HouseId, Config.Houses[HouseId])
         exports['fw-financials']:AddMoneyToAccount(Player.PlayerData.citizenid, Player.PlayerData.charinfo.account, exports['fw-businesses']:GetBusinessAccount("Dynasty 8"), Config.Houses[HouseId].Price * 0.25, 'PURCHASE', 'Huis gekocht: ' .. Config.Houses[HouseId].Adress)
 
@@ -326,9 +334,10 @@ FW.Functions.CreateCallback("fw-housing:Server:PurchaseHouse", function(Source, 
             Finalized = 1,
         })
 
-        Cb({Success = Result.affectedRows > 0, Msg = "Kon data niet opslaan.", House = Config.Houses[HouseId]})
+        Cb({Success = Result.affectedRows > 0, Msg = "Couldn't save the purchase.", House = Config.Houses[HouseId]})
     else
-        Cb({Success = false, Msg = "Niet Genoeg Balans" })
+        Config.Houses[HouseId].Selling = true
+        Cb({Success = false, Msg = "Not enough money in your bank account." })
     end
 end)
 

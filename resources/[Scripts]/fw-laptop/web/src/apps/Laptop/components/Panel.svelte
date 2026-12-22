@@ -6,7 +6,7 @@
     export let Description = "";
 </script>
 
-<div class="panel" transition:fly={{ x: 300, duration: 200 }}>
+<div class="panel" transition:fly={{ y: -20, duration: 150 }}>
     <div class="header">
         <i class="fas fa-{Icon}"></i>
         <div>
@@ -20,28 +20,36 @@
 </div>
 
 <style>
+    /* Light menu bar panel: the t-* classes inside it pick these colours up */
     .panel {
+        --text: #1d1f24;
+        --muted: #6b7280;
+        --line: rgba(29, 31, 36, .12);
+        --card: #fff;
+        --card-hover: #eef1f5;
+
         position: absolute;
         z-index: 200;
-        top: 2.78vh;
-        bottom: 11.5vh;
-        right: 2.78vh;
-        width: 29.6vh;
+        top: calc(var(--menubar) + 1vh);
+        right: 1vh;
+        width: 34vh;
+        max-height: 62vh;
+        box-sizing: border-box;
         display: flex;
         flex-direction: column;
-        padding: 1.67vh 1.2vh;
-        border-radius: .37vh;
-        border: .28vh solid rgba(16, 23, 41, .48);
-        background: var(--surface);
-        backdrop-filter: blur(1.39vh);
+        padding: 1.6vh;
+        border-radius: 1.2vh;
+        background: #f5f7fa;
+        box-shadow: 0 2vh 5vh rgba(0, 0, 0, .35);
     }
 
     .header { display: flex; gap: 1.2vh; align-items: flex-start; }
-    .header i { font-size: 1.85vh; color: #fff; margin-top: .2vh; }
-    .header .t-muted { margin-top: .46vh; }
+    .header i { font-size: 1.85vh; color: var(--text); margin-top: .3vh; }
+    .header .t-muted { margin-top: .3vh; }
 
     .body {
         flex: 1;
+        min-height: 0;
         display: flex;
         flex-direction: column;
         gap: .93vh;

@@ -12,32 +12,49 @@ body {
     background-color: transparent;
     overflow: hidden;
 }
-/* Tablet theme (glass + teal/blue accent). 1px of the 1080p design = 0.0926vh. */
 
+/* Laptop theme: the fw-dui desktop outside, its dark apps (fw-bennys html/laptop.html) inside. 1vh ~ 10.8px at 1080p.
+   A window can set its own --accent; Panel.svelte switches --text / --muted / --line / --card to light. */
 :root {
-    --font: Gilroy, Manrope, Roboto, sans-serif;
-    --accent: #00f8b9;
-    --gradient: linear-gradient(180deg, rgba(0, 248, 185, .54) 0%, #496cdf 100%);
-    --glass: radial-gradient(116.96% 90.47% at 50.42% 13.87%, rgba(255, 255, 255, .16) 0%, rgba(255, 255, 255, 0) 100%);
-    --glass-border: .28vh solid rgba(255, 255, 255, .16);
-    --surface: rgba(16, 23, 41, .88);
+    --font: "Segoe UI", Roboto, Arial, sans-serif;
+    --desktop: radial-gradient(ellipse at 25% 20%, #d3e7f5 0%, transparent 45%),
+               radial-gradient(ellipse at 70% 80%, #5d93c4 0%, transparent 55%),
+               linear-gradient(160deg, #a9cde8 0%, #78aad6 45%, #4f86bd 100%);
+    --accent: #3fd8e6;
+    --ink: #0b0d10;
+    --bg: #0d0f12;
+    --panel: #15181d;
+    --card: #1c2027;
+    --card-hover: #232832;
+    --line: rgba(255, 255, 255, .08);
+    --text: #fff;
+    --muted: #8d949d;
+    --ok: #5ee08a;
+    --warn: #f2c14e;
+    --bad: #ef5a5a;
 }
 
 .t-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .8vh;
     font-family: var(--font);
-    font-weight: 600;
-    font-size: 1.3vh;
-    padding: 1vh 1.4vh;
-    border: none;
-    border-radius: .28vh;
-    color: rgba(0, 0, 0, .55);
-    background: var(--gradient);
+    font-weight: 700;
+    font-size: 1.35vh;
+    line-height: 1.2;
+    padding: 1vh 1.5vh;
+    border: .1vh solid transparent;
+    border-radius: .7vh;
+    color: var(--ink);
+    background: var(--accent);
     cursor: pointer;
-    transition: color .15s ease-in, box-shadow .15s ease-in;
+    transition: background .12s ease, color .12s ease, filter .12s ease;
 }
-.t-btn:hover { color: #fff; box-shadow: 0 .37vh 1.85vh rgba(1, 178, 133, .6); }
-.t-btn.ghost { color: #fff; background: var(--glass); border: .19vh solid rgba(255, 255, 255, .16); }
-.t-btn.danger { color: #fff; background: linear-gradient(180deg, rgba(252, 99, 89, .75) 0%, #8e2a36 100%); }
+.t-btn:hover { filter: brightness(1.12); }
+.t-btn.ghost { color: var(--text); background: transparent; border-color: var(--line); }
+.t-btn.ghost:hover { background: var(--card-hover); filter: none; }
+.t-btn.danger { color: #fff; background: #c93c3c; }
 .t-btn:disabled { opacity: .4; pointer-events: none; }
 
 .t-input {
@@ -45,30 +62,27 @@ body {
     box-sizing: border-box;
     font-family: var(--font);
     font-size: 1.39vh;
-    color: #fff;
-    padding: 1.2vh;
-    border-radius: .28vh;
-    border: .19vh solid rgba(255, 255, 255, .16);
-    background: var(--glass);
+    color: var(--text);
+    padding: 1.1vh 1.2vh;
+    border-radius: .7vh;
+    border: .1vh solid var(--line);
+    background: var(--card);
     outline: none;
+    transition: border-color .12s ease;
 }
-.t-input::placeholder { color: rgba(255, 255, 255, .55); }
-.t-input:focus { border-color: rgba(0, 248, 185, .6); }
+.t-input::placeholder { color: var(--muted); }
+.t-input:focus { border-color: var(--accent); }
 
-.t-card {
-    border-radius: .46vh;
-    border: .19vh solid rgba(255, 255, 255, .12);
-    background: var(--glass);
-}
+.t-card { border-radius: .9vh; border: .1vh solid var(--line); background: var(--card); }
 
-.t-title { font-family: var(--font); font-weight: 600; font-size: 1.85vh; color: #fff; }
-.t-text { font-family: var(--font); font-size: 1.39vh; color: #fff; }
-.t-muted { font-family: var(--font); font-size: 1.3vh; color: rgba(255, 255, 255, .55); }
-.t-splitter { margin: 1.39vh 0; height: .19vh; background: radial-gradient(50% 50% at 50% 50%, rgba(255, 255, 255, .25) 0%, rgba(255, 255, 255, 0) 100%); }
-.t-badge { font-family: var(--font); font-size: 1.1vh; font-weight: 600; padding: .3vh .8vh; border-radius: 1vh; color: rgba(0, 0, 0, .6); background: var(--gradient); }
+.t-title { font-family: var(--font); font-weight: 700; font-size: 1.85vh; color: var(--text); }
+.t-text { font-family: var(--font); font-size: 1.39vh; color: var(--text); }
+.t-muted { font-family: var(--font); font-size: 1.3vh; color: var(--muted); }
+.t-splitter { flex: none; margin: 1.39vh 0; height: .1vh; background: var(--line); }
+.t-badge { font-family: var(--font); font-size: 1.15vh; font-weight: 700; padding: .3vh .9vh; border-radius: 1vh; color: var(--ink); background: var(--accent); }
 
-/* Dark app window body used by the tablet's own apps */
-.t-app { background: linear-gradient(160deg, #141b2d 0%, #0b0f19 100%) !important; color: #fff; }
+/* Dark app window body used by the laptop's own apps */
+.t-app { background: var(--bg) !important; color: var(--text); }
 .t-scroll { overflow-y: auto; }
-.t-scroll::-webkit-scrollbar { width: .4vh; }
-.t-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .16); border-radius: .4vh; }
+.t-scroll::-webkit-scrollbar { width: .5vh; }
+.t-scroll::-webkit-scrollbar-thumb { background: rgba(141, 148, 157, .45); border-radius: .5vh; }

@@ -198,10 +198,6 @@
         background-color: #101010 !important;
     }
 
-    :global(.app-market-container > .app-topbar) {
-        background-color: #212121 !important;
-    }
-
     .navbar-wrapper {
         position: absolute;
         top: 6vh;

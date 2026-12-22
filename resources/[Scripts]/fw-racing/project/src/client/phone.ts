@@ -163,5 +163,5 @@ onNet("fw-phone:Client:UpdateRacingTexts", (Data: {
     RaceId: number;
     Texts: RaceMessage[]
 }) => {
-    global.exports['fw-phone'].UpdateRacingChat(Data);
+    global.exports['fw-laptop'].UpdateRacingChat(Data);
 });

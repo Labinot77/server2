@@ -11,4 +11,6 @@ export const RacingUsb = writable(false); // { Alias, Foreign } of the USB in th
 export const OpenPanel = writable(false);
 export const FocusedApp = writable({});
 export const CurrentApps = writable([]);
-export const LaptopPreferences = writable({background: 'https://i.imgur.com/Ieoe8Kl.jpg', whiteFont: true})
+export const MinimizedApps = writable([]); // ids of open apps whose window is hidden
+export const RacingGov = writable(false); // on-duty police with a PD racing USB: the Racing app runs time trials
+export const LaptopPreferences = writable({ background: '' })

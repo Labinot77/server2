@@ -11,7 +11,7 @@
     import Input from "./Modals/Input.svelte";
     import Loader from "./Modals/Loader.svelte";
     import Success from "./Modals/Success.svelte";
-    import { HasVpn, HasRacingUsb, HasPDRacingUsb, RacingAlias, InputModal, JobManager, CurrentDocument, DocumentIsDrop, LoaderModal, PlayerData, SuccessModal, Brand, EmbedsEnabled, PhoneBackground, Settings } from "./phone.stores";
+    import { HasVpn, InputModal, JobManager, CurrentDocument, DocumentIsDrop, LoaderModal, PlayerData, SuccessModal, Brand, EmbedsEnabled, PhoneBackground, Settings } from "./phone.stores";
     import { ImageHoverData } from "../../stores";
 
     let PhoneVisible = IsEnvBrowser(); // Is A phone visible?
@@ -142,9 +142,6 @@
         Unfold = !Data.IsBurner && !!$Settings.Unfold;
         PhoneBackground.set($Settings.Background || DefaultBackground);
         HasVpn.set(Data.HasVPN);
-        HasRacingUsb.set(Data.HasRacingUsb);
-        HasPDRacingUsb.set(Data.HasPDRacingUsb);
-        RacingAlias.set(Data.RacingAlias);
         CurrentTime = Data.Time;
 
         IsNearNetwork = Data.IsNearNetwork;
@@ -180,7 +177,7 @@
     });
 
     $: Shop = CarShops[CurrentNetwork];
-    $: State = { HasVpn: $HasVpn, HasRacingUsb: $HasRacingUsb, HasPDRacingUsb: $HasPDRacingUsb, Network: CurrentNetwork };
+    $: State = { HasVpn: $HasVpn, Network: CurrentNetwork };
     $: Apps = [
         ...HomeApps.filter(A => !A.Show || A.Show(State)),
         ...(Shop ? [{ Id: "cars", Label: "Dealership", Tooltip: Shop[0], Icon: Shop[1], Tile: "red" }] : []),

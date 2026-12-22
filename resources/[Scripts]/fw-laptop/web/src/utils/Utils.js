@@ -183,7 +183,7 @@ export const AddNotification = (Icon, Colors, Header, Text) => {
 };
 export const Notify = (Title, Text, Success = false) => AddNotification(
     Success ? "check" : "exclamation-triangle",
-    Success ? ["rgba(0, 248, 185, .2)", "#00f8b9"] : ["rgba(252, 99, 89, .2)", "#fc6359"],
+    Success ? ["#28c840", "white"] : ["#ef5a5a", "white"],
     Title, Text
 );
 
