@@ -1,5 +1,6 @@
 // NUI Functions
 import { get, writable } from "svelte/store";
+import { Wallpapers } from "../config";
 import { DropdownData, Grants, RacingUsb } from "../stores";
 import { FetchNui } from "./TypedUtils";
 import { UseNuiEvent } from "./UseNuiEvent";
@@ -156,6 +157,10 @@ export const GetLongTimeLabel = (timestamp) => new Date(timestamp).toLocaleStrin
 });
 
 // Laptop Functions
+// Built-in wallpaper name or image url -> CSS background. The default desktop shows while an image loads, or if it fails.
+export const WallpaperCss = (Background = "") =>
+    Wallpapers[Background] || `url("${Background.replace(/["\\\s]/g, encodeURIComponent)}") center / cover, ${Wallpapers[""]}`;
+
 export let Notifications = writable([]);
 export let TempNotifications = writable([]);
 

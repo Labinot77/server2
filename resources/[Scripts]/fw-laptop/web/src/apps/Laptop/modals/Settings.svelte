@@ -1,30 +1,29 @@
 <script>
     import { PresetBackgrounds } from "../../../config";
-    import { LaptopPreferences, OpenPanel } from "../../../stores";
-    import { Notify, SendEvent } from "../../../utils/Utils";
+    import { LaptopPreferences } from "../../../stores";
+    import { SendEvent, WallpaperCss } from "../../../utils/Utils";
     import Panel from "../components/Panel.svelte";
 
-    const SavePreferences = () => {
+    const SetWallpaper = Background => {
+        $LaptopPreferences.background = Background;
         SendEvent("Laptop/SaveSettings", $LaptopPreferences);
-        Notify("Settings", "Your settings were saved.", true);
-        OpenPanel.set(false);
     };
+
+    $: Current = $LaptopPreferences.background || "";
+    $: Url = /^https?:/.test(Current) ? Current : "";
 </script>
 
-<Panel Icon="cog" Title="Settings" Description="Personalize your laptop.">
+<Panel Icon="cog" Title="Settings" Description="Pick a wallpaper. It is saved right away.">
     <label class="field">
-        <span class="t-text">Wallpaper</span>
-        <input class="t-input" placeholder="Enter image url, empty = default" bind:value={$LaptopPreferences.background}/>
+        <span class="t-text">Your own image</span>
+        <input class="t-input" placeholder="Paste an image link and press Enter" value={Url} on:change={e => SetWallpaper(e.target.value.trim())}/>
     </label>
 
-    <span class="t-text">Presets</span>
     <div class="presets">
-        {#each PresetBackgrounds as Url}
-            <div on:keyup on:click={() => $LaptopPreferences.background = Url} class="preset" class:active={$LaptopPreferences.background == Url} style="{Url ? `background-image: url(${Url})` : 'background: var(--desktop)'}"></div>
+        {#each PresetBackgrounds as Preset}
+            <button class="preset" class:active={Current == Preset} style="background: {WallpaperCss(Preset)}" on:click={() => SetWallpaper(Preset)}></button>
         {/each}
     </div>
-
-    <button slot="footer" class="t-btn" on:click={SavePreferences}>Save Changes</button>
 </Panel>
 
 <style>
@@ -34,9 +33,8 @@
 
     .preset {
         aspect-ratio: 16 / 9;
+        padding: 0;
         border-radius: .8vh;
-        background-size: cover;
-        background-position: center;
         border: .25vh solid var(--line);
         cursor: pointer;
         transition: border-color .15s;

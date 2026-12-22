@@ -1,5 +1,15 @@
+// Built-in wallpapers: saved by name, so they need no internet. "" = the default desktop.
+export const Wallpapers = {
+    "": "var(--desktop)",
+    Sunset: "radial-gradient(ellipse at 75% 15%, #ffd9a0 0%, transparent 45%), linear-gradient(165deg, #ff9a76 0%, #d9527a 50%, #4b2a6b 100%)",
+    Aurora: "radial-gradient(ellipse at 20% 30%, #35d0a5 0%, transparent 50%), radial-gradient(ellipse at 80% 20%, #5b6ee1 0%, transparent 50%), linear-gradient(180deg, #0f2238, #0a1220)",
+    Lavender: "radial-gradient(ellipse at 25% 20%, #efe3ff 0%, transparent 50%), linear-gradient(160deg, #c3b1f0 0%, #8d7ad6 55%, #5a4aa8 100%)",
+    Forest: "radial-gradient(ellipse at 70% 15%, #b7d99a 0%, transparent 45%), linear-gradient(170deg, #5f9e74 0%, #2c6450 55%, #12332f 100%)",
+    Graphite: "radial-gradient(ellipse at 30% 15%, #4a505c 0%, transparent 55%), linear-gradient(160deg, #2b2f37, #101216)",
+};
+
 export const PresetBackgrounds = [
-    "", // empty = the default desktop
+    ...Object.keys(Wallpapers),
     "https://i.imgur.com/YbLG5bG.png",
     "https://i.imgur.com/0k3qMUn.jpg",
     "https://i.imgur.com/uEUZoxk.png",

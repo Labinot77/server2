@@ -2,7 +2,7 @@
     export let App;
 </script>
 
-<div class="tile" style="background: {App.Color}; color: {App.Ink || '#fff'};"><i class="fas fa-{App.Icon}"></i></div>
+<div class="tile" style="background: {App.Color};"><i class="fas fa-{App.Icon}"></i></div>
 
 <style>
     .tile {
@@ -12,6 +12,7 @@
         align-items: center;
         justify-content: center;
         font-size: 2.8vh;
+        color: #fff;
         border-radius: 1.5vh;
         box-shadow: 0 .2vh .7vh rgba(0, 0, 0, .25);
     }

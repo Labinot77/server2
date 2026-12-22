@@ -2,7 +2,7 @@
     import { fly } from "svelte/transition";
     import { LaptopApps } from "../../config";
     import { CurrentApps, FocusedApp, Grants, LaptopPreferences, MinimizedApps, OpenPanel, PlayerData, RacingGov } from "../../stores";
-    import { AddNotification, ApplyAttachments, IsEnvBrowser, Notifications, Notify, OnEvent } from "../../utils/Utils";
+    import { AddNotification, ApplyAttachments, IsEnvBrowser, Notifications, Notify, OnEvent, WallpaperCss } from "../../utils/Utils";
 
     import AppIcon from "./components/AppIcon.svelte";
     import AppInternet from "./apps/Internet.svelte";
@@ -22,6 +22,8 @@
         Internet: AppInternet, Boosting: AppBoosting, Bennys: AppBennys, Unknown: AppUnknown,
         SecureGuard: AppSecureGuard, Market: AppMarket, Groups: AppGroups, Racing: AppRacing, Property: AppProperty,
     };
+
+    const SettingsApp = { Icon: "cog", Color: "linear-gradient(160deg, #a3abb8, #5b6371)" };
 
     let LaptopVisible = IsEnvBrowser();
     let LaptopType = 'Crime'; // Crime | Vault
@@ -86,7 +88,7 @@
 </script>
 
 {#if LaptopVisible}
-    <div class="laptop" transition:fly={{ y: 800, duration: 450 }} style={$LaptopPreferences.background ? `background-image: url(${$LaptopPreferences.background})` : ''}>
+    <div class="laptop" transition:fly={{ y: 800, duration: 450 }} style="background: {WallpaperCss($LaptopPreferences.background)}">
         <header class="menubar">
             <i class="fas fa-layer-group logo"></i>
             <b>{ActiveApp?.Label || "Finder"}</b>
@@ -105,6 +107,13 @@
             </div>
         </header>
 
+        <div class="desktop" on:contextmenu|preventDefault|self={() => OpenPanel.set("Settings")}>
+            {#each Available as App (App.Id)}
+                <button class="shortcut" on:click={() => OpenApp(App)}><AppIcon {App}/><span>{App.Label}</span></button>
+            {/each}
+            <button class="shortcut" on:click={() => TogglePanel("Settings")}><AppIcon App={SettingsApp}/><span>Settings</span></button>
+        </div>
+
         {#each $CurrentApps as Data (Data.Id)}
             <svelte:component this={Apps[Data.Id]}/>
         {/each}
@@ -112,18 +121,16 @@
         {#if $OpenPanel == "Settings"}<Settings/>{/if}
         <NotificationsWrapper ShowContainer={$OpenPanel == "Notifications"}/>
 
-        <footer class="dock">
-            {#each Available as App (App.Id)}
-                <div class="dock-app" class:open={OpenIds.includes(App.Id)} on:keyup on:click={() => OpenApp(App)}>
-                    <AppIcon {App}/>
-                    <span class="tip">{App.Label}</span>
-                </div>
-            {/each}
-            <div class="dock-app">
-                <AppIcon App={{ Icon: "trash", Color: "rgba(255, 255, 255, .55)", Ink: "#6b7280" }}/>
-                <span class="tip">Trash</span>
-            </div>
-        </footer>
+        {#if $CurrentApps.length > 0}
+            <footer class="dock">
+                {#each $CurrentApps as App (App.Id)}
+                    <div class="dock-app" class:shown={!$MinimizedApps.includes(App.Id)} on:keyup on:click={() => OpenApp(App)}>
+                        <AppIcon {App}/>
+                        <span class="tip">{App.Label}</span>
+                    </div>
+                {/each}
+            </footer>
+        {/if}
 
         <div class="hints">
             <span><kbd><i class="fas fa-mouse-pointer"></i></kbd>OPEN</span>
@@ -149,9 +156,6 @@
         font-family: var(--font);
         border-radius: 1.6vh;
         border: 1vh solid #0d0f12;
-        background: var(--desktop);
-        background-size: cover;
-        background-position: center;
         box-shadow: 0 0 0 .2vh #3a3d44, 0 3vh 6vh rgba(0, 0, 0, .6);
         user-select: none;
     }
@@ -199,6 +203,35 @@
         background: #ff5f57;
     }
 
+    .desktop {
+        position: absolute;
+        inset: var(--menubar) 0 0;
+        display: flex;
+        flex-flow: column wrap;
+        align-content: flex-start;
+        gap: .1vh;
+        padding: 1vh 1.4vh;
+        box-sizing: border-box;
+    }
+
+    /* Fits the space left of a centered app window */
+    .shortcut {
+        width: 11.6vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: .5vh;
+        padding: .5vh .4vh;
+        border: none;
+        border-radius: .9vh;
+        font: 600 1.35vh var(--font);
+        color: #fff;
+        text-shadow: 0 .1vh .4vh rgba(0, 0, 0, .75);
+        background: transparent;
+        cursor: pointer;
+    }
+    .shortcut:hover { background: rgba(255, 255, 255, .22); }
+
     .dock {
         position: absolute;
         left: 50%;
@@ -216,7 +249,7 @@
     .dock-app { position: relative; cursor: pointer; transition: transform .12s ease; }
     .dock-app:hover { transform: translateY(-.7vh) scale(1.08); }
 
-    .dock-app.open::after {
+    .dock-app.shown::after {
         content: "";
         position: absolute;
         bottom: -.7vh;
