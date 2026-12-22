@@ -28,9 +28,9 @@ Config.StoreSafe = {
         Origin = vector2(-1.205, 6.154), Floor = -1.603, Yaw = 90.0,
         Door = { { 4150, 0.0 }, { 4400, 26.0 }, { 4600, 55.0 }, { 4800, 90.0 }, { 4900, 100.0 } } }, -- clip ms, door angle
     Cash = {
-        Reward = { 2200, 4800 },  -- total, split over the packs
+        Item = 'money-roll', Reward = { 8, 17 }, -- total rolls, split over the packs
         Packs = { 4, 6 },
-        ItemChance = 3, Item = 'gruppe6', -- % chance that one pack also holds this item
+        BonusChance = 3, Bonus = 'gruppe6', -- % chance that one pack also holds this item
         PickupTime = 1200, PickupDistance = 1.5,
         Anim = { Dict = 'oddjobs@shop_robbery@rob_till', Name = 'loop' },
         Slots = {                 -- front row first

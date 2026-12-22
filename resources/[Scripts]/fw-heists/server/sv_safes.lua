@@ -16,7 +16,7 @@ local function CreateDrops()
     local Drops, Share = {}, Total // Count
     for i = 1, Count do Drops[i] = { Amount = Share } end
     Drops[1].Amount = Share + Total % Count
-    if math.random(100) <= C.Cash.ItemChance then Drops[math.random(Count)].Item = C.Cash.Item end
+    if math.random(100) <= C.Cash.BonusChance then Drops[math.random(Count)].Bonus = C.Cash.Bonus end
     return Drops
 end
 
@@ -86,8 +86,11 @@ FW.RegisterServer("fw-heists:Server:Safe:Pickup", function(Source, Id, Slot)
 
     -- Removed before paying: a second request for the same pack finds nothing
     S.Drops[Slot], LastPickup[Source] = nil, GetGameTimer() + C.Cash.PickupTime * 0.8
-    Player.Functions.AddMoney('cash', Drop.Amount, 'Store Safe Robbery')
-    if Drop.Item then Player.Functions.AddItem(Drop.Item, 1, nil, nil, true) end
+    if not Player.Functions.AddItem(C.Cash.Item, Drop.Amount, nil, nil, true) then
+        S.Drops[Slot] = Drop -- no room: leave it in the safe
+        return Player.Functions.Notify("You can't carry this..", "error")
+    end
+    if Drop.Bonus then Player.Functions.AddItem(Drop.Bonus, 1, nil, nil, true) end
     TriggerClientEvent("fw-heists:Client:Safe:RemoveCash", -1, Id, Slot)
 end)
 
