@@ -87,7 +87,7 @@ FW.RegisterServer("fw-heists:Server:Safe:Pickup", function(Source, Id, Slot)
     -- Removed before paying: a second request for the same pack finds nothing
     S.Drops[Slot], LastPickup[Source] = nil, GetGameTimer() + C.Cash.PickupTime * 0.8
     if not Player.Functions.AddItem(C.Cash.Item, Drop.Amount, nil, nil, true) then
-        S.Drops[Slot] = Drop -- no room: leave it in the safe
+        if S.Drops then S.Drops[Slot] = Drop end -- no room: leave it in the safe
         return Player.Functions.Notify("You can't carry this..", "error")
     end
     if Drop.Bonus then Player.Functions.AddItem(Drop.Bonus, 1, nil, nil, true) end
