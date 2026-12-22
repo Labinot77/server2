@@ -1,428 +1,197 @@
-import { Vector3, Vector3Format } from "../../shared/classes/math";
-import { BoostingContract } from "../../shared/types";
-import { Delay, GetRandom, exp } from "../../shared/utils";
-import { HackSpeed, TierConfigs } from "../../shared/config";
+import { Vector3Format } from "../../shared/classes/math";
+import { HackSpeed } from "../../shared/config";
+import { ClientRun } from "../../shared/types";
+import { GetRandom, exp } from "../../shared/utils";
 import { FW } from "../client";
-export let CurrentContract: false | BoostingContract = false;
 
-let _IsLeader = false;
-let AreaBlip: number = 0;
-let DropoffBlip: number = 0;
-export let CurrentTaskId: number = 0;
-let IsPoliceAlertSent: boolean = false;
-let AppliedRandomMods: boolean = false;
-let ConfirmedVinOrder: boolean = false;
-let isForceCanceled = false;
+export let CurrentRun: false | ClientRun = false;
 
-export const StartBoostContract = async (Data: {contract: BoostingContract}) => {
-    if (CurrentContract) {
-        return {
-            success: false,
-            message: "Je bent al met een contract bezig!"
-        };
-    };
+let Blip = 0;
+let AlarmTriggered = false;
+let NearbyCheck: NodeJS.Timeout | undefined;
 
-    if (TierConfigs[Data.contract.Class].MinCops > exp['fw-police'].GetCurrentCops()) {
-        return {
-            success: false,
-            message: "Dit contract kan momenteel niet worden gestart!"
-        };
-    };
+const GetCar = () => CurrentRun && NetworkDoesEntityExistWithNetworkId(CurrentRun.NetId) ? NetworkGetEntityFromNetworkId(CurrentRun.NetId) : 0;
 
-    const Result = await FW.SendCallback("fw-boosting:Server:StartContract", Data.contract);
-    return Result.data;
+const ClearBlip = () => {
+    if (Blip) RemoveBlip(Blip);
+    Blip = 0;
 };
 
-onNet("fw-inventory:Client:Cock", async () => {
-    if (!CurrentContract) return;
-    if (exp['fw-inventory'].HasEnoughOfItem("vpn", 1)) return;
+// The first crew member who gets close gives the car its random parts.
+const PrepareCar = () => {
+    const Car = GetCar();
+    if (!CurrentRun || CurrentRun.Step != 1 || !Car || !NetworkHasControlOfEntity(Car) || Entity(Car).state.BoostingReady) return;
+    Entity(Car).state.set("BoostingReady", true, true);
+    RandomizeVehicleMods(Car);
+};
 
-    await FW.SendCallback("fw-boosting:Server:CancelContract", CurrentContract);
-    if (_IsLeader && CurrentContract.Data) emitNet("fw-boosting:Server:CleanupBoosting", CurrentContract, false);
+const StopNearbyCheck = () => {
+    clearInterval(NearbyCheck);
+    NearbyCheck = undefined;
+};
 
-    CurrentContract = false;
-    _IsLeader = false;
+onNet("fw-boosting:Client:SetRun", (Run: false | ClientRun) => {
+    const LastStep = CurrentRun && Run && CurrentRun.Id == Run.Id ? CurrentRun.Step : 0;
+    CurrentRun = Run;
 
-    RemoveBlip(AreaBlip);
-    RemoveBlip(DropoffBlip);
-
-    AreaBlip = 0;
-    DropoffBlip = 0;
-});
-
-// for the Impound System :)
-onNet("fw-boosting:Client:ForceCancel", async () => {
-    if (!CurrentContract) return;
-    isForceCanceled = true;
-
-    await FW.SendCallback("fw-boosting:Server:CancelContract", CurrentContract, true);
-
-    setTimeout(() => {
-        isForceCanceled = false;
-    }, 1000);
-});
-
-onNet('fw-jobmanager:Client:SetupJob', (IsLeader: boolean, Tasks: any, Data: BoostingContract) => {
-    const MyJob = exp["fw-jobmanager"].GetMyJob()
-    if (MyJob.CurrentJob != "boosting") return;
-
-    CurrentContract = Data;
-
-    CurrentTaskId = 1;
-    _IsLeader = IsLeader;
-    AppliedRandomMods = false;
-    IsPoliceAlertSent = false;
-    ConfirmedVinOrder = false;
-
-    CreateVehicleAreaBlip();
-
-    if (!IsLeader) return;
-
-    const Location = new Vector3().setFromObject(CurrentContract.Location.Vehicle);
-
-    const Tick = setTick(async () => {
-        if (!CurrentContract || !CurrentContract.Data) {
-            clearTick(Tick);
-            return;
-        };
-
-        if (CurrentTaskId != 1) {
-            clearTick(Tick);
-            return;
-        };
-
-        const [x, y, z] = GetEntityCoords(PlayerPedId(), false);
-        const Distance = Location.getDistance({x, y, z});
-
-        if (!AppliedRandomMods && Distance <= 100) {
-            const BoostVehicle = NetworkGetEntityFromNetworkId(CurrentContract.Data.NetId);
-            RandomizeVehicleMods(BoostVehicle);
-        };
-
-        if (AppliedRandomMods) {
-            clearTick(Tick);
-            return;
-        };
-
-        await Delay(2000);
-    });
-});
-
-onNet('fw-jobmanager:Client:OnNextTask', (IsLeader: boolean, TaskId: number) => {
-    const MyJob = exp["fw-jobmanager"].GetMyJob()
-    if (MyJob.CurrentJob != "boosting") return;
-
-    if (!CurrentContract || !CurrentContract.Data) return;
-
-    CurrentTaskId = TaskId;
-
-    if (TaskId == 2) { // Hack the trackers
-        RemoveBlip(AreaBlip); AreaBlip = 0;
-
-        if (TierConfigs[CurrentContract.Class].Trackers == 0) {
-            setTimeout(() => {
-                AddTaskProgress(2);
-            }, 500)
-        }
-    } else if (TaskId == 3) {  // Dropping of
-        AddDropoffBlip();
-
-        if (!IsLeader) return;
-        const DropoffVector = new Vector3().setFromObject(CurrentContract.Data.Dropoff);
-        const Tick = setTick(async () => {
-            if (!CurrentContract || !CurrentContract.Data) {
-                clearTick(Tick);
-                return;
-            };
-
-            const [x, y, z] = GetEntityCoords(PlayerPedId(), false);
-            const Distance = DropoffVector.getDistance({x, y, z});
-
-            if (Distance < 10.0) {
-                AddTaskProgress(3);
-                clearTick(Tick);
-            }
-
-            await Delay(2000);
-        });
-    } else if (TaskId == 4) {
-        if (!IsLeader) return;
-
-        if (!CurrentContract.Vin) {
-            const DropoffVector = new Vector3().setFromObject(CurrentContract.Data.Dropoff);
-            const BoostingVehicle = NetworkGetEntityFromNetworkId(CurrentContract.Data.NetId)
-            const Tick = setTick(async () => {
-                if (!CurrentContract || !CurrentContract.Data) {
-                    clearTick(Tick);
-                    return;
-                };
-
-                const [plyX, plyY, plyZ] = GetEntityCoords(PlayerPedId(), false);
-                const PlayerDistance = DropoffVector.getDistance({x: plyX, y: plyY, z: plyZ});
-                
-                const [vehX, vehY, vehZ] = GetEntityCoords(BoostingVehicle, false);
-                const VehicleDistance = DropoffVector.getDistance({x: vehX, y: vehY, z: vehZ});
-
-                if (PlayerDistance > 50.0 && VehicleDistance < 10.0) {
-                    AddTaskProgress(4);
-                    clearTick(Tick);
-                };
-
-                await Delay(2000);
-            });
-        }
-    };
-});
-
-onNet('fw-jobmanager:Client:JobCleanup', (IsLeader: boolean, IsForced: boolean) => {
-    const MyJob = exp["fw-jobmanager"].GetMyJob()
-    if (MyJob.CurrentJob != "boosting") return;
-    
-    if (IsLeader && CurrentContract && CurrentContract.Data) {
-        emitNet("fw-boosting:Server:CleanupBoosting", CurrentContract, !IsForced, isForceCanceled);
+    if (!Run) {
+        ClearBlip();
+        StopNearbyCheck();
+        exp["fw-ui"].RemoveJobTracker("boosting");
+        return;
     }
 
-    CurrentContract = false;
-    _IsLeader = false;
+    exp["fw-ui"].SetJobTracker("boosting", { Title: `Boosting: ${Run.VehicleLabel}`, Tasks: Run.Steps });
+    if (Run.Step == LastStep) return;
 
-    RemoveBlip(AreaBlip);
-    RemoveBlip(DropoffBlip);
+    if (Run.Step == 1) {
+        AlarmTriggered = false;
+        AddAreaBlip(Run.Area);
+        NearbyCheck = NearbyCheck || setInterval(PrepareCar, 2000);
+        return;
+    }
 
-    AreaBlip = 0;
-    DropoffBlip = 0;
+    StopNearbyCheck();
+    if (Run.Step == 2) ClearBlip();
+    if (Run.Step == 3 && Run.Dropoff) AddDropoffBlip(Run.Dropoff);
 });
 
-onNet("fw-vehicles:Client:OnLockpickStart", (Entity: number) => {
-    if (!CurrentContract || !CurrentContract.Data || IsPoliceAlertSent) return;
+onNet("FW:Client:OnPlayerUnload", () => {
+    if (CurrentRun) emitNet("fw-boosting:Server:Leave");
+});
 
-    const BoostVehicle = NetworkGetEntityFromNetworkId(CurrentContract.Data.NetId);
-    if (BoostVehicle != Entity) return;
+on("fw-vehicles:Client:OnLockpickStart", (Entity: number) => {
+    if (!CurrentRun || AlarmTriggered || CurrentRun.Step != 1 || Entity != GetCar()) return;
+    AlarmTriggered = true;
+    emitNet("fw-boosting:Server:StartTracker");
+});
 
-    emitNet("fw-boosting:Server:SetAlertSent");
+// The server lets only one crew member through.
+onNet("fw-boosting:Client:AlarmTriggered", () => {
+    const Car = GetCar();
+    if (!CurrentRun || !Car) return;
 
-    const [x, y, z] = GetEntityCoords(Entity, false);
+    const [x, y, z] = GetEntityCoords(Car, false);
     emitNet("fw-mdw:Server:SendAlert:CarBoosting",
-        {x, y, z},
+        { x, y, z },
         FW.Functions.GetStreetLabel(),
         FW.Functions.GetCardinalDirection(),
-        CurrentContract.VehicleLabel,
-        CurrentContract.Data.Plate,
-        FW.Functions.GetVehicleColorLabel(Entity),
-        CurrentContract.Class
+        CurrentRun.VehicleLabel,
+        CurrentRun.Plate,
+        FW.Functions.GetVehicleColorLabel(Car),
+        CurrentRun.Class
     );
-
-    emitNet("fw-boosting:Server:StartTrackingVehicle", CurrentContract);
-
-    // Is this a VIN scratch or a class where peds will spawn? Spawn them!
-    if (CurrentContract.Vin || CurrentContract.AlwaysPeds) {
-        SpawnAngryPeds(CurrentContract.Location.NPCs);
-    };
+    SpawnAngryPeds(CurrentRun.Guards);
 });
 
-onNet("fw-vehicles:Client:OnLockpickSuccess", (Entity: number, InVehicle: boolean) => {
-    if (!CurrentContract || !CurrentContract.Data || CurrentTaskId != 1) return;
-    const BoostVehicle = NetworkGetEntityFromNetworkId(CurrentContract.Data.NetId);
-    if (BoostVehicle != Entity) return;
-    AddTaskProgress(1); 
-});
-
-onNet("fw-boosting:Client:SetAlertSent", (Entity: number) => {
-    IsPoliceAlertSent = true;
+on("fw-vehicles:Client:OnLockpickSuccess", (Entity: number) => {
+    if (CurrentRun && CurrentRun.Step == 1 && Entity == GetCar()) FW.TriggerServer("fw-boosting:Server:CarStolen");
 });
 
 onNet("fw-boosting:Client:CreateTrackerBlip", ([x, y, z]: number[]) => {
-    const PlayerData = FW.Functions.GetPlayerData()
-    if (PlayerData && PlayerData.job && PlayerData.job.name == "police" && PlayerData.job.onduty) {
-        const Blip = AddBlipForCoord(x, y, z);
-        SetBlipSprite(Blip, 225);
-        SetBlipColour(Blip, 1);
-        SetBlipScale(Blip, 1.5);
-        SetBlipAsShortRange(Blip, false);
-        SetBlipDisplay(Blip, 2);
-        SetBlipFlashes(Blip, true);
-        BeginTextCommandSetBlipName("STRING");
-        AddTextComponentString("10-99A - GPS-locatie");
-        EndTextCommandSetBlipName(Blip);
+    const Job = FW.Functions.GetPlayerData()?.job;
+    if (Job?.name != "police" || !Job.onduty) return;
 
-        setTimeout(() => {
-            RemoveBlip(Blip);
-        }, 10000);
-    };
+    const Ping = AddBlipForCoord(x, y, z);
+    SetBlipSprite(Ping, 225);
+    SetBlipColour(Ping, 1);
+    SetBlipScale(Ping, 1.5);
+    SetBlipAsShortRange(Ping, false);
+    SetBlipDisplay(Ping, 2);
+    SetBlipFlashes(Ping, true);
+    BeginTextCommandSetBlipName("STRING");
+    AddTextComponentString("10-99A - GPS location");
+    EndTextCommandSetBlipName(Ping);
+
+    setTimeout(() => RemoveBlip(Ping), 10000);
 });
 
 onNet("fw-boosting:Client:TrackerSound", (NetId: number) => {
     if (!NetworkDoesEntityExistWithNetworkId(NetId)) return;
 
     const Vehicle = NetworkGetEntityFromNetworkId(NetId)
-    if (DoesEntityExist(Vehicle)) {
-        PlaySoundFromEntity(-1, "MP_5_SECOND_TIMER", Vehicle, "HUD_FRONTEND_DEFAULT_SOUNDSET", false, 0)
-    };
+    if (DoesEntityExist(Vehicle)) PlaySoundFromEntity(-1, "MP_5_SECOND_TIMER", Vehicle, "HUD_FRONTEND_DEFAULT_SOUNDSET", false, 0);
 });
 
-onNet("fw-boosting:Client:UseHackingDevice", async (Item: any) => {
-    if (!CurrentContract || !CurrentContract.Data) return;
-
+onNet("fw-boosting:Client:UseHackingDevice", async () => {
     const Vehicle = GetVehiclePedIsIn(PlayerPedId(), false);
-    if (!Vehicle || !DoesEntityExist(Vehicle)) return;
+    if (!CurrentRun || !Vehicle) return;
 
-    const Speed = GetEntitySpeed(Vehicle) * 3.6;
-    if (Speed < HackSpeed) {
-        return FW.Functions.Notify("Het voertuig gaat niet snel genoeg..", "error");
-    };
+    if (GetEntitySpeed(Vehicle) * 3.6 < HackSpeed) return FW.Functions.Notify("The car isn't going fast enough.", "error");
 
-    const DriverPed = GetPedInVehicleSeat(Vehicle, -1);
-    if (DriverPed == 0 || DriverPed == PlayerPedId()) {
-        return FW.Functions.Notify("De bestuurder kan niet hacken!", "error");
-    };
+    const Driver = GetPedInVehicleSeat(Vehicle, -1);
+    if (!Driver || Driver == PlayerPedId()) return FW.Functions.Notify("The driver can't hack.", "error");
 
-    const Plate = GetVehicleNumberPlateText(Vehicle);
-    const Result = await FW.SendCallback("fw-boosting:Server:IsVehicleHackable", Plate);
-    if (!Result.data.success) {
-        return FW.Functions.Notify(Result.data.message, "error");
-    };
+    const Result = await FW.SendCallback("fw-boosting:Server:StartHack");
+    if (!Result.Success) return FW.Functions.Notify(Result.Msg, "error");
 
-    const Success = await exp['minigame-boostinghack'].StartHack(Result.data.HackTypes, Result.data.HackTime);
-
-    if (!Success) {
-        FW.Functions.Notify("Mislukt!", "error");
-        emitNet("fw-boosting:Server:FailedHack", Plate);
-        return;
-    };
-
-    FW.TriggerServer("fw-boosting:Server:AddHackProgress", Plate);
+    const Success = await exp["minigame-boostinghack"].StartHack(Result.HackTypes, Result.HackTime);
+    if (!Success) FW.Functions.Notify("Hack failed!", "error");
+    FW.TriggerServer("fw-boosting:Server:FinishHack", !!Success);
 });
+
+const LaptopAnim = ["anim@heists@prison_heiststation@cop_reactions", "cop_b_idle"];
+const ScratchAnim = ["amb@medic@standing@kneel@idle_a", "idle_a"];
+
+const Progress = async (Duration: number, Label: string, [animDict, anim]: string[]) => FW.Functions.CompactProgressbar(Duration, Label, false, false, {
+    disableMovement: true,
+    disableCarMovement: true,
+    disableMouse: false,
+    disableCombat: true
+}, { animDict, anim, flags: 1 }, {}, {}, false);
+
+const StopAnim = ([Dict, Name]: string[]) => StopAnimTask(PlayerPedId(), Dict, Name, 1.0);
 
 onNet("fw-boosting:Client:PrepareVIN", async () => {
-    if (!CurrentContract) return;
-    if (!_IsLeader) {
-        return FW.Functions.Notify("Alleen de eigenaar van het contract kan de VIN-scratch doen..", "error")
-    };
+    if (!CurrentRun) return;
+    if (!CurrentRun.IsLeader) return FW.Functions.Notify("Only the owner of the contract can scratch the VIN.", "error");
+    if (!await Progress(3000, "Opening laptop..", LaptopAnim) || !CurrentRun) return;
 
-    const Finished = await FW.Functions.CompactProgressbar(3000, "Laptop openen..", false, false, {
-        disableMovement: true,
-        disableCarMovement: true,
-        disableMouse: false,
-        disableCombat: true
-    }, {
-        animDict: "anim@heists@prison_heiststation@cop_reactions",
-        anim: "cop_b_idle",
-        flags: 1,
-    }, {}, {}, false)
-
-    if (!Finished) return;
-
-    emit("fw-phone:Client:Notification",
-        `boosting-vin-order-${CurrentContract.Id}`,
-        "fas fa-horse-head",
-        [ "white", "transparent" ],
-        "PM Boosting",
-        `Prijs bestelling ${CurrentContract.ScratchPrice} ${CurrentContract.Crypto}`,
-        false,
-        true,
-        "fw-boosting:Server:ConfirmVINOrder",
-        "fw-phone:Client:RemoveNotificationById",
-        {
-            HideOnAction: false,
-            Id: `boosting-vin-order-${CurrentContract.Id}`,
-            Contract: CurrentContract
-        }
-    )
+    const Id = `boosting-vin-order-${CurrentRun.Id}`;
+    emit("fw-phone:Client:Notification", Id, "fas fa-horse-head", ["white", "transparent"], "Wipe VIN registration", `Price: ${CurrentRun.ScratchPrice} GNE`,
+        false, true, "fw-boosting:Server:ConfirmVINOrder", "fw-phone:Client:RemoveNotificationById", { HideOnAction: true, Id });
 });
 
-onNet("fw-boosting:Client:ConfirmOrder", async (State: boolean) => {
-    if (!State) {
-        ConfirmedVinOrder = false;
-        StopAnimTask(PlayerPedId(), "anim@heists@prison_heiststation@cop_reactions", "cop_b_idle", 1.0);
-        return;
-    };
-
-    await FW.Functions.CompactProgressbar(5000, "Met netwerk verbinden..", false, false, {
-        disableMovement: true,
-        disableCarMovement: true,
-        disableMouse: false,
-        disableCombat: true
-    }, {
-        animDict: "anim@heists@prison_heiststation@cop_reactions",
-        anim: "cop_b_idle",
-        flags: 1,
-    }, {}, {}, false);
-
-    await FW.Functions.CompactProgressbar(10000, "Papierwerk wissen..", false, false, {
-        disableMovement: true,
-        disableCarMovement: true,
-        disableMouse: false,
-        disableCombat: true
-    }, {
-        animDict: "anim@heists@prison_heiststation@cop_reactions",
-        anim: "cop_b_idle",
-        flags: 1,
-    }, {}, {}, false);
-
-    StopAnimTask(PlayerPedId(), "anim@heists@prison_heiststation@cop_reactions", "cop_b_idle", 1.0);
-
-    AddTaskProgress(4);
-    ConfirmedVinOrder = true;
+onNet("fw-boosting:Client:ConfirmOrder", async (Paid: boolean) => {
+    if (Paid) {
+        await Progress(5000, "Connecting to network..", LaptopAnim);
+        await Progress(10000, "Wiping paperwork..", LaptopAnim);
+        FW.TriggerServer("fw-boosting:Server:VinWiped");
+    }
+    StopAnim(LaptopAnim);
 });
 
-onNet("fw-boosting:Client:ScratchVin", async (Entity: number) => {
-    if (!CurrentContract || !CurrentContract.Data) return;
-    if (!_IsLeader) {
-        return FW.Functions.Notify("Alleen de eigenaar van het contract kan de VIN-scratch doen..", "error")
-    };
+onNet("fw-boosting:Client:ScratchVin", async () => {
+    if (!CurrentRun) return;
+    if (!CurrentRun.IsLeader) return FW.Functions.Notify("Only the owner of the contract can scratch the VIN.", "error");
 
-    const Finished = await FW.Functions.CompactProgressbar(20000, "VIN wegkrassen..", false, false, {
-        disableMovement: true,
-        disableCarMovement: true,
-        disableMouse: false,
-        disableCombat: true
-    }, {
-        animDict: "amb@medic@standing@kneel@idle_a",
-        anim: "idle_a",
-        flags: 1,
-    }, {}, {}, false);
-
-    StopAnimTask(PlayerPedId(), "amb@medic@standing@kneel@idle_a", "idle_a", 1.0);
-    if (!Finished) return;
-
-    const Vehicle = NetworkGetEntityFromNetworkId(CurrentContract.Data.NetId);
-
-    FW.TriggerServer("fw-boosting:Server:ScratchVin", CurrentContract, FW.VSync.GetVehicleMods(Vehicle));
+    const Finished = await Progress(20000, "Scratching VIN..", ScratchAnim);
+    StopAnim(ScratchAnim);
+    if (Finished) FW.TriggerServer("fw-boosting:Server:ScratchVin", FW.VSync.GetVehicleMods(GetCar()));
 });
 
-const CreateVehicleAreaBlip = () => {
-    if (!CurrentContract) return;
-    const {x, y, z} = CurrentContract.Area;
-
-    AreaBlip = AddBlipForRadius(x, y, z, 250.0);
-    SetBlipHighDetail(AreaBlip, true);
-    SetBlipColour(AreaBlip, 68)
-    SetBlipAsShortRange(AreaBlip, true)
-    SetBlipAlpha(AreaBlip, 128)
+const AddAreaBlip = ({ x, y, z }: Vector3Format) => {
+    ClearBlip();
+    Blip = AddBlipForRadius(x, y, z, 250.0);
+    SetBlipHighDetail(Blip, true);
+    SetBlipColour(Blip, 68);
+    SetBlipAsShortRange(Blip, true);
+    SetBlipAlpha(Blip, 128);
 };
 
-const AddDropoffBlip = () => {
-    if (DropoffBlip) RemoveBlip(DropoffBlip);
-
-    if (!CurrentContract) return;
-    const {x, y, z} = CurrentContract.Data?.Dropoff;
-
-    DropoffBlip = AddBlipForCoord(x, y, z);
-    SetBlipSprite(DropoffBlip, 225);
-    SetBlipColour(DropoffBlip, 43);
-    SetBlipDisplay(DropoffBlip, 4);
-    SetBlipAsShortRange(DropoffBlip, false);
+const AddDropoffBlip = ({ x, y, z }: Vector3Format) => {
+    ClearBlip();
+    Blip = AddBlipForCoord(x, y, z);
+    SetBlipSprite(Blip, 225);
+    SetBlipColour(Blip, 43);
+    SetBlipDisplay(Blip, 4);
+    SetBlipAsShortRange(Blip, false);
     BeginTextCommandSetBlipName("STRING");
-    AddTextComponentString("Dropoff Locatie");
-    EndTextCommandSetBlipName(DropoffBlip);
+    AddTextComponentString("Drop-off");
+    EndTextCommandSetBlipName(Blip);
 };
 
 const RandomizeVehicleMods = (Vehicle: number) => {
-    if (!DoesEntityExist(Vehicle) || !IsEntityAVehicle(Vehicle)) {
-        return;
-    }
-
-    AppliedRandomMods = true;
-
     SetVehicleModKit(Vehicle, 0);
 
     for (let i = 0; i <= 49; i++) {
@@ -473,7 +242,7 @@ const RandomizeVehicleMods = (Vehicle: number) => {
 
     // Misc
     SetVehicleDoorsLocked(Vehicle, 2);
-    if (CurrentContract && CurrentContract.Data) SetVehicleNumberPlateText(Vehicle, CurrentContract.Data.Plate);
+    if (CurrentRun) SetVehicleNumberPlateText(Vehicle, CurrentRun.Plate);
 };
 
 const SpawnAngryPeds = async (Locations: Vector3Format[]) => {
@@ -512,19 +281,4 @@ const SpawnAngryPeds = async (Locations: Vector3Format[]) => {
     };
 };
 
-const AddTaskProgress = (TaskId: number, Progress: number = 1) => {
-    const MyJob = exp["fw-jobmanager"].GetMyJob()
-    if (!MyJob || !MyJob.CurrentJob) return;
-    if (MyJob.CurrentJob != "boosting") return;
-    if (!CurrentContract || !CurrentContract.Data) return;
-    
-    FW.TriggerServer("fw-jobmanager:Server:AddTaskProgress", MyJob.CurrentJob, MyJob.CurrentGroup.Id, MyJob.CurrentGroup.Activity.Id, TaskId, Progress)
-};
-
-exp("IsVehicleScratchable", (Entity: number) => {
-    if (!CurrentContract) return false;
-    if (!CurrentContract.Data) return false;
-
-    const Vehicle = NetworkGetEntityFromNetworkId(CurrentContract.Data.NetId);
-    return ConfirmedVinOrder && Vehicle == Entity;
-});
+exp("IsVehicleScratchable", (Entity: number) => !!CurrentRun && CurrentRun.Vin && CurrentRun.Step == 5 && CurrentRun.IsLeader && Entity == GetCar());

@@ -1,34 +1,46 @@
-export interface BoostingContract {
+import { VehicleClass } from "../server/types";
+import { Vector3Format } from "./classes/math";
+
+export interface Contract {
     Id: number;
-    Cid: string;
-    Started: boolean;
-    Vin?: boolean;
     Class: VehicleClass;
-    Xp: number;
-    Contractor: string;
     Vehicle: string;
     VehicleLabel: string;
-    Location: {Vehicle: Vector4Format, NPCs: Vector3Format[]};
-    Area: Vector3Format;
-    Crypto: string;
+    Contractor: string;
     BuyIn: number;
-    Reward: number;
-    ScratchAllowed: boolean;
-    ScratchPrice: number;
+    Reward: [number, number];
+    Xp: number;
     Trackers: number;
-    HackTypes: array;
-    AlwaysPeds: boolean;
     MinCops: number;
     Expire: number;
-    Auction: boolean;
+    Started: boolean;
+    ScratchAllowed: boolean;
+    ScratchPrice: number;
+    Listed: boolean;
+    Price: number;
     Seller: string;
-    StartBid: number;
-    Bid: number;
-    Bidder: string;
-    AuctionEnd: number;
-    Data?: {
-        NetId: number;
-        Dropoff: Vector3Format,
-        Plate: string;
-    }
+    IsMine: boolean;
+}
+
+export interface Step {
+    Title: string;
+    Progress: number;
+    RequiredProgress: number;
+}
+
+// What the crew's clients know about the running contract.
+export interface ClientRun {
+    Id: number;
+    Class: VehicleClass;
+    VehicleLabel: string;
+    Vin: boolean;
+    Step: number;
+    Steps: Step[];
+    NetId: number;
+    Plate: string;
+    Area: Vector3Format;
+    Dropoff: Vector3Format | false; // known from step 3
+    Guards: Vector3Format[];
+    ScratchPrice: number;
+    IsLeader: boolean;
 }

@@ -1,106 +1,93 @@
-import { BoostingContract } from "../../shared/types";
-import { VehicleClass } from "../types";
-import { ClassChances, ExperienceClasses } from "../../shared/config"
+import { ClassChances, ContractLifetime, DropCooldown, ExperienceClasses, MaxContractsAllowed, SpecialClasses } from "../../shared/config";
+import { ContractNames } from "../../shared/contractNames";
 import { BoostVehicles } from "../../shared/vehicleClasses";
-import { ContractNames } from "../../shared/ContractNames";
-import { GetBoostingDataByCid } from "./db";
-import { FW, ParseContracts } from "../server";
-import { GetRandom, exp } from "../../shared/utils";
+import { FW } from "../server";
+import { VehicleClass } from "../types";
+import { AddHistory, GetBooster, SaveBooster, Sql } from "./db";
+import { Fail, GetScratchedAmounts, Notify, Ok, ParseContract, RefreshCards, RefreshLaptops, RegisterAction } from "./state";
 
-export const Contracts: BoostingContract[] = [];
-export const ContractsPerCid: {[key: string]: BoostingContract} = {};
+const Pick = <T>(List: T[]): T => List[Math.floor(Math.random() * List.length)];
 
-export const GenerateContractForCid = async (Source: number, Cid: string, Classes: VehicleClass[]) => {
-    const BoostData = await GetBoostingDataByCid(Cid);
-    if (!BoostData || typeof BoostData == "boolean") return;
-
-    const Class = GetRandomContractClass(Classes[0], Classes[1]);
-    const Vehicle = GetRandomBoostVehicle(Class);
-
-    await exp['ghmattimysql'].executeSync("INSERT INTO `laptop_boosting` (cid, class, contractor, vehicle, xp, expire) VALUES (?, ?, ?, ?, ?, ?)", [
-        Cid,
-        Class,
-        GetRandomContracterName(),
-        Vehicle,
-        Class == Classes[0] ? 4 : 1,
-        GetRandom(4000000, 9000000) + new Date().getTime()
-    ]);
-
-    emit("fw-phone:Server:Mails:AddMail", "Boosting Service", `${Class}-${Cid}`, `Je hebt een ${Class} contract ontvangen!`, Source);
+// Your own class or the one below. Special classes never come from cards: those players get the highest normal ones.
+const GetRandomClass = (Experience: number): { Class: VehicleClass; Xp: number } => {
+    const Classes = ExperienceClasses.filter((Val, Index) => (Index == 0 || Experience >= Val.Experience) && !SpecialClasses.includes(Val.Class));
+    const Current = Classes[Classes.length - 1].Class, Previous = (Classes[Classes.length - 2] || Classes[0]).Class;
+    const Class = Math.random() * (ClassChances[Current] + ClassChances[Previous]) < ClassChances[Current] ? Current : Previous;
+    return { Class, Xp: Class == Current ? 4 : 1 };
 };
 
-export const GetClassesFromExperience = (Experience: number, IsGenerating?: boolean): VehicleClass[] => {
-    const Index = ExperienceClasses.findIndex(Val => Experience < Val.Experience);
-    if (Index == -1) return (IsGenerating ? ['A', 'B'] : ['S+', 'S+']);
-
-    const CurrentClass: VehicleClass = ExperienceClasses[Index - 1]?.Class || 'D';
-    const PreviousClass: VehicleClass = ExperienceClasses[Index - 2]?.Class || 'D';
-
-    // If GENERATING a contract, and the current class is a SPECIAL CONTRACT CLASS, return the latest non-special contract type.
-    const SpecialContractsClasses = ['A+', 'S', 'S+'];
-    if (IsGenerating && (SpecialContractsClasses.includes(CurrentClass))) {
-        return ['A', 'B']
-    };
-
-    return [CurrentClass, PreviousClass]
+const GetRandomVehicle = (Class: VehicleClass): string => {
+    const Vehicles = BoostVehicles.filter(Val => Val.Class == Class && FW.Shared.HashVehicles[GetHashKey(Val.Vehicle)]);
+    return Vehicles.length > 0 ? Pick(Vehicles).Vehicle : "dloader";
 };
 
-export const GetRandomContractClass = (CurrentClass: VehicleClass, PreviousClass: VehicleClass): VehicleClass => {
-    const TotalChance = ClassChances[CurrentClass] + ClassChances[PreviousClass];
-    const Random = Math.random() * TotalChance;
+export const CountContracts = async (Cid: string): Promise<number> =>
+    (await Sql("SELECT COUNT(*) AS `amount` FROM `laptop_boosting` WHERE `cid` = ?", [Cid]))[0].amount;
 
-    if (Random < ClassChances[CurrentClass]) return CurrentClass;
-    return PreviousClass;
+// A contract that isn't running or for sale.
+export const GetFreeContract = async (Id: number, Cid: string) =>
+    (await Sql("SELECT * FROM `laptop_boosting` WHERE `id` = ? AND `cid` = ? AND `started` = 0 AND `auction` = 0 AND `expire` > ?", [Number(Id) || 0, Cid, Date.now()]))[0];
+
+export const ExpireContracts = async () => {
+    const Now = Date.now();
+    const Expired = await Sql("SELECT `cid`, `class`, `vehicle` FROM `laptop_boosting` WHERE `started` = 0 AND `expire` < ?", [Now]);
+    if (Expired.length == 0) return;
+
+    await Sql("DELETE FROM `laptop_boosting` WHERE `started` = 0 AND `expire` < ?", [Now]);
+    for (const Row of Expired) await AddHistory(Row.cid, "Expired", Row.class, Row.vehicle);
+    RefreshLaptops();
 };
 
-export const GetRandomBoostVehicle = (Class: VehicleClass): string => {
-    const Vehicles = BoostVehicles.filter(Val => Val.Class == Class);
-    if (Vehicles.length == 0) return "dloader";
+export default () => {
+    RegisterAction("OpenCard", async (_, Cid, { Index }) => {
+        const Booster = await GetBooster(Cid);
+        RefreshCards(Booster);
 
-    const RandomIndex = Math.floor(Math.random() * Vehicles.length);
-    let Vehicle = Vehicles[RandomIndex].Vehicle
-    if (!FW.Shared.HashVehicles[GetHashKey(Vehicle)]) {
-        Vehicle = GetRandomBoostVehicle(Class);
-    };
+        if (Booster.Cards![Index] !== false) return Fail("This card is already open.");
+        if (await CountContracts(Cid) >= MaxContractsAllowed) return Fail(`You can't hold more than ${MaxContractsAllowed} contracts.`);
 
-    return Vehicle;
-};
+        const { Class, Xp } = GetRandomClass(Booster.Experience);
+        const Row = {
+            cid: Cid,
+            class: Class,
+            contractor: Pick(ContractNames),
+            vehicle: GetRandomVehicle(Class),
+            xp: Xp,
+            expire: Date.now() + ContractLifetime,
+        };
+        const { insertId } = await Sql("INSERT INTO `laptop_boosting` (`cid`, `class`, `contractor`, `vehicle`, `xp`, `expire`) VALUES (?, ?, ?, ?, ?, ?)", Object.values(Row));
 
-export const GetRandomContracterName = (): string => {
-    const RandomIndex = Math.floor(Math.random() * ContractNames.length);
-    return ContractNames[RandomIndex];
-};
+        Booster.Cards![Index] = ParseContract({ ...Row, id: insertId }, Cid, Booster, await GetScratchedAmounts());
+        Booster.NextAt = Booster.NextAt || Date.now() + DropCooldown;
+        await SaveBooster(Cid);
+        return Ok();
+    });
 
-export const GetPendingContractsByCid = async (Cid: string) => {
-    const Result = await exp['ghmattimysql'].executeSync("SELECT COUNT(*) AS amount FROM laptop_boosting WHERE cid = ?", [Cid]);
-    return Result[0].amount
-};
+    RegisterAction("Decline", async (_, Cid, { Id }) => {
+        const Row = await GetFreeContract(Id, Cid);
+        if (!Row) return Fail("This contract isn't available anymore.");
 
-export const GetContractsByCid = async (Cid: string) => {
-    const Result = await exp['ghmattimysql'].executeSync("SELECT * FROM laptop_boosting WHERE auction = 0 AND cid = ? ORDER BY `expire` ASC", [Cid])
-    return await ParseContracts(Result);
-}
+        await Sql("DELETE FROM `laptop_boosting` WHERE `id` = ?", [Row.id]);
+        await AddHistory(Cid, "Declined", Row.class, Row.vehicle);
+        return Ok("Contract declined.");
+    });
 
-export const TransferContract = async (PlayerSource: number, TargetSource: number, Contract: BoostingContract) => {
-    const Target = FW.Functions.GetPlayer(TargetSource);
+    RegisterAction("Transfer", async (_, Cid, Data) => {
+        const Target = FW.Functions.GetPlayerByCitizenId(String(Data.Cid || "").trim());
+        if (!Target) return Fail("Nobody with that citizen ID is in the city.");
 
-    if (TargetSource == PlayerSource) {
-        return {
-            success: true,
-            message: "Je hebt het contract aan jezelf overgedragen domme lul",
-            dumb: true,
-        }
-    };
+        const TargetCid = Target.PlayerData.citizenid;
+        if (TargetCid == Cid) return Fail("This contract is already yours.");
+        if (await CountContracts(TargetCid) >= MaxContractsAllowed) return Fail("They can't hold any more contracts.");
 
-    if (Target) {
-        exp["ghmattimysql"].executeSync("UPDATE `laptop_boosting` SET `cid` = ? WHERE `id` = ?", [
-            Target.PlayerData.citizenid,
-            Contract.Id
-        ]);
-    };
+        const Row = await GetFreeContract(Data.Id, Cid);
+        if (!Row) return Fail("This contract isn't available anymore.");
 
-    return {
-        success: true,
-        message: "Contract succesvol overgedragen!"
-    };
+        await Sql("UPDATE `laptop_boosting` SET `cid` = ? WHERE `id` = ?", [TargetCid, Row.id]);
+        await AddHistory(Cid, "Transferred", Row.class, Row.vehicle);
+        await AddHistory(TargetCid, "Received", Row.class, Row.vehicle);
+        Notify(TargetCid, "Boosting", `You received a class ${Row.class} contract.`);
+        RefreshLaptops(Target.PlayerData.source);
+        return Ok("Contract given away.");
+    });
 };

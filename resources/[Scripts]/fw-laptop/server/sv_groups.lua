@@ -30,6 +30,7 @@ local function RemoveMember(Group, Cid)
         if Member.Cid == Cid then table.remove(Group.Members, Index) break end
     end
     PlayerGroup[Cid] = nil
+    TriggerEvent("fw-laptop:Server:Groups:Left", Group.Id, Cid) -- laptop jobs (fw-boosting) drop the member
 
     if #Group.Members == 0 then Groups[Group.Id] = nil return Sync(nil, Cid) end
     Sync(Group, Cid) -- leader left -> next member leads
@@ -96,6 +97,7 @@ GroupCallback("Disband", function(Player, Cid, Group, IsLeader)
     end
     Groups[Group.Id] = nil
     Sync(nil, table.unpack(Cids))
+    for _, Cid in ipairs(Cids) do TriggerEvent("fw-laptop:Server:Groups:Left", Group.Id, Cid) end
 end)
 
 RegisterNetEvent("fw-laptop:Server:Groups:AcceptInvite", function()

@@ -17,10 +17,26 @@ export const HackSpeed = 50;
 // How many seconds between hacks
 export const HackCooldown = 70;
 
-// How many contracts allowed before you stop receiving contracts
+// Cards per drop, and the time between drops. The timer starts when the first card is opened.
+export const DropSize = 3;
+export const DropCooldown = 1000 * 60 * 60 * 4;
+
+// How long a contract can wait before it has to be started
+export const ContractLifetime = 1000 * 60 * 60 * 24;
+
+// Time to finish a started contract
+export const RunTime = 1000 * 60 * 60 * 2;
+
+// Experience taken when a contract starts, given back when it is finished or cancelled
+export const RepDeposit = 8;
+
+// How many contracts you can hold before you can't open cards, buy or receive any
 export const MaxContractsAllowed = 10;
 
-// How many contracts can be started every 12 hours
+// Highest price on the market (GNE)
+export const MaxPrice = 100000;
+
+// How many contracts can be started per server restart
 export const TsunamiLimit = 6;
 
 // How many contracts can be started a week
@@ -47,7 +63,9 @@ export const ExperienceClasses: {
     { Class: "S+", Experience: 1460 },
 ];
 
-// Klasses boven huidige kan alleen gescratched worden
+// Classes that never come from cards
+export const SpecialClasses: VehicleClass[] = ["A+", "S", "S+"];
+
 export const TierConfigs: {[key: string]: {
     Crypto: string;
     BuyIn: number;

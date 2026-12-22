@@ -7,18 +7,6 @@ export interface BoosterData {
     WeekStartTime: number; // Time of the 7 days.
     ContractsDone: number;
     LastVinScratch: number;
-    IsQueued?: boolean;
-    Cid?: string;
-    Progress?: {
-        Current: string;
-        Previous: string;
-        Next: string;
-        Progress: number;
-    }
-};
-
-export interface Queuer {
-    Source: number;
-    Cid: string;
-    GroupId: number;
+    Cards?: any[]; // false (face down) or the contract that was in it
+    NextAt?: number; // 0 = no card of this drop opened yet
 }

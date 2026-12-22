@@ -1,20 +1,9 @@
-import { Delay, exp } from "../shared/utils"
+import { exp } from "../shared/utils"
 export const FW = exp['fw-core'].GetCoreObject();
 
-import { BoostLocations, DropoffLocations, ScratchLocations } from "../shared/locations";
-import './handlers/laptop'
-import { CurrentContract, CurrentTaskId } from "./handlers/boost";
+import { ScratchLocations } from "../shared/locations";
+import { CurrentRun } from "./handlers/boost";
 import './handlers/garage';
-
-onNet("fw-boosting:Client:CreateGroup", async () => {
-    const MyJob = exp["fw-jobmanager"].GetMyJob()
-    if (!MyJob || !MyJob.CurrentJob) return;
-    if (MyJob.CurrentJob != "boosting") return;
-
-    await FW.SendCallback("fw-jobmanager:Server:CreateGroup", "boosting");
-    await Delay(100);
-    FW.SendCallback("fw-jobmanager:Server:Ready", "boosting", exp["fw-jobmanager"].GetMyJob().CurrentGroup.Id)
-});
 
 setImmediate(() => {
     for (let i = 0; i < ScratchLocations.length; i++) {
@@ -37,14 +26,11 @@ setImmediate(() => {
                 {
                     Name: "boosting-vin-laptop",
                     Icon: "fas fa-laptop",
-                    Label: "Bereid Vin Scratch voor",
+                    Label: "Prepare VIN scratch",
                     EventType: "client",
                     EventName: "fw-boosting:Client:PrepareVIN",
                     EventParams: {},
-                    Enabled: (Entity: number) => {
-                        if (!CurrentContract) return false;
-                        return CurrentContract.Vin && CurrentTaskId == 4
-                    },
+                    Enabled: () => CurrentRun && CurrentRun.Vin && CurrentRun.Step == 4,
                 },
             ],
         });
@@ -57,22 +43,4 @@ setImmediate(() => {
             SetEntityCollision(Object, false, false);
         };
     };
-
-    // for (let i = 0; i < DropoffLocations.length; i++) {
-    //     const {x, y, z} = DropoffLocations[i];
-
-    //     const AreaBlip = AddBlipForRadius(x, y, z, 20.0);
-    //     const BlipCoords = AddBlipForCoord(x, y, z);
-    //     SetBlipSprite(BlipCoords, 227);
-    //     SetBlipColour(BlipCoords, 3)
-    //     SetBlipScale(BlipCoords, 0.5)
-    //     BeginTextCommandSetBlipName("STRING");
-    //     AddTextComponentString(`${i}`);
-    //     EndTextCommandSetBlipName(BlipCoords);
-
-    //     SetBlipHighDetail(AreaBlip, true);
-    //     SetBlipColour(AreaBlip, 1)
-    //     SetBlipAsShortRange(AreaBlip, true)
-    //     SetBlipAlpha(AreaBlip, 255)
-    // }
 });

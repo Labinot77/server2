@@ -1,90 +1,73 @@
-import { VinLimit } from "../../shared/config";
 import { exp } from "../../shared/utils";
-import { BoostVehicles, UnscratchableVehicles } from "../../shared/vehicleClasses";
 import { FW } from "../server";
-import { BoosterData } from "../types";
-let InsertedCids: string[] = [];
+import { BoosterData, VehicleClass } from "../types";
 
-export const GetBoostingDataByCid = async (Cid: string): Promise<BoosterData> => {
-    const Result = await exp['ghmattimysql'].executeSync("SELECT `boosting` FROM `laptop_data` WHERE `cid` = ?", [Cid]);
-    if (!Result[0]) {
-        const BoostData: BoosterData = {
-            Experience: 0,
-            ContractsDone: 0,
-            WeekContracts: 0,
-            WeekScratches: 0,
-            WeekStartTime: new Date().getTime(),
-            LastVinScratch: 0,
-        };
+export const Sql = async (Query: string, Params: any[] = []): Promise<any> => await exp["ghmattimysql"].executeSync(Query, Params);
 
-        await SetBoostingDataByCid(Cid, BoostData, !InsertedCids.includes(Cid))
-        return BoostData;
-    };
+export const InitDatabase = async () => {
+    await Sql(`CREATE TABLE IF NOT EXISTS \`laptop_boosting_history\` (
+        \`id\` int(11) NOT NULL AUTO_INCREMENT,
+        \`cid\` varchar(50) NOT NULL,
+        \`kind\` varchar(16) NOT NULL,
+        \`status\` varchar(16) NOT NULL,
+        \`class\` varchar(4) NOT NULL,
+        \`vehicle\` varchar(64) NOT NULL,
+        \`amount\` int(11) NOT NULL DEFAULT 0,
+        \`xp\` int(11) NOT NULL DEFAULT 0,
+        \`time\` bigint(20) NOT NULL,
+        PRIMARY KEY (\`id\`),
+        KEY \`cid\` (\`cid\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
 
-    return JSON.parse(Result[0].boosting);
+    // Contracts that were running when the server stopped can be started again.
+    await Sql("UPDATE `laptop_boosting` SET `started` = 0 WHERE `started` = 1");
+
+    // Bids of the old auctions go back, those contracts are for sale at their start bid now.
+    const Bids = await Sql("SELECT `bidder`, `bid` FROM `laptop_boosting` WHERE `auction` = 1 AND `bid` > 0");
+    await Sql("UPDATE `laptop_boosting` SET `bid` = 0, `bidder` = '1001' WHERE `bid` > 0");
+    for (const { bidder, bid } of Bids) await AddCrypto(bidder, bid);
 };
 
-export const SetBoostingDataByCid = async (Cid: string, Data: BoosterData, Insert?: boolean): Promise<boolean> => {
-    if (Insert) {
-        InsertedCids.push(Cid);
-        const Result = await exp['ghmattimysql'].executeSync("INSERT INTO `laptop_data` (`cid`, `boosting`) VALUES (?, ?)", [Cid, JSON.stringify(Data)]);
-        return Result.affectedRows > 0;
-    } else {
-        const Result = await exp['ghmattimysql'].executeSync("UPDATE `laptop_data` SET `boosting` = ? WHERE `cid` = ?", [JSON.stringify(Data), Cid]);
-        return Result.affectedRows > 0;
+// Every booster is loaded once and kept in memory: changes are instant, so two requests can't overwrite each other.
+const Boosters: { [key: string]: Promise<BoosterData> } = {};
+
+const LoadBooster = async (Cid: string): Promise<BoosterData> => {
+    const Result = await Sql("SELECT `boosting` FROM `laptop_data` WHERE `cid` = ?", [Cid]);
+    if (!Result[0]) await Sql("INSERT INTO `laptop_data` (`cid`) VALUES (?)", [Cid]);
+
+    return {
+        Experience: 0,
+        ContractsDone: 0,
+        WeekContracts: 0,
+        WeekScratches: 0,
+        WeekStartTime: Date.now(),
+        LastVinScratch: 0,
+        ...JSON.parse(Result[0]?.boosting || "{}"),
     };
 };
 
-export const AddCryptoToPlayer = async (Cid: string, Crypto: string, Amount: number) => {
+export const GetBooster = (Cid: string) => Boosters[Cid] = Boosters[Cid] || LoadBooster(Cid);
+
+export const SaveBooster = async (Cid: string) =>
+    Sql("UPDATE `laptop_data` SET `boosting` = ? WHERE `cid` = ?", [JSON.stringify(await GetBooster(Cid)), Cid]);
+
+export const AddCrypto = async (Cid: string, Amount: number) => {
+    if (Amount <= 0) return;
+
     const Player = FW.Functions.GetPlayerByCitizenId(Cid);
-    if (Player) {
-        Player.Functions.AddCrypto(Crypto, Amount);
-    } else {
-        const Result = await exp['ghmattimysql'].executeSync("SELECT money FROM players WHERE citizenid = ?", [Cid])
-        if (!Result[0]) return;
+    if (Player) return Player.Functions.AddCrypto("GNE", Amount);
 
-        const ParsedMoney = JSON.parse(Result[0].money);
-        ParsedMoney["crypto"][Crypto] += Amount;
-        exp['ghmattimysql'].executeSync("UPDATE players SET money = ? WHERE citizenid = ?", [
-            JSON.stringify(ParsedMoney),
-            Cid
-        ]);
-    };
+    const Result = await Sql("SELECT `money` FROM `players` WHERE `citizenid` = ?", [Cid]);
+    if (!Result[0]) return;
+
+    const Money = JSON.parse(Result[0].money);
+    Money.crypto.GNE = (Money.crypto.GNE || 0) + Amount;
+    await Sql("UPDATE `players` SET `money` = ? WHERE `citizenid` = ?", [JSON.stringify(Money), Cid]);
 };
 
-export const IsContractScratchable = async (Cid: string, Vehicle: string): Promise<boolean> => {
-    const CurrentTime = new Date().getTime();
-    const BoosterData = await GetBoostingDataByCid(Cid);
-    if (BoosterData.ContractsDone == 0) return false;
+type HistoryStatus = "Completed" | "Scratched" | "Failed" | "Cancelled" | "Declined" | "Expired" | "Transferred" | "Received" | "Sold" | "Bought";
 
-    // Is the limit reached?
-    const HasWeekEnded = (CurrentTime - BoosterData.LastVinScratch) / (1000 * 60 * 60) >= 168;
-    if (!HasWeekEnded && BoosterData.WeekScratches >= VinLimit) return false;
-
-    // Is the vehicle unscratchable?
-    if (UnscratchableVehicles.includes(Vehicle)) return false;
-
-    // Is the limit reached of this specific vehicle?
-    const BoostVehicle = BoostVehicles.find(Val => Val.Vehicle == Vehicle);
-    if (!BoostVehicle || BoostVehicle.Class == "D") return false;
-
-    const VehicleLimit = BoostVehicle.TotalScratchesAvailable
-    if (VehicleLimit == 0) return false;
-
-    const Result = await exp['ghmattimysql'].executeSync('SELECT COUNT(*) as TotalScratches FROM `player_vehicles` WHERE `vinscratched` = 1 AND `vehicle` = ?', [Vehicle]);
-    return Result[0].TotalScratches < VehicleLimit;
-};
-
-export const AddPlayerRep = async (Cid: string, Rep: number) => {
-    const BoostData = await GetBoostingDataByCid(Cid);
-    BoostData.Experience += Rep;
-
-    SetBoostingDataByCid(Cid, BoostData);
-};
-
-export const RemovePlayerRep = async (Cid: string, Rep: number) => {
-    const BoostData = await GetBoostingDataByCid(Cid);
-    BoostData.Experience -= Rep;
-
-    SetBoostingDataByCid(Cid, BoostData);
-};
+export const AddHistory = (Cid: string, Status: HistoryStatus, Class: VehicleClass, Vehicle: string, Amount = 0, Xp = 0) =>
+    Sql("INSERT INTO `laptop_boosting_history` (`cid`, `kind`, `status`, `class`, `vehicle`, `amount`, `xp`, `time`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
+        Cid, Status == "Sold" || Status == "Bought" ? "market" : "contract", Status, Class, Vehicle, Amount, Xp, Date.now()
+    ]);
