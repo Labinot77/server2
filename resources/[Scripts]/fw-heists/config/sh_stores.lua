@@ -17,11 +17,14 @@ Config.Register = {
     -- The screwdriver in the hand. Change the model here for another prop.
     Hand = { Model = 'prop_tool_screwdvr01', Bone = 28422, Offset = vector3(0.092, 0.064, -0.001), Rotation = vector3(105.0, 0.0, -17.5) },
     Cash = {
-        Model = 'prop_anim_cash_pile_01',
-        Packs = { 2, 4 },         -- at least 2
+        Model = 'fwb_till_cash_01',
+        Packs = { 2, 4 },         -- at least 2, at most 8
         PickupTime = 1200,         -- ms per stack
         Anim = { Dict = 'oddjobs@shop_robbery@rob_till', Name = 'loop' },
-        Slots = { vector3(-0.038, 0.152, 0.028), vector3(0.042, 0.152, 0.028), vector3(-0.122, 0.152, 0.028), vector3(0.122, 0.152, 0.028) }, -- on the drawer
+        Slots = {                  -- on the drawer, one per compartment: front row first
+            vector3(-0.0379, 0.0797, -0.0268), vector3(0.0416, 0.0797, -0.0268), vector3(-0.1218, 0.0797, -0.0268), vector3(0.1224, 0.0797, -0.0268),
+            vector3(-0.0379, 0.2258, -0.0268), vector3(0.0416, 0.2258, -0.0268), vector3(-0.1218, 0.2258, -0.0268), vector3(0.1224, 0.2258, -0.0268),
+        },
         -- Totals, split over the packs. The second values are with the 'Stores' buff.
         Money = { { 80, 170 }, { 100, 210 } },
         Rolls = { Item = 'money-roll', Chance = 43, Amount = { { 1, 4 }, { 2, 6 } } },
