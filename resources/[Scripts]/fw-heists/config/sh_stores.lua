@@ -13,15 +13,15 @@ Config.Register = {
     MaxTime = 60000,               -- ms, a robbery that takes longer is cancelled
     SkillTest = { 8, { 10, 15 }, { 1500, 3000 } }, -- streak, gap, speed
     Pry = { Dict = 'veh@break_in@0h@p_m_one@', Name = 'low_force_entry_ds' },
-    Drawer = { Dict = 'mp_am_hold_up', Open = 'holdup_victim_20s_till', Start = 0.452, Opened = 'till_end_loop_till', Bone = 'P_Till_01_S_Drawer' },
+    Drawer = { Dict = 'mp_am_hold_up', Open = 'holdup_victim_20s_till', Start = 0.452, Opened = 'till_end_loop_till' },
     -- The screwdriver in the hand. Change the model here for another prop.
     Hand = { Model = 'prop_tool_screwdvr01', Bone = 28422, Offset = vector3(0.092, 0.064, -0.001), Rotation = vector3(105.0, 0.0, -17.5) },
     Cash = {
-        Model = 'prop_anim_cash_pile_01',
+        Model = 'v_corp_cashpack',  -- same packs as in the safe
         Packs = { 2, 4 },         -- at least 2
-        PickupTime = 1200,
+        PickupTime = 1200, PickupDistance = 1.5,
         Anim = { Dict = 'oddjobs@shop_robbery@rob_till', Name = 'loop' },
-        Slots = { vector3(-0.038, 0.152, 0.028), vector3(0.042, 0.152, 0.028), vector3(-0.122, 0.152, 0.028), vector3(0.122, 0.152, 0.028) }, -- on the drawer
+        Slots = { vector3(-0.081, -0.380, -0.092), vector3(0.079, -0.380, -0.092), vector3(-0.081, -0.236, -0.092), vector3(0.079, -0.236, -0.092) }, -- in the open drawer, front row first
         -- Totals, split over the packs. The second values are with the 'Stores' buff.
         Money = { { 80, 170 }, { 100, 210 } },
         Rolls = { Item = 'money-roll', Chance = 43, Amount = { { 1, 4 }, { 2, 6 } } },
