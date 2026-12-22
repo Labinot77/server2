@@ -12,15 +12,12 @@
     export let Open;             // async: asks the server, true when it opened
     export let Status = "";      // text under an opened card
     export let Gone = false;     // opened, but not yours anymore
-    export let Started = false;
     export let Disabled = false;
-    export let Revealing = false; // bound: nothing outside this card should show the contract yet
 
     let Phase = "idle"; // idle | charging | opening | failed
 
     const Reveal = async () => {
         if (Phase != "idle") return;
-        Revealing = true;
         Phase = "charging";
         const [Opened] = await Promise.all([Open(Index), Delay(.55)]);
         await tick();
@@ -29,7 +26,6 @@
         Phase = Works ? "opening" : "failed";
         await Delay(Works ? (ReducedMotion ? .3 : 1.15) : .4);
         Phase = "idle";
-        Revealing = false;
     };
 
     // Sparks leave from the seam. The rarer the class, the more there are.
@@ -49,7 +45,7 @@
 
     <div class="frame">
         {#if Card}
-            <button type="button" class="contract" disabled={Covered || Gone || Started} on:click>
+            <button type="button" class="contract" disabled={Covered || Gone} on:click>
                 <ContractFace Contract={Card}><span class="status">{Status}</span></ContractFace>
             </button>
         {/if}
@@ -91,18 +87,18 @@
 </div>
 
 <style>
-    .card { position: relative; width: min(100%, 28.5vh); aspect-ratio: 260 / 445; }
-    .frame { position: absolute; inset: 0; overflow: hidden; border-radius: .5vh; }
+    .card { position: relative; flex: none; height: 100%; aspect-ratio: 260 / 445; }
+    .frame { position: absolute; inset: 0; overflow: hidden; border-radius: var(--radius); }
 
     /* Rarer = stronger */
-    .glow { position: absolute; inset: 0; border-radius: .5vh; box-shadow: 0 0 3.4vh .2vh rgb(var(--class)); opacity: calc(.12 + var(--rank) * .085); }
+    .glow { position: absolute; inset: 0; border-radius: var(--radius); box-shadow: 0 0 2.8vh .1vh rgb(var(--class)); opacity: calc(.1 + var(--rank) * .07); }
 
     button { position: absolute; inset: 0; display: block; width: 100%; height: 100%; padding: 0; border: none; color: inherit; background: none; cursor: pointer; }
-    button:focus-visible { outline: .2vh solid var(--accent); outline-offset: -.2vh; }
+    .frame button:focus-visible { outline-offset: -.2vh; }
 
     .contract:disabled { cursor: default; }
     .gone .contract, .gone .glow { opacity: .38; }
-    .status { flex: none; margin: 1.3vh -1.5vh -1.5vh; padding: 1.05vh; text-align: center; font: 700 1.3vh var(--mono); color: rgb(var(--class)); background: rgba(var(--class), .12); transition: background .12s ease; }
+    .status { flex: none; margin: var(--gap-3) calc(var(--gap-4) * -1) calc(var(--gap-4) * -1); text-align: center; font: 600 var(--size-s)/var(--control) var(--font); letter-spacing: .05em; text-transform: uppercase; color: rgb(var(--class)); background: rgba(var(--class), .12); transition: background .12s ease; }
     .contract:hover:enabled .status { color: var(--ink); background: rgb(var(--class)); }
 
     .half, .lit, .edge { position: absolute; inset: 0; }

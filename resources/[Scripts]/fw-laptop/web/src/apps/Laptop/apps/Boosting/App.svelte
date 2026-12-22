@@ -1,21 +1,42 @@
 <script>
-    import { onDestroy, onMount } from "svelte";
+    import { onDestroy, onMount, tick } from "svelte";
     import AppContainer from "../components/AppContainer.svelte";
-    import EmptyState from "../components/EmptyState.svelte";
-    import TabBar from "../components/TabBar.svelte";
-    import Contracts from "./Contracts.svelte";
+    import ContractPage from "./ContractPage.svelte";
     import History from "./History.svelte";
-    import LevelProgress from "./LevelProgress.svelte";
+    import Home from "./Home.svelte";
     import Levels from "./Levels.svelte";
     import Market from "./Market.svelte";
+    import Message from "./Message.svelte";
+    import NavBar from "./NavBar.svelte";
+    import RunPage from "./RunPage.svelte";
+    import Unlocks from "./Unlocks.svelte";
     import { Notify, OnEvent } from "../../../../utils/Utils";
     import { Call, ToList } from "../components/AppHelpers";
-    import { Gne, Now, SyncClock } from "./_boosting";
+    import { Now, SyncClock } from "./_boosting";
+    import "./boosting.css";
 
-    let Tab = "Contracts";
+    let Tab = "Home";
+    let Detail = false; // page on top of the tab: { Page: "Contract" | "Run", Id }. The tab stays mounted, so Back finds its scroll and filters as they were
+    let Opener;         // gets the focus back
     let State = false, Failed = false;
     let Updates = 0; // changes when History has to reload
     let UpdateTimer, LastDue = 0;
+
+    const Go = NewTab => {
+        Tab = NewTab;
+        Detail = false;
+    };
+
+    const Show = (Page, Id) => {
+        if (!Detail) Opener = document.activeElement;
+        Detail = { Page, Id };
+    };
+
+    const Back = async () => {
+        Detail = false;
+        await tick();
+        Opener?.focus({ preventScroll: true });
+    };
 
     // Replies can arrive out of order: an older one never replaces a newer one.
     const Apply = New => {
@@ -64,58 +85,47 @@
     onDestroy(() => clearTimeout(UpdateTimer));
 
     $: OnDue($Now); // the timer ran out: get the new cards
-    $: Tabs = [
-        { Id: "Contracts", Icon: "layer-group" },
-        { Id: "Market", Icon: "store", Count: State ? State.Market.length : undefined },
-        { Id: "History", Icon: "history" },
-        { Id: "Levels", Icon: "signal" },
-    ];
 </script>
 
-<AppContainer class="t-app" AppId="Boosting" App="Boosting" style="--accent: #3df0b0; --accent-soft: rgba(61, 240, 176, .1); --ink: #03130e;
-    --bg: #050d0c; --panel: #081412; --card: #0d1e1b; --card-hover: #13302a; --line: rgba(130, 255, 215, .11); --muted: #8aa79f;
-    --mono: 'Cascadia Mono', Consolas, 'JetBrains Mono', 'DejaVu Sans Mono', monospace;">
+<AppContainer class="t-app" AppId="Boosting" App="Boosting">
     <div class="boosting">
         {#if State}
-            <div class="bar">
-                <TabBar {Tabs} bind:Active={Tab}>
-                    <LevelProgress Level={State.Level} on:click={() => Tab = "Levels"}/>
-                    <span class="balance" title="Your balance"><i class="fas fa-coins" aria-hidden="true"></i>{Gne(State.Balance)}</span>
-                </TabBar>
-            </div>
+            <NavBar {State} {Tab} {Go}/>
 
-            {#if Tab == "Contracts"}
-                <Contracts {State} {Act}/>
-            {:else if Tab == "Market"}
-                <Market {State} {Act}/>
-            {:else if Tab == "History"}
-                <History {Updates}/>
-            {:else}
-                <Levels {State}/>
-            {/if}
+            <main>
+                <div class="tab" class:covered={Detail}>
+                    {#if Tab == "Home"}
+                        <Home {State} {Go} {Show}/>
+                    {:else if Tab == "Market"}
+                        <Market {State} {Show}/>
+                    {:else if Tab == "Unlocks"}
+                        <Unlocks {State} {Act} {Show}/>
+                    {:else if Tab == "Levels"}
+                        <Levels {State}/>
+                    {:else}
+                        {#key Tab}<History {Updates} Kind={Tab == "Market history" ? "market" : "contract"}/>{/key}
+                    {/if}
+                </div>
+
+                {#if Detail.Page == "Run"}
+                    <RunPage {State} {Act} {Go} {Back} From={Tab}/>
+                {:else if Detail}
+                    {#key Detail.Id}<ContractPage Id={Detail.Id} {State} {Act} {Show} {Back} From={Tab}/>{/key}
+                {/if}
+            </main>
         {:else if Failed}
-            <EmptyState Icon="exclamation-triangle" Title="Couldn't load your contracts" Text="Something went wrong. Try again in a moment.">
-                <button class="t-btn" on:click={Load}>Try again</button>
-            </EmptyState>
+            <Message Icon="exclamation-triangle" Title="Couldn't load your contracts" Text="Something went wrong. Try again in a moment.">
+                <button type="button" class="b-btn" on:click={Load}>Try again</button>
+            </Message>
         {:else}
-            <EmptyState Loading Title="Loading contracts"/>
+            <Message Loading Title="Loading contracts"/>
         {/if}
     </div>
 </AppContainer>
 
 <style>
-    .boosting {
-        position: relative;
-        box-sizing: border-box;
-        height: calc(100% - 3vh);
-        display: flex;
-        flex-direction: column;
-        background: radial-gradient(ellipse at 32% 58%, #0b2621 0%, transparent 62%);
-    }
-    /* Squarer than the other apps, to match the cards */
-    .boosting :global(.t-btn), .boosting :global(.t-input), .boosting :global(.segmented), .boosting :global(.segmented button), .boosting :global(form[role=dialog]) { border-radius: .4vh; }
-
-    .bar { flex: none; --font: var(--mono); }
-    .balance { display: flex; align-items: center; gap: .9vh; padding-left: 1.6vh; border-left: .1vh solid var(--line); line-height: 2.8vh; font: 700 1.45vh/2.8vh var(--mono); white-space: nowrap; }
-    .balance i { color: var(--accent); }
+    .boosting { box-sizing: border-box; height: calc(100% - 3vh); display: flex; flex-direction: column; font-family: var(--font); color: var(--text); background: radial-gradient(ellipse at 50% 60%, rgba(12, 60, 54, .38) 0%, transparent 70%), var(--bg); }
+    main { position: relative; flex: 1; min-height: 0; }
+    .tab { position: absolute; inset: 0; }
+    .covered { visibility: hidden; }
 </style>

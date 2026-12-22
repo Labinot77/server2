@@ -1,10 +1,10 @@
 <script>
-    import EmptyState from "../components/EmptyState.svelte";
-    import Segmented from "../components/Segmented.svelte";
-    import ClassBadge from "./ClassBadge.svelte";
+    import ClassHex from "./ClassHex.svelte";
+    import Message from "./Message.svelte";
     import { Call, ToList } from "../components/AppHelpers";
     import { SignedGne } from "./_boosting";
 
+    export let Kind = "contract"; // contract | market
     export let Updates = 0;
 
     // Status: [label, icon, tone]
@@ -21,48 +21,49 @@
         Bought: ["Bought", "arrow-down", ""],
     };
 
-    let Kind = "contract";
     let Items = false, Failed = false;
 
     const Load = async () => {
         Failed = false;
         const Result = await Call("Boosting/GetHistory");
-        if (Result) Items = ToList(Result).sort((A, B) => B.Time - A.Time);
+        if (Result) Items = ToList(Result).filter(Item => Item.Kind == Kind).sort((A, B) => B.Time - A.Time);
         else Failed = !Items;
     };
 
     const FormatTime = Time => new Date(Time).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
     $: Updates, Load();
-    $: Shown = (Items || []).filter(Item => Item.Kind == Kind);
+    $: IsMarket = Kind == "market";
 </script>
 
-<div class="history">
-    <div class="head">
-        <h2>{Kind == "contract" ? "Contract history" : "Market history"}</h2>
-        <Segmented Label="History" Options={[["contract", "Contracts"], ["market", "Market"]]} bind:Value={Kind}/>
+<div class="b-page">
+    <div class="b-head">
+        <div>
+            <h2 class="b-title">{IsMarket ? "Market history" : "Contract history"}</h2>
+            <p class="b-muted">{IsMarket ? "Contracts you bought and sold" : "What happened to your contracts"}</p>
+        </div>
     </div>
 
     {#if Failed}
-        <EmptyState Icon="exclamation-triangle" Title="Couldn't load your history" Text="Something went wrong. Try again in a moment.">
-            <button class="t-btn" on:click={Load}>Try again</button>
-        </EmptyState>
+        <Message Icon="exclamation-triangle" Title="Couldn't load your history" Text="Something went wrong. Try again in a moment.">
+            <button type="button" class="b-btn" on:click={Load}>Try again</button>
+        </Message>
     {:else if !Items}
-        <EmptyState Loading Title="Loading history"/>
-    {:else if Shown.length == 0}
-        <EmptyState Icon="history" Title="Nothing here yet" Text={Kind == "contract" ? "Contracts you finish, lose or give away show up here." : "Contracts you buy or sell show up here."}/>
+        <Message Loading Title="Loading history"/>
+    {:else if !Items.length}
+        <Message Icon="history" Title="Nothing here yet" Text={IsMarket ? "Contracts you buy or sell show up here." : "Contracts you finish, lose or give away show up here."}/>
     {:else}
-        <div class="table t-scroll">
-            <div class="tr th" class:market={Kind == "market"}><span>Result</span><span></span><span>Car</span>{#if Kind == "contract"}<span class="num">XP</span>{/if}<span class="num">GNE</span><span class="num">Date</span></div>
-            {#each Shown as Item (Item.Id)}
+        <div class="b-scroll">
+            <div class="b-row head b-label" class:market={IsMarket}><span>Class</span><span>Vehicle</span><span>Result</span>{#if !IsMarket}<span class="right">XP</span>{/if}<span class="right">Amount</span><span class="right">Date</span></div>
+            {#each Items as Item (Item.Id)}
                 {@const [Label, Icon, Tone] = Statuses[Item.Status] || [Item.Status, "circle", ""]}
-                <div class="tr" class:market={Kind == "market"}>
+                <div class="b-row" class:market={IsMarket}>
+                    <ClassHex Class={Item.Class}/>
+                    <span class="car b-cut" title={Item.VehicleLabel}>{Item.VehicleLabel}</span>
                     <span class="status {Tone}"><i class="fas fa-{Icon}" aria-hidden="true"></i>{Label}</span>
-                    <ClassBadge Class={Item.Class}/>
-                    <b>{Item.VehicleLabel}</b>
-                    {#if Kind == "contract"}<span class="num">{Item.Xp ? `${Item.Xp > 0 ? "+" : ""}${Item.Xp}` : "-"}</span>{/if}
-                    <span class="num amount" class:plus={Item.Amount > 0} class:zero={!Item.Amount}>{SignedGne(Item.Amount)}</span>
-                    <span class="num date">{FormatTime(Item.Time)}</span>
+                    {#if !IsMarket}<span class="b-num right" class:zero={!Item.Xp}>{Item.Xp ? `${Item.Xp > 0 ? "+" : ""}${Item.Xp}` : "-"}</span>{/if}
+                    <span class="b-num right" class:ok={Item.Amount > 0} class:zero={!Item.Amount}>{SignedGne(Item.Amount)}</span>
+                    <span class="b-num right zero">{FormatTime(Item.Time)}</span>
                 </div>
             {/each}
         </div>
@@ -70,21 +71,12 @@
 </div>
 
 <style>
-    .history { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-    .head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 2vh 2.4vh 1.2vh; }
-    h2 { font: 600 2.5vh/1.3 var(--mono); }
-
-    .table { flex: 1; min-height: 0; padding: 0 2.4vh 2vh; }
-    .tr { display: grid; grid-template-columns: 18vh 3vh minmax(0, 1fr) 9vh 14vh 16vh; align-items: center; gap: 1.6vh; padding: 1vh 1.2vh; border-bottom: .1vh solid var(--line); font: 1.4vh var(--font); }
-    .tr.market { grid-template-columns: 18vh 3vh minmax(0, 1fr) 14vh 16vh; }
-    .tr b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .th { position: sticky; top: 0; z-index: 1; font-size: 1.2vh; color: var(--muted); background: var(--bg); }
-
-    .status { display: flex; align-items: center; gap: 1vh; color: var(--muted); }
-    .status i { width: 1.6vh; text-align: center; font-size: 1.2vh; }
-    .ok, .plus { color: var(--ok); }
-    .bad { color: var(--bad); }
-    .num { text-align: right; font-variant-numeric: tabular-nums; }
-    .amount { font: 600 1.4vh var(--mono); }
-    .zero, .date { color: var(--muted); }
+    .b-row { grid-template-columns: 5vh minmax(0, 1fr) 22vh 9vh 15vh 18vh; }
+    .b-row.market { grid-template-columns: 5vh minmax(0, 1fr) 22vh 15vh 18vh; }
+    .car { font-weight: 600; }
+    .status { display: flex; align-items: center; gap: var(--gap-3); color: var(--muted); }
+    .status i { width: var(--size-l); text-align: center; font-size: var(--size-s); }
+    .ok, .status.ok { color: var(--ok); }
+    .status.bad { color: var(--bad); }
+    .zero { color: var(--muted); }
 </style>

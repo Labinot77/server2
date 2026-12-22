@@ -1,0 +1,110 @@
+/* Design system of the Boosting app. Everything is defined once, here: components only add layout.
+   Fonts: paths are relative to public/build/bundle.css. */
+@font-face { font-family: "Exo 2"; font-weight: 400; font-display: block; src: url("../fonts/exo-2-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Exo 2"; font-weight: 500; font-display: block; src: url("../fonts/exo-2-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Exo 2"; font-weight: 600; font-display: block; src: url("../fonts/exo-2-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Kode Mono"; font-weight: 400; font-display: block; src: url("../fonts/kode-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Kode Mono"; font-weight: 600; font-display: block; src: url("../fonts/kode-mono-latin-600-normal.woff2") format("woff2"); }
+
+.boosting {
+    --font: "Exo 2", "Segoe UI", sans-serif;
+    --mono: "Kode Mono", Consolas, monospace; /* titles, clocks and big numbers */
+
+    --size-s: 1.3vh;  /* labels, buttons */
+    --size-m: 1.5vh;  /* text */
+    --size-l: 1.8vh;  /* names, totals */
+    --size-xl: 2.6vh; /* page titles */
+    --size-xxl: 4vh;  /* one number per page */
+
+    --gap-1: .4vh;
+    --gap-2: .8vh;
+    --gap-3: 1.2vh;
+    --gap-4: 1.6vh;
+    --gap-6: 2.4vh;
+    --gap-8: 3.2vh;
+
+    --radius: .2vh;
+    --control: 3.8vh;
+    --control-small: 3vh;
+
+    --bg: #020b0c;
+    --panel: #04120f;
+    --card: rgba(110, 235, 205, .045);
+    --card-hover: rgba(110, 235, 205, .1);
+    --line: rgba(130, 240, 215, .14);
+    --line-strong: rgba(130, 240, 215, .34);
+    --text: #e9f6f2;
+    --muted: #8faaa3;
+    --accent: #56e6c4;
+    --accent-soft: rgba(86, 230, 196, .12);
+    --ink: #02110d;
+    --ok: #62e096;
+    --warn: #f0c35a;
+    --bad: #ff7a72;
+    --danger: #b9323a;
+}
+
+/* Text */
+.b-title { font: 400 var(--size-xl)/1.25 var(--mono); text-transform: uppercase; color: var(--text); }
+.b-name { font: 600 var(--size-l)/1.3 var(--font); color: var(--text); }
+.b-text { font: 400 var(--size-m)/1.5 var(--font); color: var(--text); }
+.b-muted { font: 400 var(--size-m)/1.5 var(--font); color: var(--muted); }
+.b-label { font: 500 var(--size-s)/1.4 var(--font); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.b-num { font: 500 var(--size-m)/1.4 var(--font); font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
+.b-cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Page: a title row that stays, and a part that scrolls */
+.b-page { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.b-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--gap-6); min-height: var(--control); padding: var(--gap-4) var(--gap-8) var(--gap-4); }
+.b-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--gap-8) var(--gap-6); }
+.b-scroll::-webkit-scrollbar { width: .6vh; }
+.b-scroll::-webkit-scrollbar-thumb { background: var(--line-strong); }
+
+.b-panel { box-sizing: border-box; border: .1vh solid var(--line); border-radius: var(--radius); background: var(--card); }
+
+/* Controls */
+.b-btn {
+    flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--gap-2);
+    box-sizing: border-box; height: var(--control); padding: 0 var(--gap-6);
+    border: .1vh solid var(--accent); border-radius: var(--radius);
+    font: 600 var(--size-s)/1 var(--font); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap;
+    color: var(--ink); background: var(--accent); cursor: pointer; transition: background .12s ease, border-color .12s ease;
+}
+.b-btn:hover { border-color: #8df5dc; background: #8df5dc; }
+.b-btn.secondary { border-color: var(--line-strong); color: var(--text); background: transparent; }
+.b-btn.secondary:hover { border-color: var(--accent); background: var(--accent-soft); }
+.b-btn.danger { border-color: var(--danger); color: #fff; background: var(--danger); }
+.b-btn.danger:hover { border-color: #cf3f48; background: #cf3f48; }
+.b-btn.small { height: var(--control-small); padding: 0 var(--gap-4); }
+
+.b-input { box-sizing: border-box; width: 100%; height: var(--control); padding: 0 var(--gap-3); border: .1vh solid var(--line-strong); border-radius: var(--radius); outline: none; font: 400 var(--size-m)/1 var(--font); color: var(--text); background: var(--bg); transition: border-color .12s ease; }
+select.b-input { appearance: none; padding-right: var(--gap-8); background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238faaa3' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat right 1.2vh center / 1vh .6vh; cursor: pointer; }
+.b-input::placeholder { color: var(--muted); }
+.b-input:hover, .b-input:focus { border-color: var(--accent); }
+
+/* A row of choices: filters and the actions of a contract */
+.b-choice { flex: none; box-sizing: border-box; height: var(--control); min-width: var(--control); padding: 0 var(--gap-3); border: .1vh solid var(--line); border-radius: var(--radius); font: 500 var(--size-s)/1 var(--font); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); background: transparent; cursor: pointer; transition: color .12s ease, border-color .12s ease; }
+.b-choice:hover { border-color: var(--line-strong); color: var(--text); }
+.b-choice.active { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
+
+.boosting button:focus-visible { outline: .2vh solid var(--accent); outline-offset: .2vh; }
+.boosting button:disabled { cursor: default; }
+.b-btn:disabled { opacity: .4; pointer-events: none; }
+
+/* Tables: the component sets grid-template-columns on .b-row */
+.b-row { box-sizing: border-box; display: grid; align-items: center; gap: var(--gap-4); width: 100%; min-height: 5.2vh; padding: var(--gap-1) var(--gap-4); border: none; border-bottom: .1vh solid var(--line); text-align: left; font: 400 var(--size-m)/1.35 var(--font); color: var(--text); background: transparent; }
+.b-row.head { position: sticky; top: 0; z-index: 1; min-height: 3.6vh; font-size: var(--size-s); color: var(--muted); background: var(--bg); }
+button.b-row { cursor: pointer; transition: background .12s ease; }
+button.b-row:hover { background: var(--card-hover); }
+.boosting button.b-row:focus-visible { outline-offset: -.2vh; }
+.b-row .right { text-align: right; }
+
+/* Label and value pairs */
+.b-facts > div { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-4); min-height: 3.2vh; border-bottom: .1vh solid var(--line); }
+.b-facts > div:last-child { border-bottom: none; }
+.b-facts dt { font: 400 var(--size-m)/1.4 var(--font); color: var(--muted); }
+.b-facts dd { text-align: right; font: 500 var(--size-m)/1.4 var(--font); font-variant-numeric: tabular-nums; color: var(--text); }
+
+@media (prefers-reduced-motion: reduce) {
+    .boosting *, .boosting *::before { transition: none !important; }
+}

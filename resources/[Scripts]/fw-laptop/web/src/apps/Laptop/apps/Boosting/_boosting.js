@@ -10,10 +10,12 @@ export const ClassColors = {
     S: "255, 172, 64",
     "S+": "255, 88, 76",
 };
+export const Tabs = ["Home", "Market", "Unlocks", "Contract history", "Market history", "Levels"];
+
 export const Classes = Object.keys(ClassColors);
 
 // Sets --class (colour) and --rank (0 = most common) for a class.
-export const ClassStyle = Class => `--class: ${ClassColors[Class] || "61, 240, 176"}; --rank: ${Math.max(0, Classes.indexOf(Class))};`;
+export const ClassStyle = Class => `--class: ${ClassColors[Class] || "86, 230, 196"}; --rank: ${Math.max(0, Classes.indexOf(Class))};`;
 
 export const ReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -30,6 +32,9 @@ export const SyncClock = ServerNow => Offset.set(ServerNow - Date.now());
 export const Gne = Value => `${(Value || 0).toLocaleString("en-US")} GNE`;
 export const SignedGne = Value => Value ? `${Value > 0 ? "+" : "-"}${Gne(Math.abs(Value))}` : "-";
 export const Payout = ([Min, Max]) => Min == Max ? Gne(Max) : `${Min} to ${Gne(Max)}`;
+
+export const Count = Value => Value || "None";
+export const Cost = Value => Value ? Gne(Value) : "Free";
 
 // ms -> 03:59:52
 export const Countdown = Ms => {
