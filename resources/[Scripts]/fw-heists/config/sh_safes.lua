@@ -42,34 +42,34 @@ Config.StoreSafe = {
 }
 
 -- Height = safe base above the floor. Hide = map props standing in the way: { model, x, y, floor z }
-local Stand = { Model = 'v_res_tre_bedsidetable', Offset = vector2(-0.225, 0.275) }
+local Stand = { Model = 'bkr_prop_fakeid_table', Offset = vector2(-0.09, 0.275) }
 Config.SafeStores = {
-    ['247'] = { Height = 0.805, Stand = Stand, Hide = { { 'prop_crate_11d', -0.078, 0.252, 0.0 } } },
+    ['247'] = { Height = 0.822, Stand = Stand, Hide = { { 'prop_crate_11d', -0.078, 0.447, 0.0 } } },
     gas = { Height = 0.819, Hide = { { 'prop_inout_tray_02', -0.166, 0.317, 0.78 }, { 'v_res_mousemat', -0.368, -0.05, 0.8 } } },
-    liquor = { Height = 0.801, Stand = Stand, Hide = { { 'prop_rub_stool', 0.139, -0.304, 0.23 }, { 'prop_hobo_seat_01', -0.507, -0.232, 0.18 }, { 'prop_hobo_seat_01', -0.507, -1.312, 0.18 } } },
+    liquor = { Height = 0.822, Stand = Stand, Hide = { { 'prop_rub_stool', 0.239, -0.159, 0.23 }, { 'prop_hobo_seat_01', -0.407, -0.087, 0.18 }, { 'prop_hobo_seat_01', -0.407, -1.167, 0.18 } } },
 }
 
 Config.Safes = {
-    { Store = '247',    Coords = vector4(30.949, -1339.309, 29.302, 0.0) },
+    { Store = '247',    Coords = vector4(30.949, -1339.504, 29.319, 0.0) },
     { Store = 'gas',    Coords = vector4(-44.113, -1748.458, 29.240, 49.99) },
-    { Store = 'liquor', Coords = vector4(1125.340, -979.831, 45.216, 7.84) },
+    { Store = 'liquor', Coords = vector4(1125.261, -979.988, 45.237, 7.84) },
     { Store = 'gas',    Coords = vector4(-710.198, -904.649, 19.035, 90.0) },
-    { Store = 'liquor', Coords = vector4(-1220.450, -917.445, 11.127, 123.86) },
-    { Store = '247',    Coords = vector4(380.794, 332.600, 103.371, 345.88) },
+    { Store = 'liquor', Coords = vector4(-1220.274, -917.447, 11.148, 123.86) },
+    { Store = '247',    Coords = vector4(380.746, 332.411, 103.388, 345.88) },
     { Store = 'gas',    Coords = vector4(1159.130, -314.606, 69.025, 100.0) },
-    { Store = 'liquor', Coords = vector4(-1477.590, -374.771, 38.964, 224.93) },
-    { Store = 'liquor', Coords = vector4(-2958.246, 386.544, 13.843, 176.39) },
-    { Store = '247',    Coords = vector4(-3048.564, 588.261, 7.714, 107.76) },
-    { Store = '247',    Coords = vector4(-3249.682, 1007.124, 12.635, 85.07) },
-    { Store = '247',    Coords = vector4(543.687, 2662.560, 41.961, 187.5) },
-    { Store = 'liquor', Coords = vector4(1169.757, 2719.239, 36.958, 270.0) },
-    { Store = '247',    Coords = vector4(2674.203, 3288.961, 55.046, 60.87) },
-    { Store = '247',    Coords = vector4(1961.699, 3750.180, 32.148, 30.0) },
+    { Store = 'liquor', Coords = vector4(-1477.622, -374.598, 38.985, 224.93) },
+    { Store = 'liquor', Coords = vector4(-2958.137, 386.682, 13.864, 176.39) },
+    { Store = '247',    Coords = vector4(-3048.378, 588.320, 7.731, 107.76) },
+    { Store = '247',    Coords = vector4(-3249.488, 1007.107, 12.652, 85.07) },
+    { Store = '247',    Coords = vector4(543.662, 2662.753, 41.978, 187.5) },
+    { Store = 'liquor', Coords = vector4(1169.612, 2719.339, 36.979, 270.0) },
+    { Store = '247',    Coords = vector4(2674.373, 3288.866, 55.063, 60.87) },
+    { Store = '247',    Coords = vector4(1961.797, 3750.011, 32.165, 30.0) },
     { Store = 'gas',    Coords = vector4(1707.753, 4921.102, 41.883, 325.0) },
-    { Store = '247',    Coords = vector4(1737.215, 6419.517, 34.842, 333.64) },
-    { Store = '247',    Coords = vector4(2549.473, 387.609, 108.428, 87.72) },
-    { Store = 'liquor', Coords = vector4(-169.754, 6318.098, 30.387, 45.0) },
-    { Store = '247',    Coords = vector4(170.761, 6642.691, 31.504, 315.0) },
+    { Store = '247',    Coords = vector4(1737.128, 6419.342, 34.859, 333.64) },
+    { Store = '247',    Coords = vector4(2549.668, 387.601, 108.445, 87.72) },
+    { Store = 'liquor', Coords = vector4(-169.722, 6317.925, 30.408, 45.0) },
+    { Store = '247',    Coords = vector4(170.623, 6642.553, 31.521, 315.0) },
     { Store = 'gas',    Coords = vector4(-1829.198, 798.078, 138.018, 132.47) },
 }
 
