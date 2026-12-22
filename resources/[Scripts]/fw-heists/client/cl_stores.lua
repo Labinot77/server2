@@ -84,16 +84,27 @@ local function PryOpen(Id)
     Busy = false
 end
 
-local function TakeCash(Id, Slot)
-    if Busy then return end
+-- One grab empties the drawer: a stack disappears (for everyone) and is paid every PickupTime. Cancelling keeps the rest in the drawer.
+local function GrabCash(Id)
+    if Busy or not Open[Id] then return end
     Busy = true
     StandAtTill(Tills[Id].Obj)
-    local Anim = C.Cash.Anim
+    local Anim, Slots, Grabbing = C.Cash.Anim, {}, true
+    for Slot in pairs(Open[Id] or {}) do Slots[#Slots + 1] = Slot end
+
+    CreateThread(function()
+        for _, Slot in ipairs(Slots) do
+            Wait(C.Cash.PickupTime)
+            if not Grabbing then return end
+            FW.TriggerServer("fw-heists:Server:Register:Pickup", Id, Slot)
+        end
+    end)
+
     if Screwdriver then SetEntityVisible(Screwdriver, false, false) end -- would jump out of the hand in this animation
-    local Finished = FW.Functions.CompactProgressbar(C.Cash.PickupTime, "Grabbing cash..", false, true, { disableMovement = true, disableCarMovement = true, disableMouse = false, disableCombat = true }, { animDict = Anim.Dict, anim = Anim.Name, flags = 1 }, {}, {}, false)
+    FW.Functions.CompactProgressbar(#Slots * C.Cash.PickupTime + 200, "Grabbing cash..", false, true, { disableMovement = true, disableCarMovement = true, disableMouse = false, disableCombat = true }, { animDict = Anim.Dict, anim = Anim.Name, flags = 1 }, {}, {}, false)
+    Grabbing = false
     StopAnimTask(PlayerPedId(), Anim.Dict, Anim.Name, 2.0)
     if Screwdriver then SetEntityVisible(Screwdriver, true, false) end
-    if Finished then FW.TriggerServer("fw-heists:Server:Register:Pickup", Id, Slot) end
     Busy = false
 end
 
@@ -104,15 +115,8 @@ local function SetMapTill(Pos, Hidden)
     if Hidden then CreateModelHide(Pos.x, Pos.y, Pos.z, 0.3, Hash, true) else RemoveModelHide(Pos.x, Pos.y, Pos.z, 0.3, Hash, false) end
 end
 
-local function DeleteCash(T, Slot)
-    if not T.Cash[Slot] then return end
-    exports.interact:RemoveInteractionByEntity(T.Cash[Slot])
-    DeleteEntity(T.Cash[Slot])
-    T.Cash[Slot] = nil
-end
-
 local function DeleteTill(T)
-    for Slot in pairs(T.Cash) do DeleteCash(T, Slot) end
+    for _, Obj in pairs(T.Cash) do DeleteEntity(Obj) end
     if not T.Obj then return end
     exports.interact:RemoveInteractionByEntity(T.Obj)
     DeleteEntity(T.Obj)
@@ -126,26 +130,16 @@ local function Despawn(Id)
     DeleteTill(T)
 end
 
+-- The cash hangs on the drawer, so it slides out with it
 local function SpawnCash(Id)
-    local T, Heading = Tills[Id], Config.Registers[Id].w + 90.0
+    local T = Tills[Id]
     for Slot in pairs(Open[Id]) do
         local Pos = C.Cash.Slots[Slot]
-        local Obj = CreateProp(C.Cash.Model, GetOffsetFromEntityInWorldCoords(T.Obj, Pos.x, Pos.y, Pos.z), Heading)
+        local Obj = CreateProp(C.Cash.Model, Config.Registers[Id].xyz, 0.0)
         if not Obj then return end
-        if Tills[Id] ~= T or not Open[Id] then return DeleteEntity(Obj) end -- closed while the model loaded
-        if not Open[Id][Slot] then
-            DeleteEntity(Obj) -- taken while the model loaded
-        else
-            T.Cash[Slot] = Obj
-            exports.interact:AddLocalEntityInteraction({
-                entity = Obj, distance = 2.5, interactDst = C.Cash.PickupDistance,
-                options = { {
-                    label = 'Grab cash',
-                    canInteract = function() return not Busy and IsBehindCounter(T.Obj) end,
-                    action = function() CreateThread(function() TakeCash(Id, Slot) end) end,
-                } },
-            })
-        end
+        if Tills[Id] ~= T or not Open[Id] or not Open[Id][Slot] then return DeleteEntity(Obj) end -- closed while the model loaded
+        T.Cash[Slot] = Obj
+        AttachEntityToEntity(Obj, T.Obj, GetEntityBoneIndexByName(T.Obj, C.Drawer.Bone), Pos.x, Pos.y, Pos.z, 0.0, 0.0, 0.0, false, false, false, false, 2, true)
     end
 end
 
@@ -171,6 +165,11 @@ local function Spawn(Id)
                 action = function() CreateThread(function() PryOpen(Id) end) end,
             },
             {
+                label = 'Grab cash',
+                canInteract = function() return not Busy and Open[Id] and next(Open[Id]) ~= nil and IsBehindCounter(T.Obj) end,
+                action = function() CreateThread(function() GrabCash(Id) end) end,
+            },
+            {
                 label = 'Inspect register',
                 canInteract = function() return not Busy and IsLaw() end,
                 action = function()
@@ -181,8 +180,8 @@ local function Spawn(Id)
     })
 
     if Open[Id] then
+        SpawnCash(Id)
         OpenDrawer(T, C.Drawer.Opened, 0.0)
-        if Tills[Id] == T and Open[Id] then SpawnCash(Id) end
     end
 end
 
@@ -216,14 +215,16 @@ RegisterNetEvent("fw-heists:Client:Register:Open", function(Id, Slots)
     SetOpen(Id, Slots)
     local T = Tills[Id]
     if not T or not T.Obj then return end -- still loading: spawns open
+    SpawnCash(Id)
     OpenDrawer(T, C.Drawer.Open, C.Drawer.Start)
-    Wait(300) -- until the drawer is out
-    if Tills[Id] == T and Open[Id] then SpawnCash(Id) end
 end)
 
 RegisterNetEvent("fw-heists:Client:Register:RemoveCash", function(Id, Slot)
     if Open[Id] then Open[Id][Slot] = nil end
-    if Tills[Id] then DeleteCash(Tills[Id], Slot) end
+    local T = Tills[Id]
+    if not T or not T.Cash[Slot] then return end
+    DeleteEntity(T.Cash[Slot])
+    T.Cash[Slot] = nil
 end)
 
 RegisterNetEvent("fw-heists:Client:Register:Close", function(Id)
