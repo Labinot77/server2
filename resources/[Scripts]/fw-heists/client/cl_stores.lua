@@ -90,8 +90,10 @@ local function TakeCash(Id)
     Busy = true
     StandAtTill(Tills[Id].Obj)
     local Anim = C.Cash.Anim
+    if Screwdriver then SetEntityVisible(Screwdriver, false, false) end -- would jump out of the hand in this animation
     local Finished = FW.Functions.CompactProgressbar(C.Cash.PickupTime, "Taking cash..", false, true, { disableMovement = true, disableCarMovement = true, disableMouse = false, disableCombat = true }, { animDict = Anim.Dict, anim = Anim.Name, flags = 1 }, {}, {}, false)
     StopAnimTask(PlayerPedId(), Anim.Dict, Anim.Name, 2.0)
+    if Screwdriver then SetEntityVisible(Screwdriver, true, false) end
     if Finished then FW.TriggerServer("fw-heists:Server:Register:Pickup", Id, Slot) end
     Busy = false
 end

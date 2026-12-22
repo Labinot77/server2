@@ -15,7 +15,7 @@ Config.Register = {
     Pry = { Dict = 'veh@break_in@0h@p_m_one@', Name = 'low_force_entry_ds' },
     Drawer = { Dict = 'mp_am_hold_up', Open = 'holdup_victim_20s_till', Start = 0.452, Opened = 'till_end_loop_till', Bone = 'P_Till_01_S_Drawer' },
     -- The screwdriver in the hand. Change the model here for another prop.
-    Hand = { Model = 'prop_tool_screwdvr01', Bone = 28422, Offset = vector3(0.017, 0.055, 0.016), Rotation = vector3(105.0, 0.0, -17.5) },
+    Hand = { Model = 'prop_tool_screwdvr01', Bone = 28422, Offset = vector3(0.092, 0.064, -0.001), Rotation = vector3(105.0, 0.0, -17.5) },
     Cash = {
         Model = 'prop_anim_cash_pile_01',
         Packs = { 2, 4 },         -- at least 2
