@@ -95,8 +95,8 @@ local function Enter(Id)
     SetScreens(true)
 end
 
--- ── Vault: state for the prompts (terminal, panels, loot, trolley) ─────────
-FleecaVault = {} -- [FleecaId] = { Vault, Gate, Staff, Trolley, Loot = {}, Doors = {} } (also read by cl_fleeca_keypad.lua)
+-- ── Vault: state for the prompts (terminal, panels, trolley) ─────────
+FleecaVault = {} -- [FleecaId] = { Vault, Gate, Staff, Trolley, Doors = {} } (also read by cl_fleeca_keypad.lua)
 local TROLLEY = 'ch_prop_ch_cash_trolly_01c'
 
 local function TrolleyAt(Id)
@@ -291,27 +291,8 @@ RegisterNetEvent('fw-heists:Client:FleecaTest:Print', function(Lines)
     FW.Functions.Notify(Lines[1], 'primary', 6000)
 end)
 
--- Loot spots (Overvallen, cl_fleeca.lua Loot) + the vault trolley, via interact
+-- Vault trolley, via interact (deposit boxes: cl_depobox.lua)
 CreateThread(function()
-    for Id, Bank in pairs(Config.Fleeca) do
-        for k, Zone in ipairs(Bank.Advanced and Bank.Zones or {}) do
-            local Option = Zone.Options and Zone.Options[1]
-            local Safe = Option and Option.EventName == 'fw-heists:Client:Fleeca:Loot' and Option.EventParams.SafeId
-            if Safe then
-                Interact:AddInteraction({
-                    coords = Zone.Center + vec3(0.0, 0.0, 0.3), distance = 4.0, interactDst = 1.5, name = ('fleeca_adv_loot_%d_%d'):format(Id, Safe),
-                    options = { { label = 'Overvallen',
-                        -- 1-2: once the vault door is open, 3-5: behind the security door (DoorIds[3])
-                        canInteract = function()
-                            local V = FleecaVault[Id]
-                            return Current == Id and not Busy and V and V.Vault == 2 and (Safe <= 2 or V.Gate == 2) and V.Loot[Safe] == 0
-                        end,
-                        action = function() Run(function() TriggerEvent('fw-heists:Client:Fleeca:Loot', { SafeId = Safe }) end) end } },
-                })
-            end
-        end
-    end
-
     Interact:AddModelInteraction({
         modelData = { { model = TROLLEY, offset = vec3(0.0, 0.0, 1.0) } }, distance = 4.0, interactDst = 1.5,
         options = { { name = 'fleeca_trolley', label = 'Grab cash',

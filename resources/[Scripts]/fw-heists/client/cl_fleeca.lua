@@ -162,66 +162,6 @@ AddEventHandler("fw-heists:Client:Fleeca:HackGate", function()
     TriggerServerEvent("fw-doors:Server:SetLockStateById", BankData.DoorIds[3], 0)
 end)
 
-RegisterNetEvent("fw-heists:Client:Fleeca:Loot")
-AddEventHandler("fw-heists:Client:Fleeca:Loot", function(Data)
-    local FleecaId, BankData = GetCurrentFleeca()
-    if not FleecaId then
-        return
-    end
-
-    -- Is the Vault Door hacked?
-    if DataManager.Get(GetFleecaPrefix(FleecaId) .. "vault", 0) ~= 2 then
-        return FW.Functions.Notify("De kluisdeur is nog dicht..", "error")
-    end
-
-    -- Is the Power Box hacked?
-    if DataManager.Get(GetFleecaPrefix(FleecaId) .. "powerbox", 0) == 0 then
-        return FW.Functions.Notify("Het netwerk is nog niet gehackt..", "error")
-    end
-
-    -- Is the safe behind the gate and is the gate not opened, return.
-    if Data.SafeId > 2 and DataManager.Get(GetFleecaPrefix(FleecaId) .. "vault-gate", 0) ~= 2 then
-        return FW.Functions.Notify("De beveiligingsdeur is nog dicht..", "error")
-    end
-
-    if DataManager.Get(GetFleecaPrefix(FleecaId) .. "loot-" .. Data.SafeId, 0) ~= 0 then
-        return FW.Functions.Notify("Iemand is al aan het looten!")
-    end
-
-    if not exports['fw-inventory']:HasEnoughOfItem('heist-drill-basic', 1) then
-        return FW.Functions.Notify("Je mist een Basic Drill!", "error")
-    end
-
-    if not IsWearingHandshoes() and math.random(1, 100) <= 85 then
-        TriggerServerEvent("fw-police:Server:CreateEvidence", "Fingerprint")
-    end
-
-    TriggerServerEvent('fw-ui:Server:gain:stress', math.random(6, 12))
-
-    DataManager.Set(GetFleecaPrefix(FleecaId) .. "loot-" .. Data.SafeId, 1)
-
-    TriggerServerEvent('fw-inventory:Server:DecayItem', 'heist-drill-basic', nil, math.random(10, 20) + 0.0)
-
-    local GridOutcome = exports['fw-ui']:StartGridMinigame(4)
-    if not GridOutcome then
-        DataManager.Set(GetFleecaPrefix(FleecaId) .. "loot-" .. Data.SafeId, 0)
-        return
-    end
-
-    local DrillOutcome = DrillMinigame()
-    if not DrillOutcome then
-        DataManager.Set(GetFleecaPrefix(FleecaId) .. "loot-" .. Data.SafeId, 0)
-        return
-    end
-
-    if DataManager.Get(GetFleecaPrefix(FleecaId) .. "loot-" .. Data.SafeId, 0) == 2 then
-        return FW.Functions.Notify("Loot is al beroofd!")
-    end
-
-    DataManager.Set(GetFleecaPrefix(FleecaId) .. "loot-" .. Data.SafeId, 2)
-    FW.TriggerServer("fw-heists:Server:Fleeca:GetLoot", FleecaId, Data.SafeId)
-end)
-
 function GetCurrentFleeca()
     local Coords = GetEntityCoords(PlayerPedId())
 
@@ -288,7 +228,7 @@ Citizen.CreateThread(function()
             end
         end)
 
-        -- Advanced banks: loot via interact (cl_fleeca_advanced.lua), gate opened with a terminal code
+        -- Advanced banks: gate opened with a terminal code. Loot: cl_depobox.lua
         for k, v in pairs(Bank.Advanced and {} or Bank.Zones) do
             exports['fw-ui']:AddEyeEntry('fleeca-heist-' .. FleecaId .. '_' .. k, {
                 Type = 'Zone',

@@ -1,0 +1,200 @@
+-- Fleeca deposit boxes (config/sh_depobox.lua). Every client spawns its own local props, only in the bank it's in.
+local C = Config.DepositBoxes
+local Height = 0.168                       -- of a door
+local Stages, Props = {}, {}               -- Stages[FleecaId][BoxId] (sv_depobox.lua), Props[BoxId] = { Door, Hole, Tin, Heading, Open }
+local Current, Interior, Busy = nil, 0, false -- bank the props are spawned in
+for Id in ipairs(Config.Fleeca) do Stages[Id] = {} end
+
+local function CreateProp(Model, Coords, Heading)
+    local Hash = joaat(Model)
+    RequestModel(Hash)
+    local Timeout = GetGameTimer() + 5000
+    while not HasModelLoaded(Hash) do
+        if GetGameTimer() > Timeout then return print(('[fw-heists] Model %s did not load'):format(Model)) end
+        Wait(10)
+    end
+    local Obj = CreateObjectNoOffset(Hash, Coords.x, Coords.y, Coords.z, false, false, false)
+    SetEntityHeading(Obj, Heading)
+    FreezeEntityPosition(Obj, true)
+    SetEntityCollision(Obj, false, false)
+    ForceRoomForEntity(Obj, Interior, joaat(C.Room)) -- the inside of a box lies behind the wall
+    SetModelAsNoLongerNeeded(Hash)
+    return Obj
+end
+
+local function DeleteProp(P, Key)
+    if not P[Key] then return end
+    exports.interact:RemoveInteractionByEntity(P[Key])
+    DeleteEntity(P[Key])
+    P[Key] = nil
+end
+
+-- Not through the wall from the room behind it
+local function InFront(Entity) return GetOffsetFromEntityGivenWorldCoords(Entity, GetEntityCoords(PlayerPedId())).y < 0.0 end
+
+local function Fingerprint()
+    if not IsWearingHandshoes() and math.random(100) <= 85 then TriggerServerEvent('fw-police:Server:CreateEvidence', 'Fingerprint') end
+end
+
+local function FaceBox(Door, OffsetX)
+    local Ped, Pos, Heading = PlayerPedId(), GetOffsetFromEntityInWorldCoords(Door, OffsetX, -0.65, 0.0), GetEntityHeading(Door)
+    TaskGoStraightToCoord(Ped, Pos.x, Pos.y, Pos.z, 1.0, 1500, Heading, 0.1)
+    local Timeout = GetGameTimer() + 1500
+    while GetGameTimer() < Timeout and #(GetEntityCoords(Ped).xy - Pos.xy) > 0.2 do Wait(50) end
+    SetEntityHeading(Ped, Heading)
+end
+
+local function Drill(Id, BoxId)
+    if Busy then return end
+    Busy = true
+    local Result = FW.SendCallback('fw-heists:Server:DepositBox:Start', Id, BoxId)
+    if Result ~= true then
+        Busy = false
+        return FW.Functions.Notify(Result, 'error')
+    end
+
+    TriggerServerEvent('fw-ui:Server:gain:stress', math.random(6, 12))
+    TriggerServerEvent('fw-inventory:Server:DecayItem', C.Item, nil, math.random(10, 20) + 0.0)
+    Fingerprint()
+    local P = Props[BoxId]
+    if P then FaceBox(P.Door, C.Boxes[BoxId].Width * 0.7) end
+
+    local Success = exports['fw-ui']:StartGridMinigame(4) and DrillMinigame() and true or false
+    FW.TriggerServer('fw-heists:Server:DepositBox:Finish', Id, BoxId, Success)
+    if not Success then FW.Functions.Notify('You failed to drill the lock..', 'error') end
+    Busy = false
+end
+
+local function Take(Id, BoxId)
+    if Busy then return end
+    Busy = true
+    local Anim = C.TakeAnim
+    TaskTurnPedToFaceEntity(PlayerPedId(), Props[BoxId].Tin, 400)
+    Wait(400)
+    local Finished = FW.Functions.CompactProgressbar(C.TakeTime, 'Taking deposit box..', false, true, { disableMovement = true, disableCarMovement = true, disableMouse = false, disableCombat = true }, { animDict = Anim.Dict, anim = Anim.Name, flags = 1 }, {}, {}, false)
+    StopAnimTask(PlayerPedId(), Anim.Dict, Anim.Name, 2.0)
+    if Finished and Stages[Id][BoxId] == 'open' then FW.TriggerServer('fw-heists:Server:DepositBox:Take', Id, BoxId) end
+    Busy = false
+end
+
+local function Swing(P)
+    local Start = GetGameTimer()
+    while P.Door and P.Open do
+        local T = math.min((GetGameTimer() - Start) / C.OpenTime, 1.0)
+        SetEntityHeading(P.Door, P.Heading - C.OpenAngle * (1.0 - (1.0 - T) ^ 3))
+        if T == 1.0 then break end
+        Wait(0)
+    end
+end
+
+-- Brings the props of a box in line with its stage
+local function Update(BoxId, Animate)
+    local P, Id = Props[BoxId], Current
+    if not P or not P.Door or P.Updating then return end -- a running update picks up the new stage itself
+    P.Updating = true
+    local Stage = Stages[Id][BoxId]
+    local Open = Stage == 'open' or Stage == 'empty'
+
+    if Open and not P.Hole then
+        P.Hole = CreateProp(C.Models.Hole, GetEntityCoords(P.Door), P.Heading)
+        if P.Hole then AttachEntityToEntity(P.Hole, P.Door, 0, 0.001 + C.Boxes[BoxId].Width * 0.871, 0.0032, Height * 0.127, 0.0, 0.0, 0.0, false, false, false, false, 2, true) end
+    end
+    if Stage == 'open' and not P.Tin then
+        P.Tin = CreateProp(C.Models.Tin, P.TinPos, P.Heading)
+        if P.Tin then
+            exports.interact:AddLocalEntityInteraction({
+                entity = P.Tin, offset = vec3(0.0, -0.14, 0.06), distance = 3.0, interactDst = C.InteractDistance,
+                options = { {
+                    label = 'Take deposit box',
+                    canInteract = function() return not Busy and P.Tin ~= nil and InFront(P.Tin) end,
+                    action = function() CreateThread(function() Take(Id, BoxId) end) end,
+                } },
+            })
+        end
+    end
+    P.Updating = false
+    if Props[BoxId] ~= P then -- left the bank while a model loaded
+        DeleteProp(P, 'Hole')
+        return DeleteProp(P, 'Tin')
+    end
+    if Stage ~= Stages[Id][BoxId] then return Update(BoxId, Animate) end -- changed while a model loaded
+
+    if Stage ~= 'open' then DeleteProp(P, 'Tin') end
+    if not Open then DeleteProp(P, 'Hole') end
+    if Open == P.Open then return end
+    P.Open = Open
+    if Open and Animate then return Swing(P) end
+    SetEntityHeading(P.Door, Open and P.Heading - C.OpenAngle or P.Heading)
+end
+
+local function Despawn()
+    for BoxId, P in pairs(Props) do
+        Props[BoxId] = nil
+        P.Open = false
+        for _, Key in ipairs({ 'Tin', 'Hole', 'Door' }) do DeleteProp(P, Key) end
+    end
+    Current = nil
+end
+
+local function Spawn(Id)
+    Current = Id
+    for BoxId, Box in ipairs(C.Boxes) do
+        local Coords = GetDepositBoxCoords(Id, BoxId)
+        local P = { Heading = Coords.w, Open = false }
+        Props[BoxId] = P
+        P.Door = CreateProp(C.Models.Door:format(BoxId), Coords, Coords.w)
+        if Props[BoxId] ~= P then return DeleteProp(P, 'Door') end -- left the bank while the model loaded
+        if P.Door then
+            P.TinPos = GetOffsetFromEntityInWorldCoords(P.Door, Box.Width / 2 + 0.001, 0.160, -Height / 2 - 0.002) -- centred on the floor of the box
+            exports.interact:AddLocalEntityInteraction({
+                entity = P.Door, offset = vec3(Box.Width * 0.87, 0.0, 0.0), distance = 3.0, interactDst = C.InteractDistance,
+                options = { {
+                    label = ('Drill box %d'):format(Box.Number),
+                    canInteract = function() return not Busy and not Stages[Id][BoxId] and P.Door ~= nil and InFront(P.Door) end,
+                    action = function() CreateThread(function() Drill(Id, BoxId) end) end,
+                } },
+            })
+            Update(BoxId)
+        end
+    end
+end
+
+-- Spawned once the player is inside the bank, so the interior is loaded
+CreateThread(function()
+    while true do
+        local Id, Bank = GetCurrentFleeca()
+        local Inside = Id and GetInteriorAtCoords(Bank.Vault.x, Bank.Vault.y, Bank.Vault.z) or 0
+        if Inside == 0 or GetInteriorFromEntity(PlayerPedId()) ~= Inside then Id = nil end
+        if Id ~= Current and not (Current and Busy) then
+            if Current then Despawn() end
+            if Id then
+                Interior = Inside
+                Spawn(Id)
+            end
+        end
+        Wait(Bank and 500 or 2000)
+    end
+end)
+
+RegisterNetEvent('fw-heists:Client:DepositBox:Set', function(Id, BoxId, Stage)
+    Stages[Id][BoxId] = Stage
+    if Id == Current then Update(BoxId, true) end
+end)
+
+local function Sync()
+    for _, S in ipairs(FW.SendCallback('fw-heists:Server:DepositBox:GetState') or {}) do
+        Stages[S[1]][S[2]] = S[3]
+        if S[1] == Current then Update(S[2]) end
+    end
+end
+
+AddEventHandler('FW:Client:OnPlayerLoaded', Sync)
+
+CreateThread(function() -- resource restart while logged in
+    Wait(2000)
+    if FW.Functions.GetPlayerData().citizenid then Sync() end
+end)
+
+AddEventHandler('onResourceStop', function(Resource)
+    if Resource == GetCurrentResourceName() then Despawn() end
+end)

@@ -1,0 +1,46 @@
+Config = Config or {}
+
+-- Openable deposit boxes in the vault of every Fleeca (cl_depobox.lua / sv_depobox.lua).
+-- The holes for these boxes are part of the vault model (v_10_gen_country_bank, streamed from this resource).
+Config.DepositBoxes = {
+    Item = 'heist-drill-basic',
+    Models = { Door = 'fwb_depobox_door_%02d', Hole = 'fwb_depobox_drilled', Tin = 'hei_prop_heist_deposit_box' },
+    Room = 'bankvault',           -- interior room the props are drawn in
+    OpenAngle = 105.0,
+    OpenTime = 900,               -- ms
+    MaxDistance = 2.5,            -- server-side distance check (player <-> box)
+    InteractDistance = 1.3,
+    DrillTimeout = 180,           -- seconds before a stalled drill attempt frees the box
+    MinDrillTime = 4000,          -- ms, faster than this is refused by the server
+    TakeTime = 2500,              -- ms
+    TakeAnim = { Dict = 'oddjobs@shop_robbery@rob_till', Name = 'loop' },
+    UsbChance = 30,               -- % chance of an extra heist-loot-usb per box
+    -- Position of the bank interior, same order as Config.Fleeca
+    Interiors = {
+        vector4(145.4168, -1039.2770, 28.4379, 159.846), -- Legion Square
+        vector4(309.7465, -277.6442, 53.2346, 159.866), -- Pink Cage
+        vector4(-355.4359, -48.5326, 48.1064, 160.860), -- Burton
+        vector4(-1216.7616, -333.0008, 36.8508, 206.864), -- Life Invader
+        vector4(1179.7448, 2706.9850, 37.1578, 0.000), -- Harmony
+        vector4(-2962.5913, 478.2380, 14.7669, 267.542), -- Great Ocean Hwy
+    },
+    -- Hinge position inside the interior. Gate = behind the security door.
+    Boxes = {
+        { Number = 132, Coords = vector4(-5.8369, 3.4838, 1.3574, 180.0), Width = 0.3967 },
+        { Number = 204, Coords = vector4(-8.2147, 4.2969, 1.1634, 90.0), Width = 0.3822 },
+        { Number = 266, Coords = vector4(-4.2148, 7.5431, 1.3574, -90.0), Width = 0.4070, Gate = true },
+        { Number = 270, Coords = vector4(-4.2148, 8.8420, 1.1634, -90.0), Width = 0.4070, Gate = true },
+        { Number = 353, Coords = vector4(-7.2678, 10.1186, 1.3574, 0.0), Width = 0.3643, Gate = true },
+        { Number = 366, Coords = vector4(-6.0969, 10.1186, 1.1634, 0.0), Width = 0.3643, Gate = true },
+        { Number = 449, Coords = vector4(-8.7837, 7.1341, 1.3574, 90.0), Width = 0.4070, Gate = true },
+        { Number = 459, Coords = vector4(-8.7837, 8.4330, 1.1634, 90.0), Width = 0.4070, Gate = true },
+    },
+}
+
+-- World position + heading of the hinge of a box. Local axes of a door: x = towards the lock, y = into the wall.
+function GetDepositBoxCoords(FleecaId, BoxId)
+    local I, B = Config.DepositBoxes.Interiors[FleecaId], Config.DepositBoxes.Boxes[BoxId].Coords
+    local A = math.rad(I.w)
+    local Cos, Sin = math.cos(A), math.sin(A)
+    return vector4(I.x + B.x * Cos - B.y * Sin, I.y + B.x * Sin + B.y * Cos, I.z + B.z, (I.w + B.w) % 360.0)
+end

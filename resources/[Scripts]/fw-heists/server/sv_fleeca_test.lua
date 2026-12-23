@@ -33,6 +33,7 @@ Actions = {
             'on/off: test mode (no cops, cooldown or disabled heists needed)',
             'tp box|terminal|panel1|panel2|staff|vault|trolley: teleport to a step',
             'door 1|2: open a terminal door without a code',
+            'boxes: open every deposit box',
             'panels: every security panel near you + its door (F8)')
     end,
 
@@ -50,7 +51,7 @@ Actions = {
         local Player = FW.Functions.GetPlayer(Source)
         Player.Functions.AddItem(Cfg.Items.Cutters, 1, false, nil, true)
         Player.Functions.AddItem(Cfg.Items.Laptop, 1, false, nil, true, Cfg.Items.LaptopType) -- green = Bugger
-        Player.Functions.AddItem('heist-drill-basic', 1, false, nil, true) -- loot spots (Overvallen)
+        Player.Functions.AddItem('heist-drill-basic', 1, false, nil, true) -- deposit boxes
         Say(Source, ('Gave %s + %s + heist-drill-basic'):format(Cfg.Items.Cutters, Cfg.Items.Laptop))
     end,
 
@@ -79,6 +80,11 @@ Actions = {
         Set(Id, 'vault', 2)
         TriggerClientEvent('fw-heists:Client:FleecaAdv:VaultOpened', -1, Id, Source)
         Say(Source, 'Vault door open (+ trolley spawned by you)')
+    end,
+
+    boxes = function(Source, Id)
+        OpenDepositBoxes(Id)
+        Say(Source, 'All deposit boxes open')
     end,
 
     panels = function(Source)
@@ -130,7 +136,7 @@ Actions = {
     end,
 }
 
-FW.Commands.Add('fleecatest', 'Advanced Fleeca test tools (/fleecatest help)', { { name = 'action', help = 'help, on, off, items, box, hack, staff, door, vault, password, code, status, reset, tp' }, { name = 'arg', help = 'door number / tp spot' } }, false, function(Source, Args)
+FW.Commands.Add('fleecatest', 'Advanced Fleeca test tools (/fleecatest help)', { { name = 'action', help = 'help, on, off, items, box, hack, staff, door, vault, boxes, password, code, status, reset, tp' }, { name = 'arg', help = 'door number / tp spot' } }, false, function(Source, Args)
     local Action = Actions[(Args[1] or 'help'):lower()]
     if not Action then return Say(Source, 'Unknown action, try /fleecatest help') end
     local Id = BankOf(Source)

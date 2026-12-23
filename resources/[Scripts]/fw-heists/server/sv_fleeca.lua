@@ -5,10 +5,6 @@ function ResetFleeca(FleecaId)
     DataManager.Set(GetFleecaPrefix(FleecaId) .. "vault-gate", 0)
     DataManager.Set(GetFleecaPrefix(FleecaId) .. "door-lockpicked", 0)
 
-    for i = 1, 5, 1 do
-        DataManager.Set(GetFleecaPrefix(FleecaId) .. "loot-" .. i, 0)
-    end
-
     for k, v in pairs(Config.Fleeca[FleecaId].DoorIds) do
         TriggerEvent('fw-doors:Server:SetLockStateById', v, 1)
     end
@@ -44,25 +40,6 @@ FW.RegisterServer("fw-heists:Server:Fleeca:Reset", function(Source, FleecaId)
     StartFleecaRobbery(Source, FleecaId)
 end)
 
-FW.RegisterServer("fw-heists:Server:Fleeca:GetLoot", function(Source, FleecaId, LootId)
-    local Player = FW.Functions.GetPlayer(Source)
-    if Player == nil then return end
-
-    local Item = Player.Functions.GetItemByName('heist-drill-basic')
-    if Item == nil then return end
-
-    if DataManager.Get(GetFleecaPrefix(FleecaId) .. "loot-" .. LootId, 0) ~= 2 then
-        return
-    end
-
-    if math.random() < 0.3 then
-        Player.Functions.AddItem("heist-loot-usb", 1, nil, nil, true)
-    end
-
-    local UntrackedChance = math.random(1, 100)
-    Player.Functions.AddItem("heist-loot", 1, nil, { Serial = FW.Shared.RandomInt(3) .. "-" .. FW.Shared.RandomStr(3) .. "-" .. FW.Shared.RandomInt(6) .. "-" .. FW.Shared.RandomStr(2) .. FW.Shared.RandomInt(1), Encryption = Config.LootHacks[math.random(1, #Config.LootHacks)] }, true, (UntrackedChance >= 45 and UntrackedChance <= 50) and "" or "tracked")
-end)
-
 -- FW.RegisterServer("fw-heists:Server:Fleeca:ForceReset", function(Source, FleecaId)
 --     if Config.Fleeca[FleecaId] == nil then return end
 
@@ -89,8 +66,5 @@ end)
 
 FW.RegisterServer("fw-heists:Server:Fleeca:LeftArea", function(Source, FleecaId)
     if Config.Fleeca[FleecaId] == nil then return end
-
-    for i = 1, 5, 1 do
-        DataManager.Set(GetFleecaPrefix(FleecaId) .. "loot-" .. i, 2)
-    end
+    LockDepositBoxes(FleecaId)
 end)

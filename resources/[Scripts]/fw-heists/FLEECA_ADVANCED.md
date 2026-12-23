@@ -26,8 +26,8 @@ All prompts use the `interact` resource (no eye).
    - **Vault door** (`FLEECA_LEGIONSQUARE_VAULT_DOOR`, `Vault = true`): swings the vault open (`vault` = 2) and the
      player who entered the code spawns the cash trolley (`Advanced.Trolley`).
    - **Security door** (`FLEECA_LEGIONSQUARE_VAULT_GATE`, after the vault door): sets `vault-gate` = 2.
-4. **Loot** (interact "Overvallen", needs `heist-drill-basic`): spots 1-2 once the vault is open, 3-5 behind the
-   security door. **Trolley** (interact "Grab cash"): synced grab scene, Space grabs faster (the speed is sent to
+4. **Deposit boxes** (interact "Drill box", needs `heist-drill-basic`; every Fleeca, `config/sh_depobox.lua`): 2 in the front
+   vault room, 6 behind the security door. The door swings open for everyone, then "Take deposit box" pays the loot. **Trolley** (interact "Grab cash"): synced grab scene, Space grabs faster (the speed is sent to
    everyone). Payout: `Config.FleecaAdvanced.Trolley`.
 
 Staff door keypad prop (`Config.FleecaKeypad`, every Fleeca): type the code on the keyboard. Advanced banks: the Bugger
@@ -57,6 +57,6 @@ Works on the advanced bank you're in. Output in a notification + F8.
 2. `/fleecatest tp box` -> [E] Access -> use the green laptop, Bugger -> scan -> hack `Fleeca_LegionSquare` (skip: `box`, `hack`, prints the keypad code)
 3. `/fleecatest tp terminal` -> Use terminal, `/fleecatest password` shows the password + which note
 4. Generate a code on the terminal, `/fleecatest code` shows the answer, `/fleecatest tp panel1` -> type it (skip: `door 1`)
-5. Same for the security door: `tp panel2`, `door 2`. Loot + trolley: `tp vault`, `tp trolley`
+5. Same for the security door: `tp panel2`, `door 2`. Boxes + trolley: `tp vault`, `boxes` (opens all), `tp trolley`
 6. Staff door keypad: `tp staff`, the Bugger code (`/fleecatest code` shows it; skip: `staff`). Vault: `tp vault`, `vault`
 7. `/fleecatest status` any time, `/fleecatest reset` to start over, `/fleecatest off` when done

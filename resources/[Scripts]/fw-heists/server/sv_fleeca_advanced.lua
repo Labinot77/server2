@@ -258,12 +258,10 @@ function FleecaAdvState(Id) return Banks[Id] end -- for /fleecatest
 -- Everything the vault prompts need, in one call (polled by cl_fleeca_advanced.lua while you're near the vault).
 FW.Functions.CreateCallback('fw-heists:Server:FleecaAdv:VaultState', function(Source, Cb, Id)
     if not Valid(Id) then return Cb(false) end
-    local Loot = {}
-    for i = 1, 5 do Loot[i] = DataManager.Get(Key(Id, 'loot-' .. i), 0) end
     Cb({
         Vault = DataManager.Get(Key(Id, 'vault'), 0), Gate = DataManager.Get(Key(Id, 'vault-gate'), 0),
         Staff = DataManager.Get(Key(Id, 'door-lockpicked'), 0), Trolley = DataManager.Get('trolley-fleeca-' .. Id, 0),
-        Loot = Loot, Doors = DoorStates(Id),
+        Doors = DoorStates(Id),
         Live = Banks[Id].Code and os.time() <= Banks[Id].Code.Expires and Banks[Id].Code.Door or false, -- door with a live code
     })
 end)

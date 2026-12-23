@@ -4,16 +4,6 @@ function GetFleecaPrefix(FleecaId)
     return "fleeca-" .. FleecaId .. "-"
 end
 
-function GetFleecaOption(Id, Data)
-    local Retval = DeepCopyTable(Config.FleecaOptions[Id])
-
-    for k, v in pairs(Retval) do
-        v.EventParams = Data
-    end
-
-    return Retval
-end
-
 Config.FleecaOptions = {
     Gate = {
         {
@@ -22,19 +12,6 @@ Config.FleecaOptions = {
             Label = 'Open',
             EventType = 'Client',
             EventName = 'fw-heists:Client:Fleeca:HackGate',
-            EventParams = {},
-            Enabled = function(Entity)
-                return true
-            end,
-        }
-    },
-    Loot = {
-        {
-            Name = 'rob',
-            Icon = 'fas fa-th',
-            Label = 'Overvallen',
-            EventType = 'Client',
-            EventName = 'fw-heists:Client:Fleeca:Loot',
             EventParams = {},
             Enabled = function(Entity)
                 return true
@@ -77,7 +54,7 @@ Config.Fleeca = {
             -- The panels are static map props: take the position from the ymap (CodeWalker) or look at it + /duiprop <model>,
             -- PanelModel = this door's own copy of the panel, so both panels can show a page at once (like the ATMs).
             -- Rules = how many instructions the code gets. Vault = true: also swings the vault door (v_ilev_gb_vauldr) open.
-            -- Loot spots 1-2 show once the vault door is open, 3-5 once the security door (DoorIds[3]) is open.
+            -- Deposit boxes: config/sh_depobox.lua
             Doors = {
                 { Label = 'Vault door', Desc = 'Vault corridor to vault keypad.', Door = 'FLEECA_LEGIONSQUARE_VAULT_DOOR', Panel = vector4(147.18, -1046.25, 29.56, 249.8), Rules = 1, Vault = true },
                 { Label = 'Security door', Desc = 'Security door inside the vault.', Door = 'FLEECA_LEGIONSQUARE_VAULT_GATE', Panel = vector4(148.45, -1046.66, 29.60, 160.0), Rules = 2,
@@ -94,53 +71,6 @@ Config.Fleeca = {
                 MinZ = 29.27,
                 MaxZ = 29.87,
                 Options = Config.FleecaOptions.Gate
-            },
-
-            -- Loot
-            {
-                Center = vector3(149.86, -1044.68, 29.37),
-                Length = 0.2,
-                Width = 2.95,
-                Heading = 340,
-                MinZ = 28.37,
-                MaxZ = 30.67,
-                Options = GetFleecaOption("Loot", { SafeId = 1 }),
-            },
-            {
-                Center = vector3(151.42, -1046.7, 29.37),
-                Length = 2.0,
-                Width = 0.2,
-                Heading = 340,
-                MinZ = 28.37,
-                MaxZ = 30.67,
-                Options = GetFleecaOption("Loot", { SafeId = 2 }),
-            },
-            {
-                Center = vector3(146.62, -1048.45, 29.37),
-                Length = 3.0,
-                Width = 0.25,
-                Heading = 340,
-                MinZ = 28.37,
-                MaxZ = 30.67,
-                Options = GetFleecaOption("Loot", { SafeId = 3 }),
-            },
-            {
-                Center = vector3(148.04, -1051.0, 29.37),
-                Length = 0.2,
-                Width = 3.9,
-                Heading = 340,
-                MinZ = 28.37,
-                MaxZ = 30.67,
-                Options = GetFleecaOption("Loot", { SafeId = 4 }),
-            },
-            {
-                Center = vector3(150.77, -1049.99, 29.37),
-                Length = 3.0,
-                Width = 0.5,
-                Heading = 340,
-                MinZ = 28.37,
-                MaxZ = 30.67,
-                Options = GetFleecaOption("Loot", { SafeId = 5 }),
             },
         }
     },
@@ -171,53 +101,6 @@ Config.Fleeca = {
                 MaxZ = 54.66,
                 Options = Config.FleecaOptions.Gate
             },
-
-            -- Loot
-            {
-                Center = vector3(314.19, -283.07, 54.16),
-                Length = 0.2,
-                Width = 2.95,
-                Heading = 340,
-                MinZ = 53.16,
-                MaxZ = 55.46,
-                Options = GetFleecaOption("Loot", { SafeId = 1 }),
-            },
-            {
-                Center = vector3(315.71, -285.05, 54.16),
-                Length = 2.0,
-                Width = 0.2,
-                Heading = 339,
-                MinZ = 53.16,
-                MaxZ = 55.46,
-                Options = GetFleecaOption("Loot", { SafeId = 2 }),
-            },
-            {
-                Center = vector3(311.0, -286.83, 54.16),
-                Length = 3.0,
-                Width = 0.35,
-                Heading = 340,
-                MinZ = 53.16,
-                MaxZ = 55.46,
-                Options = GetFleecaOption("Loot", { SafeId = 3 }),
-            },
-            {
-                Center = vector3(312.41, -289.26, 54.16),
-                Length = 0.3,
-                Width = 3.9,
-                Heading = 340,
-                MinZ = 53.16,
-                MaxZ = 55.46,
-                Options = GetFleecaOption("Loot", { SafeId = 4 }),
-            },
-            {
-                Center = vector3(315.1, -288.35, 54.16),
-                Length = 3.0,
-                Width = 0.5,
-                Heading = 340,
-                MinZ = 53.16,
-                MaxZ = 55.46,
-                Options = GetFleecaOption("Loot", { SafeId = 5 }),
-            },
         }
     },
 
@@ -246,53 +129,6 @@ Config.Fleeca = {
                 MinZ = 48.98,
                 MaxZ = 49.53,
                 Options = Config.FleecaOptions.Gate
-            },
-
-            -- Loot
-            {
-                Center = vector3(-350.9, -53.86, 49.04),
-                Length = 0.2,
-                Width = 2.95,
-                Heading = 340,
-                MinZ = 48.04,
-                MaxZ = 50.34,
-                Options = GetFleecaOption("Loot", { SafeId = 1 }),
-            },
-            {
-                Center = vector3(-349.35, -55.82, 49.04),
-                Length = 2.0,
-                Width = 0.2,
-                Heading = 341,
-                MinZ = 48.04,
-                MaxZ = 50.34,
-                Options = GetFleecaOption("Loot", { SafeId = 2 }),
-            },
-            {
-                Center = vector3(-354.09, -57.68, 49.04),
-                Length = 3.0,
-                Width = 0.35,
-                Heading = 341,
-                MinZ = 48.04,
-                MaxZ = 50.34,
-                Options = GetFleecaOption("Loot", { SafeId = 3 }),
-            },
-            {
-                Center = vector3(-352.58, -60.13, 49.04),
-                Length = 0.3,
-                Width = 3.9,
-                Heading = 341,
-                MinZ = 48.04,
-                MaxZ = 50.34,
-                Options = GetFleecaOption("Loot", { SafeId = 4 }),
-            },
-            {
-                Center = vector3(-349.95, -59.11, 49.04),
-                Length = 3.0,
-                Width = 0.5,
-                Heading = 341,
-                MinZ = 48.04,
-                MaxZ = 50.34,
-                Options = GetFleecaOption("Loot", { SafeId = 5 }),
             },
         }
     },
@@ -323,53 +159,6 @@ Config.Fleeca = {
                 MaxZ = 38.29,
                 Options = Config.FleecaOptions.Gate
             },
-
-            -- Loot
-            {
-                Center = vector3(-1209.76, -333.43, 37.78),
-                Length = 0.2,
-                Width = 2.95,
-                Heading = 27,
-                MinZ = 36.78,
-                MaxZ = 39.08,
-                Options = GetFleecaOption("Loot", { SafeId = 1 }),
-            },
-            {
-                Center = vector3(-1207.25, -333.69, 37.78),
-                Length = 2.0,
-                Width = 0.2,
-                Heading = 27,
-                MinZ = 36.78,
-                MaxZ = 39.08,
-                Options = GetFleecaOption("Loot", { SafeId = 2 }),
-            },
-            {
-                Center = vector3(-1209.16, -338.36, 37.78),
-                Length = 3.0,
-                Width = 0.35,
-                Heading = 27,
-                MinZ = 36.78,
-                MaxZ = 39.08,
-                Options = GetFleecaOption("Loot", { SafeId = 3 }),
-            },
-            {
-                Center = vector3(-1206.44, -338.99, 37.78),
-                Length = 0.3,
-                Width = 3.9,
-                Heading = 27,
-                MinZ = 36.78,
-                MaxZ = 39.08,
-                Options = GetFleecaOption("Loot", { SafeId = 4 }),
-            },
-            {
-                Center = vector3(-1205.35, -336.42, 37.78),
-                Length = 3.0,
-                Width = 0.5,
-                Heading = 27,
-                MinZ = 36.78,
-                MaxZ = 39.08,
-                Options = GetFleecaOption("Loot", { SafeId = 5 }),
-            },
         }
     },
 
@@ -399,53 +188,6 @@ Config.Fleeca = {
                 MaxZ = 38.59,
                 Options = Config.FleecaOptions.Gate
             },
-
-            -- Loot
-            {
-                Center = vector3(1173.7, 2710.5, 38.09),
-                Length = 0.2,
-                Width = 2.95,
-                Heading = 0,
-                MinZ = 37.09,
-                MaxZ = 39.39,
-                Options = GetFleecaOption("Loot", { SafeId = 1 }),
-            },
-            {
-                Center = vector3(1171.55, 2711.89, 38.09),
-                Length = 2.0,
-                Width = 0.2,
-                Heading = 0,
-                MinZ = 37.09,
-                MaxZ = 39.39,
-                Options = GetFleecaOption("Loot", { SafeId = 2 }),
-            },
-            {
-                Center = vector3(1175.42, 2715.19, 38.09),
-                Length = 3.0,
-                Width = 0.35,
-                Heading = 0,
-                MinZ = 37.09,
-                MaxZ = 39.39,
-                Options = GetFleecaOption("Loot", { SafeId = 3 }),
-            },
-            {
-                Center = vector3(1173.26, 2717.04, 38.09),
-                Length = 0.3,
-                Width = 3.9,
-                Heading = 0,
-                MinZ = 37.09,
-                MaxZ = 39.39,
-                Options = GetFleecaOption("Loot", { SafeId = 4 }),
-            },
-            {
-                Center = vector3(1171.08, 2715.16, 38.09),
-                Length = 3.0,
-                Width = 0.5,
-                Heading = 0,
-                MinZ = 37.09,
-                MaxZ = 39.39,
-                Options = GetFleecaOption("Loot", { SafeId = 5 }),
-            },
         }
     },
 
@@ -474,53 +216,6 @@ Config.Fleeca = {
                 MinZ = 15.6,
                 MaxZ = 16.2,
                 Options = Config.FleecaOptions.Gate
-            },
-
-            -- Loot
-            {
-                Center = vector3(-2958.82, 484.1, 15.7),
-                Length = 0.2,
-                Width = 2.95,
-                Heading = 87,
-                MinZ = 14.7,
-                MaxZ = 17.0,
-                Options = GetFleecaOption("Loot", { SafeId = 1 }),
-            },
-            {
-                Center = vector3(-2957.35, 486.25, 15.7),
-                Length = 2.0,
-                Width = 0.2,
-                Heading = 87,
-                MinZ = 14.7,
-                MaxZ = 17.0,
-                Options = GetFleecaOption("Loot", { SafeId = 2 }),
-            },
-            {
-                Center = vector3(-2954.21, 482.13, 15.7),
-                Length = 3.0,
-                Width = 0.35,
-                Heading = 87,
-                MinZ = 14.7,
-                MaxZ = 17.0,
-                Options = GetFleecaOption("Loot", { SafeId = 3 }),
-            },
-            {
-                Center = vector3(-2952.3, 484.31, 15.7),
-                Length = 0.3,
-                Width = 3.9,
-                Heading = 88,
-                MinZ = 14.7,
-                MaxZ = 17.0,
-                Options = GetFleecaOption("Loot", { SafeId = 4 }),
-            },
-            {
-                Center = vector3(-2954.01, 486.6, 15.7),
-                Length = 3.0,
-                Width = 0.5,
-                Heading = 87,
-                MinZ = 14.7,
-                MaxZ = 17.0,
-                Options = GetFleecaOption("Loot", { SafeId = 5 }),
             },
         }
     },
