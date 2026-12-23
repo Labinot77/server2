@@ -37,71 +37,76 @@ local function Fingerprint()
     if not IsWearingHandshoes() and math.random(100) <= 85 then TriggerServerEvent('fw-police:Server:CreateEvidence', 'Fingerprint') end
 end
 
-local Scene = {} -- while drilling: { Bag, Drill, Cam }
-
-local function EndCam()
-    if not Scene.Cam then return end
-    RenderScriptCams(false, true, 500, true, true)
-    DestroyCam(Scene.Cam, false)
-    Scene.Cam = nil
-end
+local Scene = {} -- while drilling: { Bag, Drill, Tin }
 
 local function EndScene()
-    EndCam()
     for _, Entity in pairs(Scene) do DeleteEntity(Entity) end
     Scene = {}
 end
 
 local function LockOffset(BoxId) return vector3(0.001 + C.Boxes[BoxId].Width * 0.871, 0.0, Height * 0.127) end
 
-local function StartCam(Door, Lock)
-    local Cam, V = CreateCam('DEFAULT_SCRIPTED_CAMERA', true), C.Drill.Cam
-    local Pos, At = GetOffsetFromEntityInWorldCoords(Door, Lock + V.Offset), GetOffsetFromEntityInWorldCoords(Door, Lock + V.LookAt)
-    SetCamCoord(Cam, Pos.x, Pos.y, Pos.z)
-    PointCamAtCoord(Cam, At.x, At.y, At.z)
-    SetCamFov(Cam, V.Fov)
-    RenderScriptCams(true, true, 700, true, true)
-    return Cam
-end
+-- Bag down, drill out of the bag and on the lock, minigame, drill back in the bag. Cracked: open the door, box in the bag.
+local function DrillLock(Id, BoxId, Door)
+    local D, Ped, Heading = C.Drill, PlayerPedId(), GetEntityHeading(Door)
+    local Origin = GetOffsetFromEntityInWorldCoords(Door, LockOffset(BoxId) - D.Tip)
+    local Floor = C.Interiors[Id].z + D.SceneZ
+    local Lift = math.min(Origin.z - Floor, D.MaxLift)
+    local Tilt = math.asin((Origin.z - Floor - Lift) / D.Length)
+    Origin = GetOffsetFromEntityInWorldCoords(Door, LockOffset(BoxId) - D.Tip + vector3(0.0, D.Length * (1.0 - math.cos(Tilt)), 0.0))
+    Origin = vector3(Origin.x, Origin.y, Floor + Lift)
 
--- Bag down, drill out of the bag and on the lock, minigame, drill back in the bag
-local function DrillLock(Id, BoxId, Door, Finish)
-    local D, Ped, Lock, Heading = C.Drill, PlayerPedId(), LockOffset(BoxId), GetEntityHeading(Door)
-    local OnLock = GetOffsetFromEntityInWorldCoords(Door, Lock - D.Tip)
-    local OnFloor = vector3(OnLock.x, OnLock.y, C.Interiors[Id].z + D.SceneZ) -- the locks hang at two heights, the animation has one
+    local Start -- of the clip that plays
+    local function Play(Clip, Loop, TinClip)
+        Start = GetGameTimer()
+        return select(2, PlaySyncedScene(Origin, Heading, D.Dict, Clip, { [Scene.Bag] = 'bag_' .. Clip, [Scene.Tin or 0] = TinClip }, Loop))
+    end
+    local function WaitUntil(Time) Wait(math.max(0, Start + Time - GetGameTimer())) end
+    local function Finish(Success) FW.TriggerServer('fw-heists:Server:DepositBox:Finish', Id, BoxId, Success) end
+
     TriggerEvent('fw-inventory:Client:ResetWeapon')
     exports['fw-assets']:RequestAnimationDict(D.Dict)
     exports['fw-assets']:RequestModelHash(D.Model)
-    GoToSyncedScene(OnFloor, Heading, D.Dict, 'intro')
+    GoToSyncedScene(Origin, Heading, D.Dict, 'intro')
 
     Scene.Bag = CreateSyncedProp(D.Bag, GetEntityCoords(Ped), Heading)
-    local _, Duration = PlaySyncedScene(OnFloor, Heading, D.Dict, 'intro', { [Scene.Bag] = 'bag_intro' })
-    Wait(D.Grab)
+    local Duration = Play('intro')
+    WaitUntil(D.Grab)
     Scene.Drill = CreateSyncedProp(D.Model, GetEntityCoords(Ped), Heading)
-    AttachEntityToEntity(Scene.Drill, Ped, GetPedBoneIndex(Ped, 28422), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, false, false, false, 2, true)
-    Wait(Duration - D.Grab)
+    AttachEntityToEntity(Scene.Drill, Ped, GetPedBoneIndex(Ped, 28422), 0.0, 0.0, 0.0, -math.deg(Tilt), 0.0, 0.0, false, false, false, false, 2, true)
+    WaitUntil(Duration)
 
-    PlaySyncedScene(OnLock, Heading, D.Dict, 'drill_straight_idle', { [Scene.Bag] = 'bag_drill_straight_idle' }, true)
-    Scene.Cam = StartCam(Door, Lock)
-    local Success = exports['fw-minigames']:StartDrillMinigame({
-        Entity = Scene.Drill,
-        OnDrill = function(Drilling)
-            if not Scene.Cam then return end
-            if Drilling then ShakeCam(Scene.Cam, 'ROAD_VIBRATION_SHAKE', 0.4) else StopCamShaking(Scene.Cam, true) end
-        end,
-    })
-    EndCam()
+    Play('drill_straight_idle', true)
+    local Success = exports['fw-minigames']:StartDrillMinigame({ Entity = Scene.Drill })
     if IsEntityDead(Ped) then
         Finish(false)
         return EndScene()
     end
 
-    _, Duration = PlaySyncedScene(OnFloor, Heading, D.Dict, 'exit', { [Scene.Bag] = 'bag_exit' })
-    Wait(D.Away)
+    local Clip = Success and 'outro' or 'exit'
+    if Success then
+        Scene.Tin = CreateSyncedProp(C.Models.Tin, GetEntityCoords(Ped), Heading)
+        SetEntityVisible(Scene.Tin, false, false)
+    end
+    Duration = Play(Clip, false, Success and 'safety_boxoutro' or nil)
+    WaitUntil(D.Away[Clip])
     DeleteEntity(Scene.Drill)
     Scene.Drill = nil
-    Finish(Success)
-    Wait(Duration - D.Away)
+    if Success then
+        WaitUntil(D.Open)
+        Finish(true)
+        WaitUntil(D.Take)
+        FW.TriggerServer('fw-heists:Server:DepositBox:Take', Id, BoxId)
+        WaitUntil(D.Hold)
+        SetEntityVisible(Scene.Tin, Stages[Id][BoxId] == 'empty', false) -- can't carry it: the box stays where it is
+        WaitUntil(D.Stow)
+        DeleteEntity(Scene.Tin)
+        Scene.Tin = nil
+    else
+        Finish(false)
+        FW.Functions.Notify('You failed to drill the lock..', 'error')
+    end
+    WaitUntil(Duration)
     EndScene()
     ClearPedTasks(Ped)
     RemoveAnimDict(D.Dict)
@@ -119,10 +124,7 @@ local function Drill(Id, BoxId)
     TriggerServerEvent('fw-ui:Server:gain:stress', math.random(6, 12))
     TriggerServerEvent('fw-inventory:Server:DecayItem', C.Item, nil, math.random(10, 20) + 0.0)
     Fingerprint()
-    DrillLock(Id, BoxId, Props[BoxId].Door, function(Success)
-        FW.TriggerServer('fw-heists:Server:DepositBox:Finish', Id, BoxId, Success)
-        if not Success then FW.Functions.Notify('You failed to drill the lock..', 'error') end
-    end)
+    DrillLock(Id, BoxId, Props[BoxId].Door)
     Busy = false
 end
 

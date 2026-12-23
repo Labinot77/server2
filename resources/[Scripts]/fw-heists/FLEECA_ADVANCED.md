@@ -21,8 +21,8 @@ All prompts use the `interact` resource (no eye).
 4. **Deposit boxes** (interact "Drill box", needs `heist-drill-basic`; every Fleeca, `config/sh_depobox.lua`): 2 in the front
    vault room, 6 behind the security door. The robber puts a bag down, takes the drill out and puts it on the lock
    (`Config.DepositBoxes.Drill`), then `exports['fw-minigames']:StartDrillMinigame()`: Space drills, Q / E refill lubricant /
-   coolant, Esc stops; running dry and drilling through pins wears the bit out. The door swings open for everyone, then "Take
-   deposit box" pays the loot. Paleto and the vault use the same minigame (`DrillMinigame()`).
+   coolant, Esc stops; running dry and drilling through pins wears the bit out. Then the robber opens the door and puts the box
+   in the bag, which pays the loot. "Take deposit box" is there when it couldn't be carried. Paleto and the vault use the same minigame (`DrillMinigame()`).
 5. **Table** (`Config.FleecaAdvanced.Table`, `cl_fleeca_table.lua` / `sv_fleeca_table.lua`, after the security door): two stacks of
    cash and one of gold, "Grab cash" / "Grab gold". Space grabs faster, X stops early (you keep that part).
 

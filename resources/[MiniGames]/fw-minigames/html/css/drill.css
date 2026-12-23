@@ -2,12 +2,11 @@
 .drill-container {
     display: none;
     position: absolute;
-    top: 24vh;
-    left: 50%;
-    width: 55vh;
-    padding: 2.4vh;
-    border-radius: 1vh;
-    transform: translateX(-50%);
+    right: 2.2vh;
+    bottom: 6.2vh; /* above the key hints */
+    width: 37.4vh;
+    padding: 1.63vh;
+    border-radius: 0.68vh;
     background: rgba(22, 30, 38, 0.88);
     color: #fff;
     font-family: 'Barlow Condensed', sans-serif;
@@ -16,17 +15,17 @@
 
 .drill-container.active { display: block; }
 
-.drill-view { position: relative; overflow: hidden; border-radius: 0.3vh; background: #020304; }
+.drill-view { position: relative; overflow: hidden; border-radius: 0.2vh; background: #020304; }
 .drill-view > svg { display: block; width: 100%; }
 
-.drill-depth { position: absolute; left: 1vh; bottom: 0.2vh; color: #9aa5ac; font-size: 1.9vh; }
-.drill-depth b { color: #fff; font-size: 4vh; font-weight: 800; line-height: 1; }
-.drill-depth span, .drill-gauge span { color: #9aa5ac; font-size: 1.6vh; font-weight: 600; letter-spacing: 0.15em; }
+.drill-depth { position: absolute; left: 0.68vh; bottom: 0.14vh; color: #9aa5ac; font-size: 1.29vh; }
+.drill-depth b { color: #fff; font-size: 2.72vh; font-weight: 800; line-height: 1; }
+.drill-depth span, .drill-gauge span { color: #9aa5ac; font-size: 1.09vh; font-weight: 600; letter-spacing: 0.15em; }
 
-.drill-gauges { display: flex; gap: 1.6vh; margin-top: 2vh; }
+.drill-gauges { display: flex; gap: 1.09vh; margin-top: 1.36vh; }
 .drill-gauge { flex: 1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; }
-.drill-gauge b { font-size: 2.2vh; font-weight: 700; }
-.drill-gauge div { position: relative; width: 100%; height: 2.8vh; margin-top: 0.5vh; background: #020304; outline: 0.1vh solid #39444b; }
+.drill-gauge b { font-size: 1.5vh; font-weight: 700; }
+.drill-gauge div { position: relative; width: 100%; height: 1.9vh; margin-top: 0.34vh; background: #020304; outline: 0.1vh solid #39444b; }
 .drill-gauge i { display: block; height: 100%; }
 .drill-gauge div::after { /* 10 segments */
     content: '';

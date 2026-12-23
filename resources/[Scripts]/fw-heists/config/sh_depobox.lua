@@ -7,19 +7,23 @@ Config.DepositBoxes = {
     Models = { Door = 'fwb_depobox_door_%02d', Hole = 'fwb_depobox_drilled', Tin = 'hei_prop_heist_deposit_box' },
     Room = 'bankvault',           -- interior room the props are drawn in
     OpenAngle = 105.0,
-    OpenTime = 900,               -- ms
+    OpenTime = 450,               -- ms
     MaxDistance = 2.5,            -- server-side distance check (player <-> box)
     InteractDistance = 1.3,
     DrillTimeout = 300,           -- seconds before a stalled drill attempt frees the box
     MinDrillTime = 25000,         -- ms (taking the drill out + the fastest possible drilling), faster than this is refused by the server
-    -- The robber takes the drill out of a bag and puts it on the lock
+    -- The robber takes the drill out of a bag, drills the lock, opens the door and puts the box in the bag
     Drill = {
         Dict = 'anim@heists@fleeca_bank@drilling',
         Bag = 'hei_p_m_bag_var22_arm_s', Model = 'hei_prop_heist_drill',
-        Grab = 3500, Away = 1650,             -- ms into the intro / exit animation: the drill leaves / goes back in the bag
         SceneZ = 1.145,                       -- height of the animations inside the interior
         Tip = vector3(0.241, 0.013, 0.012),   -- tip of the drill in the animations
-        Cam = { Offset = vector3(-0.55, -0.5, 0.28), LookAt = vector3(0.0, -0.12, 0.0), Fov = 45.0 }, -- from the lock
+        Length = 0.603,                       -- hand to tip
+        MaxLift = 0.05,                       -- the animation fits one height: lift the robber this much, then point the drill up
+        -- ms into an animation
+        Grab = 3500,                          -- intro: the drill leaves the bag
+        Away = { exit = 1650, outro = 1800 }, -- the drill is back in the bag (stopped / drilled out)
+        Open = 2400, Take = 2850, Hold = 3080, Stow = 3900, -- outro: door opens, box is pulled out, in the hands, in the bag
     },
     TakeTime = 2500,              -- ms
     TakeAnim = { Dict = 'oddjobs@shop_robbery@rob_till', Name = 'loop' },

@@ -79,11 +79,33 @@
         }
     };
 
+    const InPin = () => Pins.some(Depth => Math.abs(Game.Depth - Depth) < Rules.Pin.Width / 2);
+
+    // Sound and effects in the game follow this
     const SetDrilling = Drilling => {
-        if (Game.Drilling === Drilling) return;
+        const State = { Drilling, Pin: Drilling && InPin(), Hot: Drilling && Math.min(Game.Lubricant, Game.Coolant) < Rules.Low };
+        const Key = JSON.stringify(State);
+        if (Game.State === Key) return;
+        Game.State = Key;
         Game.Drilling = Drilling;
         Root.classList.toggle('drilling', Drilling);
-        Post('State', { Drilling });
+        Post('State', State);
+    };
+
+    // Short spray of liquid
+    let Audio;
+    const Spray = Pitch => {
+        Audio = Audio || new AudioContext();
+        const Length = 0.9, Rate = Audio.sampleRate;
+        const Noise = new AudioBuffer({ length: Rate * Length, sampleRate: Rate });
+        Noise.getChannelData(0).forEach((_, I, Samples) => { Samples[I] = Math.random() * 2 - 1; });
+        const Source = new AudioBufferSourceNode(Audio, { buffer: Noise });
+        const Filter = new BiquadFilterNode(Audio, { type: 'bandpass', frequency: Pitch, Q: 1.2 });
+        const Volume = new GainNode(Audio, { gain: 0 });
+        Volume.gain.linearRampToValueAtTime(0.06, Audio.currentTime + 0.05);
+        Volume.gain.linearRampToValueAtTime(0, Audio.currentTime + Length);
+        Source.connect(Filter).connect(Volume).connect(Audio.destination);
+        Source.start();
     };
 
     const Close = () => {
@@ -93,14 +115,14 @@
         Root.classList.remove('active', 'drilling');
     };
 
-    const Finish = Success => {
+    const Finish = (Success, Broken = false) => {
         SetDrilling(false);
         Close();
-        Post('Finish', { Success });
+        Post('Finish', { Success, Broken });
     };
 
     const Drill = Time => {
-        const Pin = Pins.some(Depth => Math.abs(Game.Depth - Depth) < Rules.Pin.Width / 2) ? Rules.Pin : { Speed: 1, Drain: 1, Wear: 1 };
+        const Pin = InPin() ? Rules.Pin : { Speed: 1, Drain: 1, Wear: 1 };
         let Wear = Rules.Wear * Pin.Wear;
         for (const Tank in Rules.Drain) {
             Game[Tank] = Math.max(0, Game[Tank] - Rules.Drain[Tank] * Pin.Drain * Game.Drain * Time);
@@ -128,7 +150,7 @@
         if (Game.Drilling) Drill(Time);
         Render();
 
-        if (Game.Condition === 0) Finish(false);
+        if (Game.Condition === 0) Finish(false, true);
         else if (Game.Depth === 100) Finish(true);
     };
 
@@ -149,7 +171,10 @@
         if (!Game || Event.repeat) return;
         if (Event.code === 'Space') Game.Holding = true;
         else if (Event.code === 'Escape') Finish(false);
-        else if (Refills[Event.code] && !Game.Refill) Game.Refill = Refills[Event.code];
+        else if (Refills[Event.code] && !Game.Refill && Game[Refills[Event.code]] < 100) {
+            Game.Refill = Refills[Event.code];
+            Spray(Game.Refill === 'Coolant' ? 3200 : 1400);
+        }
     });
     document.addEventListener('keyup', Event => { if (Game && Event.code === 'Space') Game.Holding = false; });
     window.addEventListener('blur', () => { if (Game) Game.Holding = false; });
