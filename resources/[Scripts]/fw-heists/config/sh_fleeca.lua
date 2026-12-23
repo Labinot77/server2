@@ -45,10 +45,10 @@ Config.Fleeca = {
             Terminal = vector3(146.01, -1039.98, 29.37), -- the monitor closest to this point is the terminal (/duiprop prop_monitor_01a)
             Notes = { -- only read on the very first start (moved into the database): place notes with /stickynotes
                 vector4(146.694, -1039.426, 29.383, 159.8),
-                vector4(144.165, -1037.753, 29.433, 159.8),
-                vector4(145.687, -1045.363, 29.158, 159.8),
-                vector4(144.278, -1044.846, 29.158, 159.8), -- counter, shelf, two desks and the kitchen
-                vector4(142.325, -1043.202, 29.343, 159.8),
+                vector4(144.323, -1037.555, 29.263, 159.8),
+                vector4(145.401, -1045.183, 29.178, 159.8),
+                vector4(143.486, -1044.480, 29.178, 159.8), -- counter, filing cabinet, two office desks and the loans desk
+                vector4(153.492, -1039.450, 29.178, 159.8),
             },
             -- Terminal doors, in order (the 2nd code can only be generated once the 1st door is open).
             -- Door = fw-doors name, Panel = position + heading of its keypad in the bank interior (Config.FleecaAdvanced.Models.Panel).
