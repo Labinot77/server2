@@ -14,7 +14,7 @@ Config.DepositBoxes = {
     MinDrillTime = 25000,         -- ms (taking the drill out + the fastest possible drilling), faster than this is refused by the server
     -- The vault table inside the interior: robbers walk around it
     Table = { Min = vector2(-7.52, 7.79), Max = vector2(-5.78, 8.62) },
-    -- The robber takes the drill out of a bag, drills the lock, opens the door and puts the box in the bag
+    -- The robber takes the drill out of a bag, drills the lock and opens the door. The box is taken separately (TakeTime, TakeAnim).
     Drill = {
         Dict = 'anim@heists@fleeca_bank@drilling',
         Bag = 'hei_p_m_bag_var22_arm_s', Model = 'hei_prop_heist_drill',
@@ -25,7 +25,7 @@ Config.DepositBoxes = {
         -- ms into an animation
         Grab = 3500,                          -- intro: the drill leaves the bag
         Away = { exit = 1650, outro = 1800 }, -- the drill is back in the bag (stopped / drilled out)
-        Open = 2400, Take = 2850, Hold = 3080, Stow = 3900, -- outro: door opens, box is pulled out, in the hands, in the bag
+        Open = 2400, Opened = 2850, PickUp = 3900, -- outro: door opens, is open, robber picks up the bag
     },
     TakeTime = 2500,              -- ms
     TakeAnim = { Dict = 'oddjobs@shop_robbery@rob_till', Name = 'loop' },

@@ -89,7 +89,7 @@
         Game.State = Key;
         Game.Drilling = Drilling;
         Root.classList.toggle('drilling', Drilling);
-        DrillSound.Set('self', Drilling && (State.Pin ? 'pin' : 'drill'), 0.4);
+        DrillSound.Set('self', Drilling && (State.Pin ? 'pin' : 'drill'));
         Post('State', State);
     };
 

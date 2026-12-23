@@ -23,8 +23,8 @@ All prompts use the `interact` resource (no eye).
    vault room, 6 behind the security door. The robber puts a bag down, takes the drill out and puts it on the lock
    (`Config.DepositBoxes.Drill`), then `exports['fw-minigames']:StartDrillMinigame()`: Space drills, Q / E refill lubricant /
    coolant, Esc stops; running dry and drilling through pins wears the bit out. Its sounds are
-   fw-minigames' own (`html/sounds/drill*.ogg`), also heard by players nearby. Then the robber opens the door and puts the box
-   in the bag, which pays the loot. "Take deposit box" is there when it couldn't be carried. Paleto and the vault use the same minigame (`DrillMinigame()`).
+   fw-minigames' own (`html/sounds/drill*.ogg`), also heard by players nearby. Then the robber opens the door
+   and picks up the bag. The box stays inside until someone uses "Take deposit box", which pays the loot. Paleto and the vault use the same minigame (`DrillMinigame()`).
 5. **Table** (`Config.FleecaAdvanced.Table`, `cl_fleeca_table.lua` / `sv_fleeca_table.lua`, after the security door): two stacks of
    cash and one of gold, "Grab cash" / "Grab gold". Space grabs faster, X stops early (you keep that part).
    The robber first walks to the stack, around the table (`GoToSyncedScene`, also used for the deposit boxes).

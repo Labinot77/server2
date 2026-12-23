@@ -1,13 +1,19 @@
 // Drill sounds: your own drill (js/drill.js) and the ones nearby (client/cl_drill.lua sends state + volume)
+// drill.ogg: public domain recording (Endless Sky, from freesound.org) with a motor mixed in
 const DrillSound = (() => {
+    const Loudness = 0.16; // of every drill sound (0-1)
     const Files = { drill: 'drill', pin: 'drill-pin', break: 'drill-break' };
     const Pitch = { drill: 1, pin: 0.78 }; // the motor drops while it chews through a pin
     const Drills = {};                      // [player] = { Source, Volume }
     const Buffers = {};
-    let Audio;
+    let Audio, Output;
 
     const Ready = () => {
-        Audio = Audio || new AudioContext();
+        if (!Audio) {
+            Audio = new AudioContext();
+            Output = new GainNode(Audio, { gain: Loudness });
+            Output.connect(Audio.destination);
+        }
         if (Audio.state === 'suspended') Audio.resume();
         return Audio;
     };
@@ -15,14 +21,14 @@ const DrillSound = (() => {
     const Load = Name => Buffers[Name] = Buffers[Name] || fetch(`./sounds/${Files[Name]}.ogg`)
         .then(Response => Response.arrayBuffer()).then(Data => Ready().decodeAudioData(Data));
 
-    const Play = async (Name, Volume = 0.5) => {
+    const Play = async (Name, Volume = 0.6) => {
         const Source = new AudioBufferSourceNode(Ready(), { buffer: await Load(Name) });
-        Source.connect(new GainNode(Audio, { gain: Volume })).connect(Audio.destination);
+        Source.connect(new GainNode(Audio, { gain: Volume })).connect(Output);
         Source.start();
     };
 
     // State: 'drill' | 'pin' | false
-    const Set = async (Player, State, Volume) => {
+    const Set = async (Player, State, Volume = 1) => {
         let Drill = Drills[Player];
         if (!State) {
             if (!Drill) return;
@@ -39,7 +45,7 @@ const DrillSound = (() => {
             if (Drills[Player] !== Drill) return;
             Drill.Source = new AudioBufferSourceNode(Ready(), { buffer: Buffer, loop: true, playbackRate: 0.35 });
             Drill.Gain = new GainNode(Audio, { gain: 0 });
-            Drill.Source.connect(Drill.Gain).connect(Audio.destination);
+            Drill.Source.connect(Drill.Gain).connect(Output);
             Drill.Source.start(0, Math.random() * Buffer.duration);
         } else {
             Object.assign(Drill, { State, Volume });
@@ -56,9 +62,9 @@ const DrillSound = (() => {
         Noise.getChannelData(0).forEach((_, I, Samples) => { Samples[I] = Math.random() * 2 - 1; });
         const Source = new AudioBufferSourceNode(Audio, { buffer: Noise });
         const Volume = new GainNode(Audio, { gain: 0 });
-        Volume.gain.linearRampToValueAtTime(0.12, Audio.currentTime + 0.05);
+        Volume.gain.linearRampToValueAtTime(0.3, Audio.currentTime + 0.05);
         Volume.gain.linearRampToValueAtTime(0, Audio.currentTime + Length);
-        Source.connect(new BiquadFilterNode(Audio, { type: 'bandpass', frequency: Frequency, Q: 1.2 })).connect(Volume).connect(Audio.destination);
+        Source.connect(new BiquadFilterNode(Audio, { type: 'bandpass', frequency: Frequency, Q: 1.2 })).connect(Volume).connect(Output);
         Source.start();
     };
 

@@ -3,7 +3,7 @@
 --     Speed = 1.0, Drain = 1.0, Wear = 1.0,  -- multipliers: drilling speed, lubricant/coolant use, wear of the bit
 --     Entity = Drill,                        -- the drill prop: debris and smoke come from it
 -- }) -> true when the lock is drilled out, false when the bit broke or the player stopped
-local Sound = { Volume = 0.4, Range = 25.0 }
+local SoundRange = 15.0 -- how far other players hear the drill (loudness: html/js/drill-sound.js)
 local Hints = { { 'SPACE', 'Hold to drill' }, { 'Q', 'Refill lubricant' }, { 'E', 'Refill coolant' }, { 'ESC', 'Stop' } }
 local Ptfx = { Dict = 'fm_mission_controler', Debris = 'scr_drill_debris', Smoke = 'scr_drill_overheat' }
 local Game -- { Result = promise, Entity, Fx = { [Name] = handle } }
@@ -104,8 +104,8 @@ local Drilling = {} -- [Player] = state
 local function SendSound(Player)
     local State, Ped = Drilling[Player], GetPlayerPed(Player)
     local Dist = #(GetEntityCoords(Ped) - GetEntityCoords(PlayerPedId()))
-    if Ped == 0 or not NetworkIsPlayerActive(Player) or Dist > Sound.Range then State = false end
-    SendNUIMessage({ action = 'DrillSound', Player = Player, State = State, Volume = Sound.Volume * (1.0 - math.min(Dist / Sound.Range, 1.0)) ^ 2 })
+    if Ped == 0 or not NetworkIsPlayerActive(Player) or Dist > SoundRange then State = false end
+    SendNUIMessage({ action = 'DrillSound', Player = Player, State = State, Volume = (1.0 - math.min(Dist / SoundRange, 1.0)) ^ 2 })
 end
 
 AddStateBagChangeHandler('drilling', nil, function(Bag, _, State)

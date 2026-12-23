@@ -37,7 +37,7 @@ local function Fingerprint()
     if not IsWearingHandshoes() and math.random(100) <= 85 then TriggerServerEvent('fw-police:Server:CreateEvidence', 'Fingerprint') end
 end
 
-local Scene = {} -- while drilling: { Bag, Drill, Tin }
+local Scene = {} -- while drilling: { Bag, Drill }
 
 local function EndScene()
     for _, Entity in pairs(Scene) do DeleteEntity(Entity) end
@@ -46,7 +46,7 @@ end
 
 local function LockOffset(BoxId) return vector3(0.001 + C.Boxes[BoxId].Width * 0.871, 0.0, Height * 0.127) end
 
--- Bag down, drill out of the bag and on the lock, minigame, drill back in the bag. Cracked: open the door, box in the bag.
+-- Bag down, drill out of the bag and on the lock, minigame, drill back in the bag. Cracked: open the door, the box stays in it (Take).
 local function DrillLock(Id, BoxId, Door)
     local D, Ped, Heading = C.Drill, PlayerPedId(), GetEntityHeading(Door)
     local Origin = GetOffsetFromEntityInWorldCoords(Door, LockOffset(BoxId) - D.Tip)
@@ -57,9 +57,12 @@ local function DrillLock(Id, BoxId, Door)
     Origin = vector3(Origin.x, Origin.y, Floor + Lift)
 
     local Start -- of the clip that plays
-    local function Play(Clip, Loop, TinClip)
-        Start = GetGameTimer()
-        return select(2, PlaySyncedScene(Origin, Heading, D.Dict, Clip, { [Scene.Bag] = 'bag_' .. Clip, [Scene.Tin or 0] = TinClip }, Loop))
+    local function Play(Clip, Loop, From) -- From: ms into the clip
+        local Length = GetAnimDuration(D.Dict, Clip) * 1000
+        From = From or 0
+        Start = GetGameTimer() - From
+        PlaySyncedScene(Origin, Heading, D.Dict, Clip, { [Scene.Bag] = 'bag_' .. Clip }, Loop, From / Length)
+        return math.floor(Length)
     end
     local function WaitUntil(Time) Wait(math.max(0, Start + Time - GetGameTimer())) end
     local function Finish(Success) FW.TriggerServer('fw-heists:Server:DepositBox:Finish', Id, BoxId, Success) end
@@ -84,24 +87,15 @@ local function DrillLock(Id, BoxId, Door)
     end
 
     local Clip = Success and 'outro' or 'exit'
-    if Success then
-        Scene.Tin = CreateSyncedProp(C.Models.Tin, GetEntityCoords(Ped), Heading)
-        SetEntityVisible(Scene.Tin, false, false)
-    end
-    Duration = Play(Clip, false, Success and 'safety_boxoutro' or nil)
+    Duration = Play(Clip)
     WaitUntil(D.Away[Clip])
     DeleteEntity(Scene.Drill)
     Scene.Drill = nil
     if Success then
         WaitUntil(D.Open)
         Finish(true)
-        WaitUntil(D.Take)
-        FW.TriggerServer('fw-heists:Server:DepositBox:Take', Id, BoxId)
-        WaitUntil(D.Hold)
-        SetEntityVisible(Scene.Tin, Stages[Id][BoxId] == 'empty', false) -- can't carry it: the box stays where it is
-        WaitUntil(D.Stow)
-        DeleteEntity(Scene.Tin)
-        Scene.Tin = nil
+        WaitUntil(D.Opened)
+        Play(Clip, false, D.PickUp) -- skips the part where the robber takes the box
     else
         Finish(false)
         FW.Functions.Notify('You failed to drill the lock..', 'error')

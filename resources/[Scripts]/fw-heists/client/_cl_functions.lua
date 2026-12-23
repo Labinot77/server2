@@ -193,9 +193,10 @@ function CreateSyncedProp(Model, Coords, Heading)
     return Obj
 end
 
--- Plays Clip on the player and Props = { [Entity] = clip } together, for everyone. Returns the scene and its length in ms.
-function PlaySyncedScene(Origin, Heading, Dict, Clip, Props, Loop)
-    local Scene = NetworkCreateSynchronisedScene(Origin.x, Origin.y, Origin.z, 0.0, 0.0, Heading, 2, not Loop, Loop == true, 1065353216, 0, 1.0)
+-- Plays Clip on the player and Props = { [Entity] = clip } together, for everyone.
+-- From = where the clips start (0.0-1.0). Returns the scene and the length of the full clip in ms.
+function PlaySyncedScene(Origin, Heading, Dict, Clip, Props, Loop, From)
+    local Scene = NetworkCreateSynchronisedScene(Origin.x, Origin.y, Origin.z, 0.0, 0.0, Heading, 2, not Loop, Loop == true, 1.0, From or 0.0, 1.0)
     NetworkAddPedToSynchronisedScene(PlayerPedId(), Scene, Dict, Clip, 1.5, -4.0, 1, 16, 1148846080, 0)
     for Entity, PropClip in pairs(Props) do NetworkAddEntityToSynchronisedScene(Entity, Scene, Dict, PropClip, 4.0, -8.0, 1) end
     NetworkStartSynchronisedScene(Scene)
