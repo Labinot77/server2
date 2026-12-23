@@ -1,9 +1,8 @@
--- Fleeca deposit boxes (config/sh_depobox.lua). Every client spawns its own local props, only in the bank it's in.
+-- Deposit boxes in the Fleeca and Paleto vaults (config/sh_depobox.lua). Every client spawns its own local props, only in the bank it's in.
 local C = Config.DepositBoxes
-local Height = 0.168                       -- of a door
-local Stages, Props = {}, {}               -- Stages[FleecaId][BoxId] (sv_depobox.lua), Props[BoxId] = { Door, Hole, Tin, Heading, Open }
-local Current, Interior, Busy = nil, 0, false -- bank the props are spawned in
-for Id in ipairs(Config.Fleeca) do Stages[Id] = {} end
+local Stages, Props = {}, {}               -- Stages[BankId][BoxId] (sv_depobox.lua), Props[BoxId] = { Door, Hole, Tin, Heading, Open }
+local Current, L, Interior, Busy = nil, nil, 0, false -- bank the props are spawned in + its layout
+for Id in pairs(C.Interiors) do Stages[Id] = {} end
 
 -- Local prop without collision in the vault of the bank you're in. Also used by cl_fleeca_table.lua.
 function CreateVaultProp(Model, Coords, Heading)
@@ -18,7 +17,7 @@ function CreateVaultProp(Model, Coords, Heading)
     SetEntityHeading(Obj, Heading)
     FreezeEntityPosition(Obj, true)
     SetEntityCollision(Obj, false, false)
-    ForceRoomForEntity(Obj, Interior, joaat(C.Room)) -- the inside of a box lies behind the wall
+    ForceRoomForEntity(Obj, Interior, joaat(L.Room)) -- the inside of a box lies behind the wall
     SetModelAsNoLongerNeeded(Hash)
     return Obj
 end
@@ -44,14 +43,14 @@ local function EndScene()
     Scene = {}
 end
 
-local function LockOffset(BoxId) return vector3(0.001 + C.Boxes[BoxId].Width * 0.871, 0.0, Height * 0.127) end
+local function LockOffset(BoxId) return vector3(0.001 + L.Boxes[BoxId].Width * 0.871, 0.0, L.Lock.x) end
 
 -- Bag down, drill out of the bag and on the lock, minigame, drill back in the bag. Cracked: open the door, the box stays in it (Take).
 local function DrillLock(Id, BoxId, Door)
     local D, Ped, Heading = C.Drill, PlayerPedId(), GetEntityHeading(Door)
     local Origin = GetOffsetFromEntityInWorldCoords(Door, LockOffset(BoxId) - D.Tip)
-    local Floor = C.Interiors[Id].z + D.SceneZ
-    local Lift = math.min(Origin.z - Floor, D.MaxLift)
+    local Floor = C.Interiors[Id].z + L.SceneZ
+    local Lift = math.max(0.0, math.min(Origin.z - Floor, D.MaxLift))
     local Tilt = math.asin((Origin.z - Floor - Lift) / D.Length)
     Origin = GetOffsetFromEntityInWorldCoords(Door, LockOffset(BoxId) - D.Tip + vector3(0.0, D.Length * (1.0 - math.cos(Tilt)), 0.0))
     Origin = vector3(Origin.x, Origin.y, Floor + Lift)
@@ -116,7 +115,7 @@ local function Drill(Id, BoxId)
     end
 
     TriggerServerEvent('fw-ui:Server:gain:stress', math.random(6, 12))
-    TriggerServerEvent('fw-inventory:Server:DecayItem', C.Item, nil, math.random(10, 20) + 0.0)
+    TriggerServerEvent('fw-inventory:Server:DecayItem', L.Item, nil, math.random(10, 20) + 0.0)
     Fingerprint()
     DrillLock(Id, BoxId, Props[BoxId].Door)
     Busy = false
@@ -153,11 +152,11 @@ local function Update(BoxId, Animate)
     local Open = Stage == 'open' or Stage == 'empty'
 
     if Open and not P.Hole then
-        P.Hole = CreateVaultProp(C.Models.Hole, GetEntityCoords(P.Door), P.Heading)
-        if P.Hole then AttachEntityToEntity(P.Hole, P.Door, 0, LockOffset(BoxId) + vector3(0.0, 0.0032, 0.0), 0.0, 0.0, 0.0, false, false, false, false, 2, true) end
+        P.Hole = CreateVaultProp(L.Hole, GetEntityCoords(P.Door), P.Heading)
+        if P.Hole then AttachEntityToEntity(P.Hole, P.Door, 0, LockOffset(BoxId) + vector3(0.0, L.Lock.y, 0.0), 0.0, 0.0, 0.0, false, false, false, false, 2, true) end
     end
     if Stage == 'open' and not P.Tin then
-        P.Tin = CreateVaultProp(C.Models.Tin, P.TinPos, P.Heading)
+        P.Tin = CreateVaultProp(C.Tin, P.TinPos, P.Heading)
         if P.Tin then
             exports.interact:AddLocalEntityInteraction({
                 entity = P.Tin, offset = vec3(0.0, -0.14, 0.06), distance = 3.0, interactDst = C.InteractDistance,
@@ -190,21 +189,21 @@ local function Despawn()
         P.Open = false
         for _, Key in ipairs({ 'Tin', 'Hole', 'Door' }) do DeleteProp(P, Key) end
     end
-    TriggerEvent('fw-heists:Client:Fleeca:Left')
+    if Current ~= 'paleto' then TriggerEvent('fw-heists:Client:Fleeca:Left') end
     Current = nil
 end
 
 local function Spawn(Id)
-    Current = Id
-    TriggerEvent('fw-heists:Client:Fleeca:Entered', Id)
-    for BoxId, Box in ipairs(C.Boxes) do
+    Current, L = Id, GetDepositLayout(Id)
+    if Id ~= 'paleto' then TriggerEvent('fw-heists:Client:Fleeca:Entered', Id) end
+    for BoxId, Box in ipairs(L.Boxes) do
         local Coords = GetDepositBoxCoords(Id, BoxId)
         local P = { Heading = Coords.w, Open = false }
         Props[BoxId] = P
-        P.Door = CreateVaultProp(C.Models.Door:format(BoxId), Coords, Coords.w)
+        P.Door = CreateVaultProp(L.Door:format(BoxId), Coords, Coords.w)
         if Props[BoxId] ~= P then return DeleteProp(P, 'Door') end -- left the bank while the model loaded
         if P.Door then
-            P.TinPos = GetOffsetFromEntityInWorldCoords(P.Door, Box.Width / 2 + 0.001, 0.160, -Height / 2 - 0.002) -- centred on the floor of the box
+            P.TinPos = GetOffsetFromEntityInWorldCoords(P.Door, Box.Width / 2 + 0.001, 0.160, -L.Height / 2 - 0.002) -- centred on the floor of the box
             exports.interact:AddLocalEntityInteraction({
                 entity = P.Door, offset = vec3(Box.Width * 0.87, 0.0, 0.0), distance = 3.0, interactDst = C.InteractDistance,
                 options = { {
@@ -218,11 +217,20 @@ local function Spawn(Id)
     end
 end
 
+local PaletoVault = FleecaToWorld('paleto', C.Layouts.paleto.Center).xyz
+
+-- Nearest bank with deposit boxes + a point in its vault
+local function GetCurrentBank()
+    local Id, Bank = GetCurrentFleeca()
+    if Id then return Id, Bank.Vault end
+    if #(GetEntityCoords(PlayerPedId()) - PaletoVault) < 50.0 then return 'paleto', PaletoVault end
+end
+
 -- Spawned once the player is inside the bank, so the interior is loaded
 CreateThread(function()
     while true do
-        local Id, Bank = GetCurrentFleeca()
-        local Inside = Id and GetInteriorAtCoords(Bank.Vault.x, Bank.Vault.y, Bank.Vault.z) or 0
+        local Id, Vault = GetCurrentBank()
+        local Inside = Id and GetInteriorAtCoords(Vault.x, Vault.y, Vault.z) or 0
         if Inside == 0 or GetInteriorFromEntity(PlayerPedId()) ~= Inside then Id = nil end
         if Id ~= Current and not (Current and Busy) then
             if Current then Despawn() end
@@ -231,7 +239,7 @@ CreateThread(function()
                 Spawn(Id)
             end
         end
-        Wait(Bank and 500 or 2000)
+        Wait(Vault and 500 or 2000)
     end
 end)
 

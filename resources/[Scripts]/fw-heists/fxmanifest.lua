@@ -23,3 +23,4 @@ files { 'html/**/*' } -- DUI apps (fleeca laptop + terminal) + hints
 
 data_file 'DLC_ITYP_REQUEST' 'stream/fw_atm.ytyp' -- split ATM models for the crowbar robbery (stream/)
 data_file 'DLC_ITYP_REQUEST' 'stream/fwb_depobox.ytyp' -- openable deposit boxes in the Fleeca vault
+data_file 'DLC_ITYP_REQUEST' 'stream/fwb_paletobox.ytyp' -- same for the Paleto bank vault

@@ -24,7 +24,9 @@ All prompts use the `interact` resource (no eye).
    (`Config.DepositBoxes.Drill`), then `exports['fw-minigames']:StartDrillMinigame()`: Space drills, Q / E refill lubricant /
    coolant, Esc stops; running dry and drilling through pins wears the bit out. Its sounds are
    fw-minigames' own (`html/sounds/drill*.ogg`), also heard by players nearby. Then the robber opens the door
-   and picks up the bag. The box stays inside until someone uses "Take deposit box", which pays the loot. Paleto and the vault use the same minigame (`DrillMinigame()`).
+   and picks up the bag. The box stays inside until someone uses "Take deposit box", which pays the loot. The vault uses the same minigame (`DrillMinigame()`).
+   The Paleto bank (default interior) has 8 of these boxes too: `Layouts.paleto` in the same config, needs `heist-drill-adv`, only while
+   `Config.Paleto.State` is 4. Test it with `/paletotest start` (then `boxes`, `reset`).
 5. **Table** (`Config.FleecaAdvanced.Table`, `cl_fleeca_table.lua` / `sv_fleeca_table.lua`, after the security door): two stacks of
    cash and one of gold, "Grab cash" / "Grab gold". Space grabs faster, X stops early (you keep that part).
    The robber first walks to the stack, around the table (`GoToSyncedScene`, also used for the deposit boxes).

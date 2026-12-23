@@ -50,9 +50,9 @@ Actions = {
         Say(Source, 'Test mode OFF')
     end,
 
-    items = function(Source)
+    items = function(Source, Id)
         local Player = FW.Functions.GetPlayer(Source)
-        for _, Item in ipairs({ Cfg.Items.Cutters, Config.FleecaDoor.Item, Config.DepositBoxes.Item }) do
+        for _, Item in ipairs({ Cfg.Items.Cutters, Config.FleecaDoor.Item, GetDepositLayout(Id).Item }) do
             Player.Functions.AddItem(Item, 1, false, nil, true)
         end
         Say(Source, 'Gave cutters, crowbar and drill')
@@ -62,7 +62,7 @@ Actions = {
     start = function(Source, Id)
         Actions.on(Source)
         Actions.reset(Source, Id)
-        Actions.items(Source)
+        Actions.items(Source, Id)
         Actions.tp(Source, Id, 'box')
         Say(Source, 'Ready: cut the internet, then /fleecatest tp staff and pry the door')
     end,

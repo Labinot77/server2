@@ -17,41 +17,6 @@ Config.Paleto = {
         minZ = 30.47,
         maxZ = 32.47
     },
-    Loot = {
-        {
-            Id = 1, State = 0,
-            Zone = {
-                center = vector3(-96.84, 6463.43, 31.63),
-                length = 4.4,
-                width = 0.2,
-                heading = 45,
-                minZ = 30.63,
-                maxZ = 33.03,
-            }
-        },
-        {
-            Id = 2, State = 0,
-            Zone = {
-                center = vector3(-100.3, 6459.95, 31.63),
-                length = 4.4,
-                width = 0.2,
-                heading = 45,
-                minZ = 30.63,
-                maxZ = 33.03,
-            }
-        },
-        {
-            Id = 3, State = 0,
-            Zone = {
-                center = vector3(-96.53, 6459.71, 31.63),
-                length = 3.5,
-                width = 0.2,
-                heading = 315,
-                minZ = 30.63,
-                maxZ = 33.03,
-            }
-        },
-    },
     USBLocations = {
         vector3(-104.75, 6478.99, 31.43),
         vector3(-106.23, 6474.06, 31.43),

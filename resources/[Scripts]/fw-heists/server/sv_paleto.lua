@@ -42,9 +42,7 @@ AddEventHandler("fw-heists:Server:ResetPaleto", function()
         TriggerEvent('fw-doors:Server:SetLockStateById', v, 1)
     end
 
-    for k, v in pairs(Config.Paleto.Loot) do
-        v.State = 0
-    end
+    ResetDepositBoxes('paleto')
 
     for k, v in pairs(PaletoObjects) do
         DeleteEntity(v)
@@ -106,38 +104,6 @@ AddEventHandler("fw-heists:Server:Paleto:GrabUSB", function(Data, Entity)
     Player.Functions.AddItem("heist-usb", 1, false, false, true, "black")
 end)
 
-RegisterNetEvent("fw-heists:Server:SetPaletoLootState")
-AddEventHandler("fw-heists:Server:SetPaletoLootState", function(LootId, State)
-    Config.Paleto.Loot[LootId].State = State
-    TriggerClientEvent("fw-heists:Client:SyncPaleto", -1, Config.Paleto)
-end)
-
-RegisterNetEvent("fw-heists:Server:PaletoLootReward")
-AddEventHandler("fw-heists:Server:PaletoLootReward", function(LootId)
-    local Src = source
-    local Player = FW.Functions.GetPlayer(Src)
-    if Player == nil then return end
-
-    if Config.Paleto.Loot[LootId].State ~= 1 then return end
-
-    local Item = Player.Functions.GetItemByName('heist-drill-adv')
-    if Item == nil then return end
-
-    Player.Functions.DecayItem("heist-drill-adv", Item.Slot, math.random(10, 20))
-
-    for i = 1, 2, 1 do
-        local UntrackedChance = math.random(1, 100)
-        Player.Functions.AddItem("heist-loot", 1, nil, { Serial = FW.Shared.RandomInt(3) .. "-" .. FW.Shared.RandomStr(3) .. "-" .. FW.Shared.RandomInt(6) .. "-" .. FW.Shared.RandomStr(2) .. FW.Shared.RandomInt(1), Encryption = Config.LootHacks[math.random(1, #Config.LootHacks)] }, true, (UntrackedChance >= 45 and UntrackedChance <= 50) and "" or "tracked")
-        Citizen.Wait(50)
-    end
-
-    Player.Functions.AddItem('markedbills', math.random(20, 30), false, nil, true)
-
-    if math.random(1, 100) <= 8 then
-        Player.Functions.AddItem('cryptostick', 1, nil, nil, true, math.random(1, 100) > 75 and 'GNE25' or 'GNE10')
-    end
-end)
-
 function SpawnPaletoUSBs()
     local USB_One = GetRandomFromArray(Config.Paleto.USBLocations, {})
     local USB_Two = GetRandomFromArray(Config.Paleto.USBLocations, {USB_One})
@@ -156,3 +122,30 @@ function GeneratePaletoCodes()
     Citizen.Wait(1000)
     PaletoCodes[2] = { Code = UUID(), Shown = false }
 end
+
+-- /paletotest <action> (admin): jump to the vault with the deposit boxes
+local TestActions = {
+    start = function(Source)
+        local Layout = GetDepositLayout('paleto')
+        TriggerEvent('fw-heists:Server:ResetPaleto')
+        Config.Paleto.State = 4
+        TriggerClientEvent('fw-heists:Client:SyncPaleto', -1, Config.Paleto)
+        FW.Functions.GetPlayer(Source).Functions.AddItem(Layout.Item, 1, false, nil, true)
+        local At = FleecaToWorld('paleto', Layout.Center)
+        SetEntityCoords(GetPlayerPed(Source), At.x, At.y, At.z - 1.0, false, false, false, false)
+        return 'Vault ready: drill a deposit box'
+    end,
+    boxes = function()
+        OpenDepositBoxes('paleto')
+        return 'All deposit boxes open'
+    end,
+    reset = function()
+        TriggerEvent('fw-heists:Server:ResetPaleto')
+        return 'Paleto bank reset'
+    end,
+}
+
+FW.Commands.Add('paletotest', 'Paleto bank vault test tools', { { name = 'action', help = 'start, boxes, reset' } }, true, function(Source, Args)
+    local Action = TestActions[Args[1]]
+    FW.Functions.GetPlayer(Source).Functions.Notify(Action and Action(Source) or 'Actions: start, boxes, reset', Action and 'success' or 'error')
+end, 'admin')
