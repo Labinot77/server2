@@ -3,6 +3,7 @@
 --   2. Staff door: crowbar (cl_fleeca_door.lua)
 --   3. Lobby terminal (monitor DUI): Fleeca app, password from one of the sticky notes (cl_stickynotes.lua)
 --   4. Dashboard: generate a door code (number + instructions) -> type the result on the door's keypad (cl_fleeca_keypad.lua)
+--   5. The vault opens after a countdown on its keypad: deposit boxes (cl_depobox.lua) + loot on the table (cl_fleeca_table.lua)
 local Cfg = Config.FleecaAdvanced
 local DUI = exports['fw-dui']
 local TERMINAL = 'fleeca_terminal'
@@ -33,20 +34,6 @@ end
 local function Notify(Text, Type) FW.Functions.Notify(Text, Type or 'primary') end
 local function Prefix(Name) return GetFleecaPrefix(Current) .. Name end
 local function Adv() return Current and Config.Fleeca[Current].Advanced end
-
-local function Spawn(Model, C, Networked)
-    local Hash = joaat(Model)
-    RequestModel(Hash)
-    local Deadline = GetGameTimer() + 5000
-    while not HasModelLoaded(Hash) and GetGameTimer() < Deadline do Wait(10) end
-    local Obj = CreateObject(Hash, C.x, C.y, C.z, Networked == true, false, false)
-    SetEntityHeading(Obj, C.w or 0.0)
-    FreezeEntityPosition(Obj, true)
-    SetModelAsNoLongerNeeded(Hash)
-    return Obj
-end
-
-local function Delete(Obj) if Obj and DoesEntityExist(Obj) then DeleteEntity(Obj) end end
 
 local function Fingerprint()
     if not IsWearingHandshoes() and math.random(1, 100) <= 85 then TriggerServerEvent('fw-police:Server:CreateEvidence', 'Fingerprint') end
@@ -94,31 +81,20 @@ local function Enter(Id)
     SetScreens(true)
 end
 
--- ── Vault: state for the prompts (terminal, panels, trolley) ─────────
-FleecaVault = {} -- [FleecaId] = { Vault, Gate, Staff, Trolley, Doors = {} } (also read by cl_fleeca_keypad.lua)
-local TROLLEY = 'ch_prop_ch_cash_trolly_01c'
-
-local function TrolleyAt(Id)
-    local T = Config.Fleeca[Id].Advanced.Trolley
-    local Obj = T and GetClosestObjectOfType(T.x, T.y, T.z, 2.5, joaat(TROLLEY), false, false, false)
-    return Obj and Obj ~= 0 and Obj or nil
-end
+-- ── Vault: state for the prompts (terminal, keypads, table loot) ───────────
+FleecaVault = {} -- [FleecaId] = { Vault, Gate, Staff, Offline, Opens, Doors = {} } (also read by cl_fleeca_keypad.lua, cl_fleeca_table.lua)
 
 function FleecaAdvRefresh(Id)
-    FleecaVault[Id] = FW.SendCallback('fw-heists:Server:FleecaAdv:VaultState', Id) or nil
-    local Obj = TrolleyAt(Id)
-    if Obj then RegisterTrolley('fleeca-' .. Id, 'Cash', Obj) end -- spawned by another player: grabbable here too
+    local Old, New = FleecaVault[Id], FW.SendCallback('fw-heists:Server:FleecaAdv:VaultState', Id) or nil
+    FleecaVault[Id] = New
+    if (Old and Old.Opens ~= nil or false) ~= (New and New.Opens ~= nil or false) then ShowKeypadTimer(Id) end
 end
 
--- The vault door opened (terminal code or /fleecatest): swing it now, and the opener spawns the trolley.
-RegisterNetEvent('fw-heists:Client:FleecaAdv:VaultOpened', function(Id, Opener)
+-- Something in the vault changed (countdown started, door opened): don't wait for the next poll.
+RegisterNetEvent('fw-heists:Client:FleecaAdv:VaultChanged', function(Id)
     if GetCurrentFleeca() ~= Id then return end
     CheckFleecaVaultDoor(Id)
     FleecaAdvRefresh(Id)
-    local T = Config.Fleeca[Id].Advanced.Trolley
-    if Opener == GetPlayerServerId(PlayerId()) and T and not TrolleyAt(Id) and FleecaVault[Id] and FleecaVault[Id].Trolley == 0 then
-        SpawnTrolley('fleeca-' .. Id, 'Cash', T)
-    end
 end)
 
 CreateThread(function()
@@ -283,17 +259,4 @@ end)
 RegisterNetEvent('fw-heists:Client:FleecaTest:Print', function(Lines)
     for _, Line in ipairs(Lines) do print('[fleecatest] ' .. Line) end
     FW.Functions.Notify(Lines[1], 'primary', 6000)
-end)
-
--- Vault trolley, via interact (deposit boxes: cl_depobox.lua)
-CreateThread(function()
-    Interact:AddModelInteraction({
-        modelData = { { model = TROLLEY, offset = vec3(0.0, 0.0, 1.0) } }, distance = 4.0, interactDst = 1.5,
-        options = { { name = 'fleeca_trolley', label = 'Grab cash',
-            canInteract = function(Entity)
-                local V = Current and FleecaVault[Current]
-                return V and V.Trolley == 0 and not Busy and Entity == TrolleyAt(Current)
-            end,
-            action = function(Entity) Run(function() TriggerEvent('fw-heists:Client:Trolley:Grab', {}, Entity) end) end } },
-    })
 end)

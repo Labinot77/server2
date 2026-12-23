@@ -9,6 +9,19 @@ local function Push(Status)
     DUI:Send(SCREEN, 'state', { label = Pad.Label, code = Pad.Code, status = Status or 'idle' })
 end
 
+-- Keypads nobody uses share one page: the countdown of the vault door, or the locked screen.
+function ShowKeypadTimer(Id)
+    local V = FleecaVault[Id]
+    DUI:SendIdle(SCREEN, MODEL, 'state', V and V.Opens and { label = 'Vault door', status = 'timer', left = V.Opens } or {})
+end
+
+AddEventHandler('fw-dui:Client:Idle', function(Name)
+    local Id = Name == SCREEN and GetCurrentFleeca()
+    if not Id or not Config.Fleeca[Id].Advanced then return end
+    FleecaAdvRefresh(Id) -- the page is new: the time left has to be exact
+    ShowKeypadTimer(Id)
+end)
+
 local function Close()
     if not Pad then return end
     Pad = nil
@@ -47,6 +60,7 @@ local function Submit()
     end
     PlaySoundFrontend(-1, Ok and 'Hack_Success' or 'Hack_Failed', 'DLC_HEIST_BIOLAB_PREP_HACKING_SOUNDS', true)
     if Ok then FleecaAdvRefresh(P.Id) end -- prompt gone right away
+    if Ok and FleecaVault[P.Id].Opens then FW.Functions.Notify('Code accepted. The time lock is counting down on the keypad.', 'success') end
     Wait(1200)
     P.Busy = false
     if Pad ~= P then return end
@@ -95,7 +109,7 @@ CreateThread(function()
                 options = { { label = 'Enter code',
                     canInteract = function() -- branch offline, doors in order
                         local V = not Pad and FleecaVault[Id]
-                        return V and V.Offline and not V.Doors[Door] and (Door == 1 or V.Doors[Door - 1]) or false
+                        return V and V.Offline and not V.Opens and not V.Doors[Door] and (Door == 1 or V.Doors[Door - 1]) or false
                     end,
                     action = function() CreateThread(function() Open(Id, Door) end) end } },
             })

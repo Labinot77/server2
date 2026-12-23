@@ -16,6 +16,10 @@
     #code span { width: 12.5vw; height: 18vw; display: flex; align-items: center; justify-content: center; font-size: 14vw; font-weight: bold; border-bottom: 0.8vw solid rgba(87, 255, 122, 0.3); }
     #code .cur { border-color: var(--c); animation: blink 1s steps(1) infinite; }
     .denied #code span { border-color: rgba(255, 82, 82, 0.4); }
+    .timer { --c: #ffb52e; }
+    .timer #code { justify-content: center; }
+    .timer #code span { height: 30vw; width: auto; font-size: 27vw; border: 0; }
+    .timer .foot { visibility: hidden; }
     @keyframes blink { 50% { border-color: transparent; } }
     .foot { display: flex; justify-content: space-between; font-size: 5vw; opacity: 0.75; }
 </style>
@@ -27,11 +31,23 @@
     <div class="foot"><span>0-9 TYPE</span><span>ENTER = OK</span></div>
 <script>
     const $ = id => document.getElementById(id);
-    const STATUS = { idle: "ENTER CODE", granted: "ACCESS GRANTED", denied: "ACCESS DENIED" }, MAX = 6;
-    const Render = ({ label = "Door locked", code = "", status = "idle" }) => {
+    const STATUS = { idle: "ENTER CODE", granted: "ACCESS GRANTED", denied: "ACCESS DENIED", timer: "TIME LOCK" }, MAX = 6;
+    let Ticker; // counts down on the page itself: one message starts it
+    const Render = ({ label = "Door locked", code = "", status = "idle", left = 0 }) => {
+        clearInterval(Ticker);
         document.body.className = status;
         $("label").textContent = label;
         $("status").textContent = STATUS[status] || STATUS.idle;
+        if (status === "timer") {
+            const End = performance.now() + left * 1000;
+            const Tick = () => {
+                const S = Math.max(0, Math.ceil((End - performance.now()) / 1000));
+                $("code").innerHTML = `<span>${String(Math.floor(S / 60)).padStart(2, "0")}:${String(S % 60).padStart(2, "0")}</span>`;
+            };
+            Tick();
+            Ticker = setInterval(Tick, 250);
+            return;
+        }
         $("code").innerHTML = Array.from({ length: MAX }, (_, i) => `<span class="${status === "idle" && i === code.length ? "cur" : ""}">${code[i] || ""}</span>`).join("");
     };
     window.addEventListener("message", E => {
@@ -39,7 +55,8 @@
         if (typeof M === "string") { try { M = JSON.parse(M); } catch { return; } }
         if (M && M.action === "state") Render(M.data || {});
     });
-    Render(location.search.includes("mock") ? { label: "Vault door", code: "4821" } : {});
+    const Q = location.search;
+    Render(Q.includes("timer") ? { label: "Vault door", status: "timer", left: 300 } : Q.includes("mock") ? { label: "Vault door", code: "4821" } : {});
 </script>
 </body>
 </html>

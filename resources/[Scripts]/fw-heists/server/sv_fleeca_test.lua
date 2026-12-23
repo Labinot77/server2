@@ -33,8 +33,8 @@ Actions = {
         Say(Source, 'Actions: ' .. table.concat(List, ', '),
             'start: test mode + clean bank + items + teleport to the power box',
             'on/off: test mode (no cops, cooldown or disabled heists needed)',
-            'tp box|terminal|panel1|panel2|staff|vault|trolley: teleport to a step',
-            'cut, staff, vault, door 1|2: skip that step',
+            'tp box|terminal|panel1|panel2|staff|vault|table: teleport to a step',
+            'cut, staff, door 1|2: skip that step (door 1 also skips the countdown)',
             'password / code: show the answers',
             'boxes: open every deposit box',
             'panels: checks the keypads next to the doors (F8)')
@@ -80,15 +80,9 @@ Actions = {
         local Door = tonumber(Arg)
         local Data = Door and Config.Fleeca[Id].Advanced.Doors[Door]
         if not Data then return Say(Source, 'Usage: /fleecatest door 1|2') end
-        FleecaAdvOpenDoor(Id, Door, Source)
+        FleecaAdvOpenDoor(Id, Door)
         Say(Source, ('Opened %s (%s)'):format(Data.Label, Data.Door))
     end,
-    vault = function(Source, Id)
-        Set(Id, 'vault', 2)
-        TriggerClientEvent('fw-heists:Client:FleecaAdv:VaultOpened', -1, Id, Source)
-        Say(Source, 'Vault door open (+ trolley spawned by you)')
-    end,
-
     boxes = function(Source, Id)
         OpenDepositBoxes(Id)
         Say(Source, 'All deposit boxes open')
@@ -118,7 +112,7 @@ Actions = {
         for i, D in ipairs(Config.Fleeca[Id].Advanced.Doors) do Doors[i] = ('%s=%s'):format(D.Label, Bank.Doors[i] and 'open' or 'locked') end
         Say(Source, ('Fleeca %d (%s) | test mode %s'):format(Id, Config.Fleeca[Id].Advanced.Name, tostring(GlobalState.FleecaTest == true)),
             ('powerbox=%s door-lockpicked=%s vault=%s vault-gate=%s'):format(Get(Id, 'powerbox'), Get(Id, 'door-lockpicked'), Get(Id, 'vault'), Get(Id, 'vault-gate')),
-            'Doors: ' .. table.concat(Doors, ', '),
+            ('Doors: %s | vault opens in: %s'):format(table.concat(Doors, ', '), Bank.Opens and (Bank.Opens - os.time()) .. 's' or '-'),
             ('Password: %s | live code: %s | global cooldown: %s'):format(Bank.Password, Bank.Code and Bank.Code.Code or 'none', tostring(DataManager.Get('GlobalCooldown', false))))
     end,
 
@@ -132,17 +126,18 @@ Actions = {
     tp = function(Source, Id, Arg)
         local Bank, Adv = Config.Fleeca[Id], Config.Fleeca[Id].Advanced
         local Spots = {
-            box = Bank.PowerBox[1], terminal = Adv.Terminal, staff = Adv.Lobby, vault = Bank.Vault, trolley = V3(Adv.Trolley),
+            box = Bank.PowerBox[1], terminal = Adv.Terminal, staff = Adv.Lobby, vault = Bank.Vault,
+            table = V3(FleecaToWorld(Id, vector4(-6.6, 7.2, 0.9, 0.0))),
             panel1 = Adv.Doors[1] and Front(Adv.Doors[1].Panel), panel2 = Adv.Doors[2] and Front(Adv.Doors[2].Panel),
         }
         local C = Spots[Arg or '']
-        if not C then return Say(Source, 'Usage: /fleecatest tp box|terminal|panel1|panel2|staff|vault|trolley') end
+        if not C then return Say(Source, 'Usage: /fleecatest tp box|terminal|panel1|panel2|staff|vault|table') end
         Teleport(Source, C)
         Say(Source, 'Teleported to ' .. Arg)
     end,
 }
 
-FW.Commands.Add('fleecatest', 'Advanced Fleeca test tools (/fleecatest help)', { { name = 'action', help = 'help, start, on, off, items, cut, staff, door, vault, boxes, password, code, status, reset, tp' }, { name = 'arg', help = 'door number / tp spot' } }, false, function(Source, Args)
+FW.Commands.Add('fleecatest', 'Advanced Fleeca test tools (/fleecatest help)', { { name = 'action', help = 'help, start, on, off, items, cut, staff, door, boxes, password, code, status, reset, tp' }, { name = 'arg', help = 'door number / tp spot' } }, false, function(Source, Args)
     local Action = Actions[(Args[1] or 'help'):lower()]
     if not Action then return Say(Source, 'Unknown action, try /fleecatest help') end
     local Id = BankOf(Source)

@@ -5,7 +5,8 @@ local Stages, Props = {}, {}               -- Stages[FleecaId][BoxId] (sv_depobo
 local Current, Interior, Busy = nil, 0, false -- bank the props are spawned in
 for Id in ipairs(Config.Fleeca) do Stages[Id] = {} end
 
-local function CreateProp(Model, Coords, Heading)
+-- Local prop without collision in the vault of the bank you're in. Also used by cl_fleeca_table.lua.
+function CreateVaultProp(Model, Coords, Heading)
     local Hash = joaat(Model)
     RequestModel(Hash)
     local Timeout = GetGameTimer() + 5000
@@ -96,11 +97,11 @@ local function Update(BoxId, Animate)
     local Open = Stage == 'open' or Stage == 'empty'
 
     if Open and not P.Hole then
-        P.Hole = CreateProp(C.Models.Hole, GetEntityCoords(P.Door), P.Heading)
+        P.Hole = CreateVaultProp(C.Models.Hole, GetEntityCoords(P.Door), P.Heading)
         if P.Hole then AttachEntityToEntity(P.Hole, P.Door, 0, 0.001 + C.Boxes[BoxId].Width * 0.871, 0.0032, Height * 0.127, 0.0, 0.0, 0.0, false, false, false, false, 2, true) end
     end
     if Stage == 'open' and not P.Tin then
-        P.Tin = CreateProp(C.Models.Tin, P.TinPos, P.Heading)
+        P.Tin = CreateVaultProp(C.Models.Tin, P.TinPos, P.Heading)
         if P.Tin then
             exports.interact:AddLocalEntityInteraction({
                 entity = P.Tin, offset = vec3(0.0, -0.14, 0.06), distance = 3.0, interactDst = C.InteractDistance,
@@ -133,16 +134,18 @@ local function Despawn()
         P.Open = false
         for _, Key in ipairs({ 'Tin', 'Hole', 'Door' }) do DeleteProp(P, Key) end
     end
+    TriggerEvent('fw-heists:Client:Fleeca:Left')
     Current = nil
 end
 
 local function Spawn(Id)
     Current = Id
+    TriggerEvent('fw-heists:Client:Fleeca:Entered', Id)
     for BoxId, Box in ipairs(C.Boxes) do
         local Coords = GetDepositBoxCoords(Id, BoxId)
         local P = { Heading = Coords.w, Open = false }
         Props[BoxId] = P
-        P.Door = CreateProp(C.Models.Door:format(BoxId), Coords, Coords.w)
+        P.Door = CreateVaultProp(C.Models.Door:format(BoxId), Coords, Coords.w)
         if Props[BoxId] ~= P then return DeleteProp(P, 'Door') end -- left the bank while the model loaded
         if P.Door then
             P.TinPos = GetOffsetFromEntityInWorldCoords(P.Door, Box.Width / 2 + 0.001, 0.160, -Height / 2 - 0.002) -- centred on the floor of the box

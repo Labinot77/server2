@@ -13,26 +13,40 @@ function ResetFleeca(FleecaId)
     print("[HEISTS]: Fleeca " .. tostring(FleecaId) .. " Reset")
 end
 
--- Starts the robbery: cooldown + everything back to normal after 90 minutes. Also used by sv_fleeca_advanced.lua.
+-- Every bank resets every Config.FleecaReset minutes. One that's being robbed waits until nobody is around it.
+local function BeingRobbed(FleecaId)
+    if DataManager.Get(GetFleecaPrefix(FleecaId) .. "powerbox", 0) == 0 then return false end
+    for _, Player in ipairs(GetPlayers()) do
+        if #(GetEntityCoords(GetPlayerPed(Player)) - Config.Fleeca[FleecaId].Center) < 60.0 then return true end
+    end
+    return false
+end
+
+CreateThread(function()
+    local Interval, Due = Config.FleecaReset * 60, {}
+    for FleecaId in ipairs(Config.Fleeca) do Due[FleecaId] = os.time() + Interval end
+    while true do
+        Wait(60000)
+        for FleecaId, Bank in ipairs(Config.Fleeca) do
+            if os.time() >= Due[FleecaId] and not BeingRobbed(FleecaId) then
+                Due[FleecaId] = os.time() + Interval
+                ResetFleeca(FleecaId)
+                if Bank.Robber then
+                    IncreaseProgression(Bank.Robber, 5)
+                    Bank.Robber = nil
+                end
+            end
+        end
+    end
+end)
+
+-- Starts the robbery. Also used by sv_fleeca_advanced.lua.
 function StartFleecaRobbery(Source, FleecaId)
     if Config.Fleeca[FleecaId] == nil then return end
 
-    local CidToAdd = nil
     local Player = FW.Functions.GetPlayer(Source)
-    if Player then
-        CidToAdd = Player.PlayerData.citizenid
-    end
-
-    Config.Fleeca[FleecaId].Robber = CidToAdd
-    
+    Config.Fleeca[FleecaId].Robber = Player and Player.PlayerData.citizenid
     StartGlobalCooldown()
-    Citizen.SetTimeout((60 * 1000) * 90, function()
-        ResetFleeca(FleecaId)
-        if CidToAdd then
-            IncreaseProgression(CidToAdd, 5)
-            Config.Fleeca[FleecaId].Robber = nil
-        end
-    end)
 end
 
 FW.RegisterServer("fw-heists:Server:Fleeca:Reset", function(Source, FleecaId)

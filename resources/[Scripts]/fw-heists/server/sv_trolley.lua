@@ -16,10 +16,6 @@ FW.RegisterServer("fw-heists:Server:Trolley:PayoutGrab", function(Source, Trolle
     elseif TrolleyId == "vault-1" or TrolleyId == "vault-2" or TrolleyId == "vault-3" or TrolleyId == "vault-4" then -- Cash
         Bills(Rnd(135, 200))
         Player.Functions.AddMoney('cash', Rnd(8000, 11000), 'The City Vault')
-    elseif tostring(TrolleyId):match('^fleeca%-') then -- advanced Fleeca vault trolley
-        local P = Config.FleecaAdvanced.Trolley
-        Bills(Rnd(P.MarkedBills[1], P.MarkedBills[2]))
-        Player.Functions.AddMoney('cash', Rnd(P.Cash[1], P.Cash[2]), 'Fleeca Vault')
     else
         print("Invalid Trolley Payout.")
     end

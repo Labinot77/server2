@@ -10,6 +10,7 @@ shared_scripts {
 
 client_scripts {
     'client/_cl_main.lua',
+    'client/cl_props.lua',
     'client/cl_detcord.lua',
     'client/cl_elevators.lua',
     'client/cl_zones.lua',
@@ -27,3 +28,5 @@ server_scripts {
 files {
     'assets/hud/*.png',
 }
+
+data_file 'DLC_ITYP_REQUEST' 'stream/fwb_fleeca_staffdoor.ytyp'

@@ -37,10 +37,13 @@ Config.DepositBoxes = {
     },
 }
 
--- World position + heading of the hinge of a box. Local axes of a door: x = towards the lock, y = into the wall.
-function GetDepositBoxCoords(FleecaId, BoxId)
-    local I, B = Config.DepositBoxes.Interiors[FleecaId], Config.DepositBoxes.Boxes[BoxId].Coords
+-- Position + heading inside the bank interior -> world.
+function FleecaToWorld(FleecaId, B)
+    local I = Config.DepositBoxes.Interiors[FleecaId]
     local A = math.rad(I.w)
     local Cos, Sin = math.cos(A), math.sin(A)
     return vector4(I.x + B.x * Cos - B.y * Sin, I.y + B.x * Sin + B.y * Cos, I.z + B.z, (I.w + B.w) % 360.0)
 end
+
+-- Hinge of a box. Local axes of a door: x = towards the lock, y = into the wall.
+function GetDepositBoxCoords(FleecaId, BoxId) return FleecaToWorld(FleecaId, Config.DepositBoxes.Boxes[BoxId].Coords) end

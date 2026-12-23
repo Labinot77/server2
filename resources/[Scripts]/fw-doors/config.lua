@@ -5584,8 +5584,9 @@ Config.Doors = {
     -- Fleeca
     {
         Info = 'FLEECA_LEGIONSQUARE_SERVICE',
-        Coords = vector3(145.42, -1041.81, 29.64),
-        Model = -131754413,
+        Coords = vector3(145.419, -1041.813, 29.643),
+        Model = 'fwb_fleeca_staffdoor',
+        MapProp = { Model = 'v_ilev_gb_teldr', Heading = 249.85 }, -- see client/cl_props.lua
         Locked = 1,
         IsGate = false,
         CanDetcord = false,
@@ -5632,8 +5633,9 @@ Config.Doors = {
     },
     {
         Info = 'FLEECA_PINKCAGE_SERVICE',
-        Coords = vector3(309.75, -280.18, 54.44),
-        Model = -131754413,
+        Coords = vector3(309.749, -280.180, 54.439),
+        Model = 'fwb_fleeca_staffdoor',
+        MapProp = { Model = 'v_ilev_gb_teldr', Heading = 249.87 }, -- see client/cl_props.lua
         Locked = 1,
         IsGate = false,
         CanDetcord = false,
@@ -5680,8 +5682,9 @@ Config.Doors = {
     },
     {
         Info = 'FLEECA_BURTON_SERVICE',
-        Coords = vector3(-355.39, -51.07, 49.31),
-        Model = -131754413,
+        Coords = vector3(-355.389, -51.068, 49.311),
+        Model = 'fwb_fleeca_staffdoor',
+        MapProp = { Model = 'v_ilev_gb_teldr', Heading = 250.86 }, -- see client/cl_props.lua
         Locked = 1,
         IsGate = false,
         CanDetcord = false,
@@ -5728,8 +5731,9 @@ Config.Doors = {
     },
     {
         Info = 'FLEECA_LIFEINVADER_SERVICE',
-        Coords = vector3(-1214.91, -334.73, 38.06),
-        Model = -131754413,
+        Coords = vector3(-1214.905, -334.728, 38.055),
+        Model = 'fwb_fleeca_staffdoor',
+        MapProp = { Model = 'v_ilev_gb_teldr', Heading = 296.86 }, -- see client/cl_props.lua
         Locked = 1,
         IsGate = false,
         CanDetcord = false,
@@ -5776,8 +5780,9 @@ Config.Doors = {
     },
     {
         Info = 'FLEECA_HARMONY_SERVICE',
-        Coords = vector3(1178.87, 2709.36, 38.36),
-        Model = -131754413,
+        Coords = vector3(1178.870, 2709.365, 38.362),
+        Model = 'fwb_fleeca_staffdoor',
+        MapProp = { Model = 'v_ilev_gb_teldr', Heading = 90.00 }, -- see client/cl_props.lua
         Locked = 1,
         IsGate = false,
         CanDetcord = false,
@@ -5824,8 +5829,9 @@ Config.Doors = {
     },
     {
         Info = 'FLEECA_GREATOCEANHWY_SERVICE',
-        Coords = vector3(-2960.18, 479.01, 15.97),
-        Model = -131754413,
+        Coords = vector3(-2960.176, 479.010, 15.972),
+        Model = 'fwb_fleeca_staffdoor',
+        MapProp = { Model = 'v_ilev_gb_teldr', Heading = 357.54 }, -- see client/cl_props.lua
         Locked = 1,
         IsGate = false,
         CanDetcord = false,

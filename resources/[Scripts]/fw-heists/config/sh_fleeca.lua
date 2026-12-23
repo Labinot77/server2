@@ -20,6 +20,8 @@ Config.FleecaOptions = {
     }
 }
 
+Config.FleecaReset = 120 -- minutes: every bank goes back to normal with new codes (waits until robbers left)
+
 Config.Fleeca = {
     -- Legion Square
     {
@@ -39,7 +41,6 @@ Config.Fleeca = {
         -- Advanced robbery (config/sh_fleeca_advanced.lua). Replaces thermite + lockpick for this bank.
         Advanced = {
             Name = 'Legion Square',
-            Trolley = vector4(150.20, -1046.00, 29.37, 70.0), -- cash trolley in the vault, spawned when the vault door opens
             Lobby = vector3(144.50, -1040.91, 29.37), -- in front of the staff door (/fleecatest tp staff)
             Terminal = vector3(147.22, -1041.10, 29.15), -- the monitor closest to this point is the terminal (/duiprop prop_monitor_01a)
             Notes = { -- only read on the very first start (moved into the database): place notes with /stickynotes
@@ -52,9 +53,10 @@ Config.Fleeca = {
             -- Terminal doors, in order (the 2nd code can only be generated once the 1st door is open).
             -- Door = fw-doors name, Panel = position + heading of its keypad in the bank interior (Config.FleecaAdvanced.Models.Panel).
             -- Rules = how many instructions the code gets. Vault = true: also swings the vault door (v_ilev_gb_vauldr) open.
+            -- Delay = seconds between the right code and the door opening (countdown on the keypad).
             -- Deposit boxes: config/sh_depobox.lua
             Doors = {
-                { Label = 'Vault door', Desc = 'Vault corridor to vault keypad.', Door = 'FLEECA_LEGIONSQUARE_VAULT_DOOR', Panel = vector4(147.255, -1046.259, 29.568, 249.8), Rules = 1, Vault = true },
+                { Label = 'Vault door', Desc = 'Vault corridor to vault keypad.', Door = 'FLEECA_LEGIONSQUARE_VAULT_DOOR', Panel = vector4(147.255, -1046.259, 29.568, 249.8), Rules = 1, Vault = true, Delay = 300 },
                 { Label = 'Security door', Desc = 'Security door inside the vault.', Door = 'FLEECA_LEGIONSQUARE_VAULT_GATE', Panel = vector4(148.465, -1046.618, 29.568, 159.8), Rules = 2 },
             },
         },

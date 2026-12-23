@@ -1,6 +1,6 @@
 -- Advanced Fleeca (see config/sh_fleeca_advanced.lua). The server owns every step: box, password, codes, doors.
 local Cfg = Config.FleecaAdvanced
-local Banks = {}    -- [FleecaId] = { Password, Hint, Notes (codes per note, sv_stickynotes.lua), Fails, LockedUntil, Code, Doors = { [i] = true } }
+local Banks = {}    -- [FleecaId] = { Password, Hint, Notes (codes per note, sv_stickynotes.lua), Fails, LockedUntil, Code, Opens (os.time the vault opens), Doors = { [i] = true } }
 local Sessions = {} -- [Source] = FleecaId (logged in on a terminal)
 
 local function Key(Id, Name) return GetFleecaPrefix(Id) .. Name end
@@ -62,7 +62,6 @@ end)
 
 AddEventHandler('fw-heists:Server:Fleeca:OnReset', function(Id)
     if not Config.Fleeca[Id].Advanced then return end
-    DataManager.Set('trolley-fleeca-' .. Id, 0)
     for _, D in ipairs(Config.Fleeca[Id].Advanced.Doors) do -- doors that aren't in DoorIds (those are relocked by sv_fleeca.lua)
         TriggerEvent('fw-doors:Server:SetLockStateById', D.Door, 1)
     end
@@ -151,7 +150,7 @@ end
 FW.Functions.CreateCallback('fw-heists:Server:FleecaAdv:GenerateCode', function(Source, Cb, Id, Door)
     local Bank = Valid(Id)
     local Doors = Bank and Config.Fleeca[Id].Advanced.Doors
-    if not Bank or Sessions[Source] ~= Id or not Doors[Door] or Bank.Doors[Door] then return Cb(false) end
+    if not Bank or Sessions[Source] ~= Id or not Doors[Door] or Bank.Doors[Door] or Bank.Opens then return Cb(false) end
     if Door > 1 and not Bank.Doors[Door - 1] then return Cb(false) end
 
     local Shown, Labels = tostring(math.random(100000, 999999)), {}
@@ -168,16 +167,24 @@ end)
 -- ── Keypads next to the doors (cl_fleeca_keypad.lua) ───────────────────────
 
 -- Opens terminal door Door of bank Id. Also used by /fleecatest.
-function FleecaAdvOpenDoor(Id, Door, Opener)
+function FleecaAdvOpenDoor(Id, Door)
     local Data = Config.Fleeca[Id].Advanced.Doors[Door]
-    Banks[Id].Doors[Door] = true
+    Banks[Id].Doors[Door], Banks[Id].Opens = true, nil
     TriggerEvent('fw-doors:Server:SetLockStateById', Data.Door, 0)
     if Data.Door == Config.Fleeca[Id].DoorIds[3] then DataManager.Set(Key(Id, 'vault-gate'), 2) end -- loot 3-5 (cl_fleeca.lua)
-    if Data.Vault then
-        DataManager.Set(Key(Id, 'vault'), 2) -- swings the vault door + loot 1-2 (cl_fleeca.lua)
-        TriggerClientEvent('fw-heists:Client:FleecaAdv:VaultOpened', -1, Id, Opener) -- the opener spawns the trolley
-    end
+    if Data.Vault then DataManager.Set(Key(Id, 'vault'), 2) end -- swings the vault door (cl_fleeca.lua)
+    TriggerClientEvent('fw-heists:Client:FleecaAdv:VaultChanged', -1, Id)
     PushState(Id)
+end
+
+-- Right code on a door with a time lock (Delay): it opens when the countdown on its keypad ends.
+local function StartTimeLock(Id, Door, Delay)
+    local Bank = Banks[Id]
+    Bank.Opens = os.time() + Delay
+    TriggerClientEvent('fw-heists:Client:FleecaAdv:VaultChanged', -1, Id)
+    SetTimeout(Delay * 1000, function()
+        if Banks[Id] == Bank and Bank.Opens then FleecaAdvOpenDoor(Id, Door) end -- not reset or opened meanwhile
+    end)
 end
 
 function FleecaAdvState(Id) return Banks[Id] end -- for /fleecatest
@@ -187,8 +194,8 @@ FW.Functions.CreateCallback('fw-heists:Server:FleecaAdv:VaultState', function(So
     if not Valid(Id) then return Cb(false) end
     Cb({
         Vault = DataManager.Get(Key(Id, 'vault'), 0), Gate = DataManager.Get(Key(Id, 'vault-gate'), 0),
-        Staff = DataManager.Get(Key(Id, 'door-lockpicked'), 0), Trolley = DataManager.Get('trolley-fleeca-' .. Id, 0),
-        Doors = DoorStates(Id),
+        Staff = DataManager.Get(Key(Id, 'door-lockpicked'), 0), Doors = DoorStates(Id),
+        Opens = Banks[Id].Opens and math.max(0, Banks[Id].Opens - os.time()), -- seconds left on the time lock
         Offline = DataManager.Get(Key(Id, 'powerbox'), 0) ~= 0,
     })
 end)
@@ -196,12 +203,12 @@ end)
 FW.Functions.CreateCallback('fw-heists:Server:FleecaAdv:Panel', function(Source, Cb, Id, Door, Code)
     local Bank = Valid(Id)
     local Data = Bank and Config.Fleeca[Id].Advanced.Doors[Door]
-    if not Data or not Near(Source, Data.Panel, 4.0) then return Cb(false) end
+    if not Data or Bank.Opens or not Near(Source, Data.Panel, 4.0) then return Cb(false) end
 
     local Live = Bank.Code
     if not Live or Live.Door ~= Door or os.time() > Live.Expires or tostring(Code) ~= Live.Code then return Cb(false) end
 
     Bank.Code = nil -- single use
-    FleecaAdvOpenDoor(Id, Door, Source)
+    if Data.Delay then StartTimeLock(Id, Door, Data.Delay) else FleecaAdvOpenDoor(Id, Door) end
     Cb(true)
 end)

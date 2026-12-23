@@ -5,10 +5,10 @@ Banks with an `Advanced` block in `config/sh_fleeca.lua` (Legion Square for now)
 All prompts use the `interact` resource (no eye).
 
 1. **Power box** (interact on the prop_elecbox_09): "Cut internet", needs `heavy-cutters`. The branch goes offline: `powerbox` 1,
-   police alert, 90 min reset timer.
+   police alert.
 2. **Staff door** (every Fleeca, `Config.FleecaDoor`, `cl_fleeca_door.lua` / `sv_fleeca_door.lua`): "Pry open" with a `weapon_crowbar`
    in hand, only while the branch is offline. Unlocks `DoorIds[1]` (fw-doors) and sets `door-lockpicked`; the door then swings like
-   any other door. The other banks can still lockpick it too.
+   any other door. The map's own door is pinned in place, so fw-doors hides it and creates a real one (`MapProp`, `client/cl_props.lua`). The other banks can still lockpick it too.
 3. **Lobby terminal** (after the staff door): the bank monitor closest to `Advanced.Terminal` gets "Use terminal" and shows the
    Fleeca Branch Terminal app (`html/fleeca/terminal.html`). The password is typed on the screen (fw-dui). Password = the sticky
    note serviced most recently ("Backdoor code, serviced <age> ago"), the others are decoys; "Password hint" reveals the first
@@ -16,19 +16,21 @@ All prompts use the `interact` resource (no eye).
    **Codes**: generate a code for a door: a 6-digit number to memorise (`CodeMemorise` s), then instructions (backwards, +1 / -1
    every digit, swap first and last; `Rules` per door). Type the result on that door's keypad (the interior's own
    `v_corp_bk_secpanel` with a DUI display, `cl_fleeca_keypad.lua`) before `CodeLifetime` runs out: digits, Backspace, Enter.
-   - **Vault door** (`Vault = true`): swings the vault open (`vault` = 2), whoever entered the code spawns the trolley.
+   - **Vault door** (`Vault = true`): the keypad counts down `Delay` seconds (5 min), then the vault swings open (`vault` = 2).
    - **Security door** (`FLEECA_LEGIONSQUARE_VAULT_GATE`, after the vault door): sets `vault-gate` = 2.
 4. **Deposit boxes** (interact "Drill box", needs `heist-drill-basic`; every Fleeca, `config/sh_depobox.lua`): 2 in the front
-   vault room, 6 behind the security door. The door swings open for everyone, then "Take deposit box" pays the loot. **Trolley** (interact "Grab cash"): synced grab scene, Space grabs faster (the speed is sent to
-   everyone). Payout: `Config.FleecaAdvanced.Trolley`.
+   vault room, 6 behind the security door. The door swings open for everyone, then "Take deposit box" pays the loot.
+5. **Table** (`Config.FleecaAdvanced.Table`, `cl_fleeca_table.lua` / `sv_fleeca_table.lua`, after the security door): two stacks of
+   cash and one of gold, "Grab cash" / "Grab gold". Space grabs faster, X stops early (you keep that part).
 
-New password + notes every server start and every bank reset. All checks (items, distance, password, codes, doors) are server side.
+Every bank resets every `Config.FleecaReset` minutes (2 hours, `sv_fleeca.lua`): doors locked, loot back, new password + notes. A bank
+that's being robbed waits until nobody is around it. All checks (items, distance, password, codes, doors) are server side.
 
 ## Adjust
 - `Advanced.Terminal` (`/duiprop prop_monitor_01a` at the prop). Keypad + door positions come from the vanilla `v_genbank` interior.
 - Keypad display corners: `/duieditor` (fw-dui). Items, timings, difficulty: `config/sh_fleeca_advanced.lua`.
 
-Preview pages in a browser: `html/fleeca/terminal.html?mock`, `html/fleeca/keypad.html?mock`.
+Preview pages in a browser: `html/fleeca/terminal.html?mock`, `html/fleeca/keypad.html?mock` (`?timer`).
 
 ## Testing: `/fleecatest <action>` (admin)
 Works on the advanced bank you're in (Legion Square). Output in a notification + F8.
@@ -37,7 +39,7 @@ Works on the advanced bank you're in (Legion Square). Output in a notification +
 2. Cut the internet (skip: `cut`)
 3. `/fleecatest tp staff`, crowbar in hand, pry the door (skip: `staff`)
 4. `/fleecatest tp terminal`, Use terminal; `/fleecatest password` shows the password
-5. Generate the vault code; `/fleecatest code` shows the answer, `/fleecatest tp panel1`, type it (skip: `door 1`)
+5. Generate the vault code; `/fleecatest code` shows the answer, `/fleecatest tp panel1`, type it (skip: `door 1`, also skips the countdown)
 6. Same for the security door: `tp panel2` (skip: `door 2`)
-7. Boxes + trolley: `tp vault`, `boxes` (opens all), `tp trolley`
+7. Boxes + table: `tp vault`, `boxes` (opens all), `tp table`
 8. `/fleecatest status` any time, `reset` to start over, `off` when done. `panels` checks that the keypads are found
