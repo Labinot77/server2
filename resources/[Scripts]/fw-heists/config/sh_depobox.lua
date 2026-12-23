@@ -48,7 +48,7 @@ Config.DepositBoxes = {
             UsbChance = 30,           -- % chance of an extra heist-loot-usb per box
             -- Coords = hinge. Gate = behind the security door.
             Boxes = {
-                { Number = 132, Coords = vector4(-5.8369, 3.4838, 1.3574, 180.0), Width = 0.3967 },
+                { Number = 132, Coords = vector4(-4.5738, 4.6511, 1.3574, -90.0), Width = 0.3967 },
                 { Number = 204, Coords = vector4(-8.2147, 4.2969, 1.1634, 90.0), Width = 0.3822 },
                 { Number = 266, Coords = vector4(-4.2148, 7.5431, 1.3574, -90.0), Width = 0.4070, Gate = true },
                 { Number = 270, Coords = vector4(-4.2148, 8.8420, 1.1634, -90.0), Width = 0.4070, Gate = true },

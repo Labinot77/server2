@@ -26,12 +26,12 @@ Config.Fleeca = {
     -- Legion Square
     {
         Center = vector3(149.46, -1040.57, 29.37),
-        Vault = vector3(147.41, -1044.96, 29.37),
+        Vault = vector3(149.71, -1043.46, 29.37),
         PowerBox = { vector3(138.72, -1056.53, 29.19), 1.8, 1.6, 340, 28.19, 32.19 },
-        StaffDoor = vector3(145.42, -1041.81, 29.64),
+        StaffDoor = vector3(146.96, -1041.20, 29.64),
         VaultDoor = {
-            Open = 160.0,
-            Closed = 250.0,
+            Open = 69.85,
+            Closed = 159.85,
         },
         DoorIds = {
             "FLEECA_LEGIONSQUARE_SERVICE",
@@ -41,14 +41,14 @@ Config.Fleeca = {
         -- Advanced robbery (config/sh_fleeca_advanced.lua). Replaces thermite + lockpick for this bank.
         Advanced = {
             Name = 'Legion Square',
-            Lobby = vector3(144.50, -1040.91, 29.37), -- in front of the staff door (/fleecatest tp staff)
-            Terminal = vector3(147.22, -1041.10, 29.15), -- the monitor closest to this point is the terminal (/duiprop prop_monitor_01a)
+            Lobby = vector3(147.70, -1040.70, 29.37), -- in front of the staff door (/fleecatest tp staff)
+            Terminal = vector3(146.01, -1039.98, 29.37), -- the monitor closest to this point is the terminal (/duiprop prop_monitor_01a)
             Notes = { -- only read on the very first start (moved into the database): place notes with /stickynotes
-                vector4(146.68, -1038.38, 29.37, 276.23),
-                vector4(146.68, -1039.38, 29.37, 276.23),
-                vector4(145.68, -1038.38, 29.37, 276.23),
-                vector4(147.68, -1038.38, 29.37, 276.23), -- estimates, move to the desks you want
-                vector4(145.68, -1039.38, 29.37, 276.23),
+                vector4(146.694, -1039.426, 29.383, 159.8),
+                vector4(144.165, -1037.753, 29.433, 159.8),
+                vector4(145.687, -1045.363, 29.158, 159.8),
+                vector4(144.278, -1044.846, 29.158, 159.8), -- counter, shelf, two desks and the kitchen
+                vector4(142.325, -1043.202, 29.343, 159.8),
             },
             -- Terminal doors, in order (the 2nd code can only be generated once the 1st door is open).
             -- Door = fw-doors name, Panel = position + heading of its keypad in the bank interior (Config.FleecaAdvanced.Models.Panel).
@@ -56,7 +56,7 @@ Config.Fleeca = {
             -- Delay = seconds between the right code and the door opening, Close = seconds until it closes again (countdowns on the keypad).
             -- Deposit boxes: config/sh_depobox.lua
             Doors = {
-                { Label = 'Vault door', Desc = 'Vault corridor to vault keypad.', Door = 'FLEECA_LEGIONSQUARE_VAULT_DOOR', Panel = vector4(147.255, -1046.259, 29.568, 249.8), Rules = 1, Vault = true, Delay = 300, Close = 900 },
+                { Label = 'Vault door', Desc = 'Vault corridor to vault keypad.', Door = 'FLEECA_LEGIONSQUARE_VAULT_DOOR', Panel = vector4(149.503, -1044.020, 29.568, 159.8), Rules = 1, Vault = true, Delay = 300, Close = 900 },
                 { Label = 'Security door', Desc = 'Security door inside the vault.', Door = 'FLEECA_LEGIONSQUARE_VAULT_GATE', Panel = vector4(148.465, -1046.618, 29.568, 159.8), Rules = 2 },
             },
         },
@@ -77,12 +77,12 @@ Config.Fleeca = {
     -- Pink Cage
     {
         Center = vector3(313.47, -278.82, 54.17),
-        Vault = vector3(311.54, -283.4, 54.16),
+        Vault = vector3(314.04, -281.83, 54.16),
         PowerBox = { vector3(320.04, -316.0, 51.13), 1.8, 1.6, 252, 50.13, 54.13 },
-        StaffDoor = vector3(309.75, -280.18, 54.44),
+        StaffDoor = vector3(311.29, -279.57, 54.44),
         VaultDoor = {
-            Open = 160.0,
-            Closed = 250.0
+            Open = 69.87,
+            Closed = 159.87
         },
         DoorIds = {
             "FLEECA_PINKCAGE_SERVICE",
@@ -106,12 +106,12 @@ Config.Fleeca = {
     -- Burton (Hawick Ave. / Gallery Bank)
     {
         Center = vector3(-351.25, -49.79, 49.04),
-        Vault = vector3(-353.3, -54.12, 49.04),
+        Vault = vector3(-351.07, -52.64, 49.04),
         PowerBox = { vector3(-352.33, -45.49, 54.42), 1.8, 1.6, 341, 53.42, 57.42 },
-        StaffDoor = vector3(-355.39, -51.07, 49.31),
+        StaffDoor = vector3(-353.86, -50.43, 49.31),
         VaultDoor = {
-            Open = 160.0,
-            Closed = 250.0
+            Open = 70.86,
+            Closed = 160.86
         },
         DoorIds = {
             "FLEECA_BURTON_SERVICE",
@@ -135,12 +135,12 @@ Config.Fleeca = {
     -- Life Invader
     {
         Center = vector3(-1212.39, -330.39, 37.78),
-        Vault = vector3(-1211.24, -335.39, 37.78),
+        Vault = vector3(-1210.77, -332.71, 37.78),
         PowerBox = { vector3(-1217.13, -333.02, 42.12), 1.8, 1.6, 297, 41.12, 45.12 },
-        StaffDoor = vector3(-1214.91, -334.73, 38.06),
+        StaffDoor = vector3(-1214.30, -333.18, 38.06),
         VaultDoor = {
-            Open = 205.0,
-            Closed = 295.0
+            Open = 116.86,
+            Closed = 206.86
         },
         DoorIds = {
             "FLEECA_LIFEINVADER_SERVICE",
@@ -164,12 +164,12 @@ Config.Fleeca = {
     -- Harmony
     {
         Center = vector3(1176.26, 2706.8, 38.09),
-        Vault = vector3(1175.95, 2711.74, 38.09),
+        Vault = vector3(1174.27, 2709.43, 38.09),
         PowerBox = { vector3(1173.85, 2722.68, 38.0), 1.8, 1.6, 0, 37.0, 41.0 },
-        StaffDoor = vector3(1178.87, 2709.36, 38.36),
+        StaffDoor = vector3(1177.63, 2708.26, 38.36),
         VaultDoor = {
-            Open = 356.0,
-            Closed = 90.0
+            Open = 270.00,
+            Closed = 0.00
         },
         DoorIds = {
             "FLEECA_HARMONY_SERVICE",
@@ -193,12 +193,12 @@ Config.Fleeca = {
     -- Great Ocean Hwy
     {
         Center = vector3(-2962.67, 482.96, 15.7),
-        Vault = vector3(-2957.63, 481.65, 15.7),
+        Vault = vector3(-2959.91, 483.60, 15.70),
         PowerBox = { vector3(-2949.69, 487.69, 15.3), 1.8, 1.6, 357, 14.3, 18.3 },
-        StaffDoor = vector3(-2960.18, 479.01, 15.97),
+        StaffDoor = vector3(-2961.23, 480.29, 15.97),
         VaultDoor = {
-            Open = -92.0,
-            Closed = -2.0
+            Open = 177.54,
+            Closed = 267.54
         },
         DoorIds = {
             "FLEECA_GREATOCEANHWY_SERVICE",
