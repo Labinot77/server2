@@ -1,5 +1,5 @@
 // Drill sounds: your own drill (js/drill.js) and the ones nearby (client/cl_drill.lua sends state + volume)
-// drill.ogg: public domain recording (Endless Sky, from freesound.org) with a motor mixed in
+// drill.ogg: loop from "Corded Drill Drilling Into Metal Bar" by shelbyshark (CC0, freesound.org/s/501176)
 const DrillSound = (() => {
     const Loudness = 0.16; // of every drill sound (0-1)
     const Files = { drill: 'drill', pin: 'drill-pin', break: 'drill-break' };
