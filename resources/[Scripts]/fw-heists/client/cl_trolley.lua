@@ -35,7 +35,7 @@ end
 -- stays the same speed for all), X stops early. Returns the part that was grabbed (0-1). Also used by cl_fleeca_table.lua.
 function GrabLoop(NetScene, BaseRate, Duration)
     local Start, Rate, Sent, LastPress, Grabbed = GetGameTimer(), 1.0, 1.0, 0, 1.0
-    SendNUIMessage({ action = 'hints', hints = { { key = 'space', label = 'Grab faster' }, { key = 'X', label = 'Stop grabbing' } } })
+    exports['fw-ui']:ShowKeyHints({ { 'SPACE', 'Grab faster' }, { 'X', 'Stop grabbing' } })
     while GetGameTimer() < Start + 60000 do
         Citizen.Wait(0)
         DisableControlAction(0, 22, true)
@@ -62,7 +62,7 @@ function GrabLoop(NetScene, BaseRate, Duration)
             break -- scene not running locally: fixed duration
         end
     end
-    SendNUIMessage({ action = 'hints' })
+    exports['fw-ui']:HideKeyHints()
     return Grabbed
 end
 

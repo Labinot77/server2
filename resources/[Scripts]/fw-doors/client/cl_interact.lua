@@ -115,10 +115,14 @@ function DoorInteract.Refresh(DoorId)
 end
 
 CreateThread(function()
-    local Warned = false
+    local Warned, Prying = false, false
 
     while true do
-        Wait(1000)
+        for _ = 1, 4 do -- 1s, sooner when the crowbar is taken out or put away
+            Wait(250)
+            if HoldingCrowbar() ~= Prying then break end
+        end
+        Prying = HoldingCrowbar()
 
         if not InteractRunning() then
             if not Warned then
@@ -134,7 +138,7 @@ CreateThread(function()
             local Range = Cfg.RegisterDistance
 
             for DoorId, Door in pairs(Config.Doors) do
-                local Near = Usable(Door) and #(Pos - Door.Coords) < Range
+                local Near = not Prying and Usable(Door) and #(Pos - Door.Coords) < Range
 
                 -- Door object streamed out/in: its handle changed, so re-attach.
                 if Points[DoorId] and not DoesEntityExist(Points[DoorId].Entity) then Remove(DoorId) end

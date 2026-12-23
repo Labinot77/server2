@@ -11,22 +11,12 @@ local function Remove(Spot)
     Props[Spot] = nil
 end
 
-local function CreateSynced(Model, Coords, Heading)
-    exports['fw-assets']:RequestModelHash(Model)
-    local Obj = CreateObjectNoOffset(joaat(Model), Coords.x, Coords.y, Coords.z, true, false, false)
-    SetEntityHeading(Obj, Heading)
-    SetEntityCollision(Obj, false, false)
-    FreezeEntityPosition(Obj, true)
-    SetModelAsNoLongerNeeded(joaat(Model))
-    return Obj
-end
-
 local function Grab(Id, Spot)
     if not FW.SendCallback('fw-heists:Server:FleecaTable:Start', Id, Spot) then return FW.Functions.Notify("You can't do this right now..", 'error') end
 
     local Ped, Type, At = PlayerPedId(), C.Types[C.Spots[Spot].Type], FleecaToWorld(Id, C.Spots[Spot].Coords)
-    local Stack = CreateSynced(Type.Model, At, At.w)
-    local Bag = CreateSynced(C.Bag, GetEntityCoords(Ped), 0.0)
+    local Stack = CreateSyncedProp(Type.Model, At, At.w)
+    local Bag = CreateSyncedProp(C.Bag, GetEntityCoords(Ped), 0.0)
     exports['fw-assets']:RequestAnimationDict(Type.Dict)
     if not IsWearingHandshoes() and math.random(100) <= 85 then TriggerServerEvent('fw-police:Server:CreateEvidence', 'Fingerprint') end
 
@@ -34,19 +24,10 @@ local function Grab(Id, Spot)
     local A, O = math.rad(At.w), C.SceneOffset
     local Origin = vector3(At.x - O.x * math.cos(A) + O.y * math.sin(A), At.y - O.x * math.sin(A) - O.y * math.cos(A), At.z - O.z)
     local function Play(Clip, StackClip)
-        local Scene = NetworkCreateSynchronisedScene(Origin.x, Origin.y, Origin.z, 0.0, 0.0, At.w, 2, true, false, 1065353216, 0, 1.0)
-        NetworkAddPedToSynchronisedScene(Ped, Scene, Type.Dict, Clip, 1.5, -4.0, 1, 16, 1148846080, 0)
-        NetworkAddEntityToSynchronisedScene(Bag, Scene, Type.Dict, Clip .. '_bag', 4.0, -8.0, 1)
-        if StackClip then NetworkAddEntityToSynchronisedScene(Stack, Scene, Type.Dict, StackClip, 4.0, -8.0, 1) end
-        NetworkStartSynchronisedScene(Scene)
-        return Scene, math.floor(GetAnimDuration(Type.Dict, Clip) * 1000)
+        return PlaySyncedScene(Origin, At.w, Type.Dict, Clip, { [Bag] = Clip .. '_bag', [Stack] = StackClip })
     end
 
-    local Start = GetAnimInitialOffsetPosition(Type.Dict, 'enter', Origin.x, Origin.y, Origin.z, 0.0, 0.0, At.w, 0.0, 2)
-    TaskFollowNavMeshToCoord(Ped, Start.x, Start.y, Start.z, 1.0, 3000, 0.2, false, At.w)
-    local Timeout = GetGameTimer() + 3000
-    while GetGameTimer() < Timeout and #(GetEntityCoords(Ped).xy - Start.xy) > 0.35 do Wait(50) end
-
+    GoToSyncedScene(Origin, At.w, Type.Dict, 'enter')
     local _, Duration = Play('enter')
     Wait(Duration)
     local Scene, GrabTime = Play('grab', Type.Clip)

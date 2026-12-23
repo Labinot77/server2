@@ -10,8 +10,17 @@ Config.DepositBoxes = {
     OpenTime = 900,               -- ms
     MaxDistance = 2.5,            -- server-side distance check (player <-> box)
     InteractDistance = 1.3,
-    DrillTimeout = 180,           -- seconds before a stalled drill attempt frees the box
-    MinDrillTime = 4000,          -- ms, faster than this is refused by the server
+    DrillTimeout = 300,           -- seconds before a stalled drill attempt frees the box
+    MinDrillTime = 25000,         -- ms (taking the drill out + the fastest possible drilling), faster than this is refused by the server
+    -- The robber takes the drill out of a bag and puts it on the lock
+    Drill = {
+        Dict = 'anim@heists@fleeca_bank@drilling',
+        Bag = 'hei_p_m_bag_var22_arm_s', Model = 'hei_prop_heist_drill',
+        Grab = 3500, Away = 1650,             -- ms into the intro / exit animation: the drill leaves / goes back in the bag
+        SceneZ = 1.145,                       -- height of the animations inside the interior
+        Tip = vector3(0.241, 0.013, 0.012),   -- tip of the drill in the animations
+        Cam = { Offset = vector3(-0.55, -0.5, 0.28), LookAt = vector3(0.0, -0.12, 0.0), Fov = 45.0 }, -- from the lock
+    },
     TakeTime = 2500,              -- ms
     TakeAnim = { Dict = 'oddjobs@shop_robbery@rob_till', Name = 'loop' },
     UsbChance = 30,               -- % chance of an extra heist-loot-usb per box

@@ -182,25 +182,47 @@ function DoThermite(Size, Coords)
     return Outcome
 end
 
-function DrillMinigame()
-    local Promise = promise:new()
+-- Networked prop for a synced scene
+function CreateSyncedProp(Model, Coords, Heading)
+    exports['fw-assets']:RequestModelHash(Model)
+    local Obj = CreateObjectNoOffset(joaat(Model), Coords.x, Coords.y, Coords.z, true, false, false)
+    SetEntityHeading(Obj, Heading)
+    SetEntityCollision(Obj, false, false)
+    FreezeEntityPosition(Obj, true)
+    SetModelAsNoLongerNeeded(joaat(Model))
+    return Obj
+end
 
+-- Plays Clip on the player and Props = { [Entity] = clip } together, for everyone. Returns the scene and its length in ms.
+function PlaySyncedScene(Origin, Heading, Dict, Clip, Props, Loop)
+    local Scene = NetworkCreateSynchronisedScene(Origin.x, Origin.y, Origin.z, 0.0, 0.0, Heading, 2, not Loop, Loop == true, 1065353216, 0, 1.0)
+    NetworkAddPedToSynchronisedScene(PlayerPedId(), Scene, Dict, Clip, 1.5, -4.0, 1, 16, 1148846080, 0)
+    for Entity, PropClip in pairs(Props) do NetworkAddEntityToSynchronisedScene(Entity, Scene, Dict, PropClip, 4.0, -8.0, 1) end
+    NetworkStartSynchronisedScene(Scene)
+    return Scene, math.floor(GetAnimDuration(Dict, Clip) * 1000)
+end
+
+-- Walks to where a scene starts
+function GoToSyncedScene(Origin, Heading, Dict, Clip)
+    local Ped, Start = PlayerPedId(), GetAnimInitialOffsetPosition(Dict, Clip, Origin.x, Origin.y, Origin.z, 0.0, 0.0, Heading, 0.0, 2)
+    TaskFollowNavMeshToCoord(Ped, Start.x, Start.y, Start.z, 1.0, 3000, 0.2, false, Heading)
+    local Timeout = GetGameTimer() + 3000
+    while GetGameTimer() < Timeout and #(GetEntityCoords(Ped).xy - Start.xy) > 0.35 do Wait(50) end
+end
+
+function DrillMinigame()
     exports['fw-assets']:RequestAnimationDict("anim@heists@fleeca_bank@drilling")
     TaskPlayAnim(PlayerPedId(), 'anim@heists@fleeca_bank@drilling', 'drill_straight_idle' , 3.0, 3.0, -1, 1, 0, false, false, false)
     exports['fw-assets']:AddProp('Drill')
-
-    exports['minigame-drill']:StartDrilling(function(Outcome)
-        exports['fw-assets']:RemoveProp()
-        exports["fw-inventory"]:SetBusyState(false)
-        StopAnimTask(PlayerPedId(), "anim@heists@fleeca_bank@drilling", "drill_straight_idle", 1.0)
-
-        Promise:resolve(Outcome)
-    end)
 
     if not IsWearingHandshoes() and math.random(1, 100) <= 85 then
         TriggerServerEvent("fw-police:Server:CreateEvidence", "Fingerprint")
     end
 
-    return Citizen.Await(Promise)
+    local Outcome = exports['fw-minigames']:StartDrillMinigame()
+    exports['fw-assets']:RemoveProp()
+    exports["fw-inventory"]:SetBusyState(false)
+    StopAnimTask(PlayerPedId(), "anim@heists@fleeca_bank@drilling", "drill_straight_idle", 1.0)
+    return Outcome
 end
 exports("DrillMinigame", DrillMinigame)

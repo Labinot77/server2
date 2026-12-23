@@ -176,13 +176,13 @@ CreateThread(function()
     end
 end)
 
--- Pry minigame (UI in html/hints.html, same style as the trolley key hints). M = Config.ATMRobbery.Minigame like table,
+-- Pry minigame (E ring in html/hints.html). M = Config.ATMRobbery.Minigame like table,
 -- Active() = false stops it. Also cl_fleeca_door.lua.
 
 function PryMinigame(M, Active)
     local Stage, Fill, LastPress, Sent = 0, 0.0, 0, -1
     local Ends = GetGameTimer() + M.TimeLimit
-    SendNUIMessage({ action = 'hints', hints = { { key = 'X', label = 'Stop prying' } } })
+    exports['fw-ui']:ShowKeyHints({ { 'E', 'Press repeatedly to pry' }, { 'X', 'Stop prying' } })
 
     while Stage < M.Stages do
         Wait(0)
@@ -209,7 +209,7 @@ function PryMinigame(M, Active)
     end
 
     SendNUIMessage({ action = 'mash' })
-    SendNUIMessage({ action = 'hints' })
+    exports['fw-ui']:HideKeyHints()
     return Stage >= M.Stages
 end
 
