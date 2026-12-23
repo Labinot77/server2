@@ -27,6 +27,7 @@ All prompts use the `interact` resource (no eye).
    in the bag, which pays the loot. "Take deposit box" is there when it couldn't be carried. Paleto and the vault use the same minigame (`DrillMinigame()`).
 5. **Table** (`Config.FleecaAdvanced.Table`, `cl_fleeca_table.lua` / `sv_fleeca_table.lua`, after the security door): two stacks of
    cash and one of gold, "Grab cash" / "Grab gold". Space grabs faster, X stops early (you keep that part).
+   The robber first walks to the stack, around the table (`GoToSyncedScene`, also used for the deposit boxes).
 
 Every bank resets every `Config.FleecaReset` minutes (2 hours, `sv_fleeca.lua`): doors locked, loot back, new password + notes. A bank
 that's being robbed waits until nobody is around it. All checks (items, distance, password, codes, doors) are server side.
@@ -45,7 +46,6 @@ Works on the advanced bank you're in (Legion Square). Output in a notification +
 3. `/fleecatest tp staff`, crowbar in hand, pry the door (skip: `staff`)
 4. `/fleecatest tp terminal`, Use terminal; `/fleecatest password` shows the password
 5. Generate the vault code; `/fleecatest code` shows the answer, `/fleecatest tp panel1`, type it (skip: `door 1`, also skips the countdown)
-   The robber first walks to the stack, around the table (`GoToSyncedScene`, also used for the deposit boxes).
 6. Same for the security door: `tp panel2` (skip: `door 2`)
 7. Boxes + table: `tp vault`, `boxes` (opens all), `tp table`
 8. `/fleecatest status` any time, `reset` to start over, `off` when done. `panels` checks that the keypads are found
