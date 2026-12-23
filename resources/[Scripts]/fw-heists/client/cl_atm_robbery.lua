@@ -6,7 +6,7 @@ local Active, Shaking = {}, {} -- Active[Key] = { Data, Spawned, Atm, Props, Dro
 local Busy, CurrentKey, PryPoint = false, nil, nil
 local BlockedControls = { 21, 22, 24, 25, 30, 31, 140, 141, 142, 257, 263 }
 
-local function HoldingCrowbar()
+function HoldingCrowbar() -- also cl_fleeca_door.lua
     return GetSelectedPedWeapon(PlayerPedId()) == CrowbarHash
 end
 
@@ -176,10 +176,10 @@ CreateThread(function()
     end
 end)
 
--- Pry minigame (UI in html/hints.html, same style as the trolley key hints)
+-- Pry minigame (UI in html/hints.html, same style as the trolley key hints). M = Config.ATMRobbery.Minigame like table,
+-- Active() = false stops it. Also cl_fleeca_door.lua.
 
-local function PryMinigame(Key)
-    local M = C.Minigame
+function PryMinigame(M, Active)
     local Stage, Fill, LastPress, Sent = 0, 0.0, 0, -1
     local Ends = GetGameTimer() + M.TimeLimit
     SendNUIMessage({ action = 'hints', hints = { { key = 'X', label = 'Stop prying' } } })
@@ -187,7 +187,7 @@ local function PryMinigame(Key)
     while Stage < M.Stages do
         Wait(0)
         local Time = GetGameTimer()
-        if CurrentKey ~= Key or Time > Ends or IsEntityDead(PlayerPedId()) or not HoldingCrowbar() or IsDisabledControlJustPressed(0, 73) then
+        if not Active() or Time > Ends or IsEntityDead(PlayerPedId()) or not HoldingCrowbar() or IsDisabledControlJustPressed(0, 73) then
             break
         end
 
@@ -233,7 +233,7 @@ local function StartPry(Entity)
     LoadDict(C.Anim.Dict)
     TaskPlayAnim(Ped, C.Anim.Dict, C.Anim.Name, 3.0, 3.0, -1, 1, 0, false, false, false)
     exports.interact:Disable(true)
-    local Success = PryMinigame(Key)
+    local Success = PryMinigame(C.Minigame, function() return CurrentKey == Key end)
     exports.interact:Disable(false)
 
     if Success then

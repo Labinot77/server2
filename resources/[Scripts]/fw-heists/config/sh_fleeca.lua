@@ -26,7 +26,7 @@ Config.Fleeca = {
         Center = vector3(149.46, -1040.57, 29.37),
         Vault = vector3(147.41, -1044.96, 29.37),
         PowerBox = { vector3(138.72, -1056.53, 29.19), 1.8, 1.6, 340, 28.19, 32.19 },
-        StaffDoor = vector3(144.36, -1043.19, 29.53),
+        StaffDoor = vector3(145.42, -1041.81, 29.64),
         VaultDoor = {
             Open = 160.0,
             Closed = 250.0,
@@ -39,8 +39,8 @@ Config.Fleeca = {
         -- Advanced robbery (config/sh_fleeca_advanced.lua). Replaces thermite + lockpick for this bank.
         Advanced = {
             Name = 'Legion Square',
-            Wifi = 'Fleeca_LegionSquare', -- network name in Bugger
             Trolley = vector4(150.20, -1046.00, 29.37, 70.0), -- cash trolley in the vault, spawned when the vault door opens
+            Lobby = vector3(144.50, -1040.91, 29.37), -- in front of the staff door (/fleecatest tp staff)
             Terminal = vector3(147.22, -1041.10, 29.15), -- the monitor closest to this point is the terminal (/duiprop prop_monitor_01a)
             Notes = { -- only read on the very first start (moved into the database): place notes with /stickynotes
                 vector4(146.68, -1038.38, 29.37, 276.23),
@@ -50,15 +50,12 @@ Config.Fleeca = {
                 vector4(145.68, -1039.38, 29.37, 276.23),
             },
             -- Terminal doors, in order (the 2nd code can only be generated once the 1st door is open).
-            -- Door = fw-doors name, Panel = position + heading of its security panel (Config.FleecaAdvanced.Models.Panel).
-            -- The panels are static map props: take the position from the ymap (CodeWalker) or look at it + /duiprop <model>,
-            -- PanelModel = this door's own copy of the panel, so both panels can show a page at once (like the ATMs).
+            -- Door = fw-doors name, Panel = position + heading of its keypad in the bank interior (Config.FleecaAdvanced.Models.Panel).
             -- Rules = how many instructions the code gets. Vault = true: also swings the vault door (v_ilev_gb_vauldr) open.
             -- Deposit boxes: config/sh_depobox.lua
             Doors = {
-                { Label = 'Vault door', Desc = 'Vault corridor to vault keypad.', Door = 'FLEECA_LEGIONSQUARE_VAULT_DOOR', Panel = vector4(147.18, -1046.25, 29.56, 249.8), Rules = 1, Vault = true },
-                { Label = 'Security door', Desc = 'Security door inside the vault.', Door = 'FLEECA_LEGIONSQUARE_VAULT_GATE', Panel = vector4(148.45, -1046.66, 29.60, 160.0), Rules = 2,
-                  PanelModel = 'v_corp_bk_secpanel_dui_02' }, -- own panel copy (falls back to the shared one until it's streamed)
+                { Label = 'Vault door', Desc = 'Vault corridor to vault keypad.', Door = 'FLEECA_LEGIONSQUARE_VAULT_DOOR', Panel = vector4(147.255, -1046.259, 29.568, 249.8), Rules = 1, Vault = true },
+                { Label = 'Security door', Desc = 'Security door inside the vault.', Door = 'FLEECA_LEGIONSQUARE_VAULT_GATE', Panel = vector4(148.465, -1046.618, 29.568, 159.8), Rules = 2 },
             },
         },
         Zones = {
@@ -80,7 +77,7 @@ Config.Fleeca = {
         Center = vector3(313.47, -278.82, 54.17),
         Vault = vector3(311.54, -283.4, 54.16),
         PowerBox = { vector3(320.04, -316.0, 51.13), 1.8, 1.6, 252, 50.13, 54.13 },
-        StaffDoor = vector3(308.69, -281.56, 54.33),
+        StaffDoor = vector3(309.75, -280.18, 54.44),
         VaultDoor = {
             Open = 160.0,
             Closed = 250.0
@@ -109,7 +106,7 @@ Config.Fleeca = {
         Center = vector3(-351.25, -49.79, 49.04),
         Vault = vector3(-353.3, -54.12, 49.04),
         PowerBox = { vector3(-352.33, -45.49, 54.42), 1.8, 1.6, 341, 53.42, 57.42 },
-        StaffDoor = vector3(-356.42, -52.46, 49.20),
+        StaffDoor = vector3(-355.39, -51.07, 49.31),
         VaultDoor = {
             Open = 160.0,
             Closed = 250.0
@@ -138,7 +135,7 @@ Config.Fleeca = {
         Center = vector3(-1212.39, -330.39, 37.78),
         Vault = vector3(-1211.24, -335.39, 37.78),
         PowerBox = { vector3(-1217.13, -333.02, 42.12), 1.8, 1.6, 297, 41.12, 45.12 },
-        StaffDoor = vector3(-1214.62, -336.44, 37.94),
+        StaffDoor = vector3(-1214.91, -334.73, 38.06),
         VaultDoor = {
             Open = 205.0,
             Closed = 295.0
@@ -167,7 +164,7 @@ Config.Fleeca = {
         Center = vector3(1176.26, 2706.8, 38.09),
         Vault = vector3(1175.95, 2711.74, 38.09),
         PowerBox = { vector3(1173.85, 2722.68, 38.0), 1.8, 1.6, 0, 37.0, 41.0 },
-        StaffDoor = vector3(1179.72, 2711.7, 38.09),
+        StaffDoor = vector3(1178.87, 2709.36, 38.36),
         VaultDoor = {
             Open = 356.0,
             Closed = 90.0
@@ -196,7 +193,7 @@ Config.Fleeca = {
         Center = vector3(-2962.67, 482.96, 15.7),
         Vault = vector3(-2957.63, 481.65, 15.7),
         PowerBox = { vector3(-2949.69, 487.69, 15.3), 1.8, 1.6, 357, 14.3, 18.3 },
-        StaffDoor = vector3(-2958.00, 478.00, 15.85),
+        StaffDoor = vector3(-2960.18, 479.01, 15.97),
         VaultDoor = {
             Open = -92.0,
             Closed = -2.0

@@ -3,7 +3,7 @@ local FleecaPowerBox = false
 RegisterNetEvent("fw-items:Clent:Used:HeavyThermite")
 AddEventHandler("fw-items:Clent:Used:HeavyThermite", function()
     if FleecaPowerBox then
-        if Config.Fleeca[FleecaPowerBox].Advanced then return end -- cut + hacked instead (cl_fleeca_advanced.lua)
+        if Config.Fleeca[FleecaPowerBox].Advanced then return end -- cut instead (cl_fleeca_advanced.lua)
 
         if DataManager.Get(GetFleecaPrefix(FleecaPowerBox) .. "powerbox", 0) == 1 then
             return FW.Functions.Notify("Ziet er verbrand uit..", "error")
@@ -47,7 +47,7 @@ AddEventHandler("fw-heists:Client:HeistLaptopUsed", function(Laptop)
     end
 
     local Coords = GetEntityCoords(PlayerPedId())
-    if BankData.Advanced or #(BankData.Vault - Coords) > 1.5 then -- advanced banks: the laptop is Bugger (cl_fleeca_laptop.lua)
+    if BankData.Advanced or #(BankData.Vault - Coords) > 1.5 then -- advanced banks: no laptop, codes from the terminal
         return
     end
 
@@ -89,7 +89,7 @@ end)
 RegisterNetEvent("fw-items:Client:UseLockpick")
 AddEventHandler("fw-items:Client:UseLockpick", function(IsAdvanced)
     local FleecaId, BankData = GetCurrentFleeca()
-    if not FleecaId or BankData.Advanced then -- advanced banks open this door with an access code
+    if not FleecaId or BankData.Advanced then -- advanced banks: crowbar only (cl_fleeca_door.lua)
         return
     end
 
@@ -110,7 +110,7 @@ AddEventHandler("fw-items:Client:UseLockpick", function(IsAdvanced)
     end
 
     DataManager.Set(GetFleecaPrefix(FleecaId) .. "door-lockpicked", 1)
-    TriggerServerEvent("fw-doors:Server:SetLockStateById", BankData.DoorIds[2], 0)
+    TriggerServerEvent("fw-doors:Server:SetLockStateById", BankData.DoorIds[1], 0)
 end)
 
 RegisterNetEvent("fw-heists:Client:Fleeca:HackGate")

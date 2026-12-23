@@ -1,9 +1,8 @@
 -- Advanced Fleeca (config/sh_fleeca_advanced.lua, server/sv_fleeca_advanced.lua)
---   1. Power box: [E] Access (cutters) -> hack the branch WiFi with Bugger (cl_fleeca_laptop.lua): network down +
---      the staff door keypad code
---   2. Lobby terminal (monitor DUI): Fleeca app, password from one of the sticky notes (cl_stickynotes.lua)
---   3. Dashboard: generate a door code (number + instructions) -> a 2nd player types the result on the door's security panel
---   After that the normal Fleeca flow (cl_fleeca.lua) continues: vault laptop, gate, loot.
+--   1. Power box: [E] Cut internet (cutters)
+--   2. Staff door: crowbar (cl_fleeca_door.lua)
+--   3. Lobby terminal (monitor DUI): Fleeca app, password from one of the sticky notes (cl_stickynotes.lua)
+--   4. Dashboard: generate a door code (number + instructions) -> type the result on the door's keypad (cl_fleeca_keypad.lua)
 local Cfg = Config.FleecaAdvanced
 local DUI = exports['fw-dui']
 local TERMINAL = 'fleeca_terminal'
@@ -14,7 +13,7 @@ local Apps = {
 }
 
 local Current = nil                       -- advanced bank the player is in
-local Steps = {}                          -- [FleecaId] = 'access' | 'hack' | 'done' (cached for canInteract)
+local Online = {}                         -- [FleecaId] = true: internet not cut yet (cached for canInteract)
 local Busy = false
 local Interact = exports['interact']
 local Term = { Open = false, Entity = nil } -- Entity = the one monitor that is the terminal (closest to Advanced.Terminal)
@@ -132,11 +131,11 @@ CreateThread(function()
         end
         Term.Entity = Current and FindTerminal() or nil -- changes when fw-dui swaps it to a screen copy
         if Current then FleecaAdvRefresh(Current) end
-        -- The terminal can only be used once the staff door keypad was done (sets door-lockpicked)
+        -- The terminal can only be used once the staff door was pried open (sets door-lockpicked)
         local Vault = Current and FleecaVault[Current]
         Term.Unlocked = Term.Entity ~= nil and Vault and Vault.Staff == 1
         -- Box state for the interact prompts, only while near the box
-        if Current and #(GetEntityCoords(PlayerPedId()) - Config.Fleeca[Current].PowerBox[1]) < 10.0 then RefreshStep(Current) end
+        if Current and #(GetEntityCoords(PlayerPedId()) - Config.Fleeca[Current].PowerBox[1]) < 10.0 then RefreshBox(Current) end
         Wait(1000)
     end
 end)
@@ -151,10 +150,7 @@ end)
 
 -- ── 1. Power box ───────────────────────────────────────────────────────────
 
-function RefreshStep(Id)
-    if DataManager.Get(GetFleecaPrefix(Id) .. 'powerbox', 0) ~= 0 then Steps[Id] = 'done'
-    else Steps[Id] = DataManager.Get(GetFleecaPrefix(Id) .. 'box-open', 0) == 1 and 'hack' or 'access' end
-end
+function RefreshBox(Id) Online[Id] = DataManager.Get(GetFleecaPrefix(Id) .. 'powerbox', 0) == 0 end
 
 local function CanRob()
     if GlobalState.FleecaTest then return true end -- /fleecatest mode: no cops / cooldown needed
@@ -173,7 +169,7 @@ local function Access(Id)
     local Obj = GetClosestObjectOfType(Box.x, Box.y, Box.z, 3.0, joaat('prop_elecbox_09'), false, false, false)
     if Obj ~= 0 then TaskTurnPedToFaceEntity(Ped, Obj, 800) Wait(800) end
 
-    local Finished = FW.Functions.CompactProgressbar(Cfg.CutTime, 'Cutting the lock..', false, true,
+    local Finished = FW.Functions.CompactProgressbar(Cfg.CutTime, 'Cutting the internet connection..', false, true,
         { disableMovement = true, disableCarMovement = true, disableMouse = false, disableCombat = true },
         { animDict = 'mini@repair', anim = 'fixing_a_ped', flags = 1 }, {}, {}, false)
     if not Finished then return end
@@ -182,7 +178,9 @@ local function Access(Id)
     if not FW.SendCallback('fw-heists:Server:FleecaAdv:Access', Id) then return Notify("It won't budge..", 'error') end
     TriggerServerEvent('fw-inventory:Server:DecayItem', Cfg.Items.Cutters, nil, 20.0)
     PlaySoundFromCoord(-1, 'Drill_Pin_Break', Box.x, Box.y, Box.z, 'DLC_HEIST_FLEECA_SOUNDSET', false, 0, false)
-    Notify('The box is open, the branch network is exposed. Hack it from a laptop nearby.', 'success')
+    Notify('The branch is offline. Pry open the staff door inside.', 'success')
+    TriggerServerEvent('fw-mdw:Server:SendAlert:FleecaBank', GetEntityCoords(Ped))
+    StartCoordsChecker(Config.Fleeca[Id].Center, 100.0, function() FW.TriggerServer('fw-heists:Server:Fleeca:LeftArea', Id) end)
 end
 
 -- Runs an interact action off the render loop, one at a time.
@@ -193,12 +191,11 @@ local function Run(Fn, ...)
         Busy = true
         Fn(table.unpack(Args))
         Busy = false
-        if Current then RefreshStep(Current) end
+        if Current then RefreshBox(Current) end
     end)
 end
 
--- Power box points (one per advanced bank): [E] ACCESS. Once it's cut open the branch WiFi can be hacked with Bugger
--- (the green heist laptop, cl_fleeca_laptop.lua).
+-- Power box points (one per advanced bank)
 CreateThread(function()
     for Id, Bank in pairs(Config.Fleeca) do
         if Bank.Advanced then
@@ -208,7 +205,7 @@ CreateThread(function()
             Interact:AddInteraction({
                 coords = Point, distance = 6.0, interactDst = 1.5, name = 'fleeca_adv_powerbox_' .. Id,
                 options = {
-                    { name = 'access', label = 'Access', canInteract = function() return not Busy and Steps[Id] == 'access' end,
+                    { name = 'access', label = 'Cut internet', canInteract = function() return not Busy and Online[Id] == true end,
                         action = function() Run(Access, Id) end },
                 },
             })
@@ -269,9 +266,6 @@ end)
 RegisterNetEvent('fw-heists:Client:FleecaAdv:State', function(Id, State)
     if Id == Current and Term.Open then SendT('state', State) end
 end)
-
--- ── 3. Keypads + notes ─────────────────────────────────────────────────────
-
 
 -- The bank's monitors (map props): base model and its _dui copy, only inside an advanced bank.
 CreateThread(function()
