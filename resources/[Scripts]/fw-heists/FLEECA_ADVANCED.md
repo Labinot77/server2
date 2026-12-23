@@ -17,11 +17,13 @@ All prompts use the `interact` resource (no eye).
    every digit, swap first and last; `Rules` per door). Type the result on that door's keypad (the interior's own
    `v_corp_bk_secpanel` with a DUI display, `cl_fleeca_keypad.lua`) before `CodeLifetime` runs out: digits, Backspace, Enter.
    - **Vault door** (`Vault = true`): the keypad counts down `Delay` seconds (5 min), then the vault swings open (`vault` = 2).
+     The same keypad then counts down `Close` seconds (15 min): the vault closes, locks and needs a new code.
    - **Security door** (`FLEECA_LEGIONSQUARE_VAULT_GATE`, after the vault door): sets `vault-gate` = 2.
 4. **Deposit boxes** (interact "Drill box", needs `heist-drill-basic`; every Fleeca, `config/sh_depobox.lua`): 2 in the front
    vault room, 6 behind the security door. The robber puts a bag down, takes the drill out and puts it on the lock
    (`Config.DepositBoxes.Drill`), then `exports['fw-minigames']:StartDrillMinigame()`: Space drills, Q / E refill lubricant /
-   coolant, Esc stops; running dry and drilling through pins wears the bit out. Then the robber opens the door and puts the box
+   coolant, Esc stops; running dry and drilling through pins wears the bit out. Its sounds are
+   fw-minigames' own (`html/sounds/drill*.ogg`), also heard by players nearby. Then the robber opens the door and puts the box
    in the bag, which pays the loot. "Take deposit box" is there when it couldn't be carried. Paleto and the vault use the same minigame (`DrillMinigame()`).
 5. **Table** (`Config.FleecaAdvanced.Table`, `cl_fleeca_table.lua` / `sv_fleeca_table.lua`, after the security door): two stacks of
    cash and one of gold, "Grab cash" / "Grab gold". Space grabs faster, X stops early (you keep that part).
@@ -33,7 +35,7 @@ that's being robbed waits until nobody is around it. All checks (items, distance
 - `Advanced.Terminal` (`/duiprop prop_monitor_01a` at the prop). Keypad + door positions come from the vanilla `v_genbank` interior.
 - Keypad display corners: `/duieditor` (fw-dui). Items, timings, difficulty: `config/sh_fleeca_advanced.lua`.
 
-Preview pages in a browser: `html/fleeca/terminal.html?mock`, `html/fleeca/keypad.html?mock` (`?timer`), fw-minigames `html/index.html?drill`.
+Preview pages in a browser: `html/fleeca/terminal.html?mock`, `html/fleeca/keypad.html?mock` (`?timer`, `?closing`), fw-minigames `html/index.html?drill`.
 
 ## Testing: `/fleecatest <action>` (admin)
 Works on the advanced bank you're in (Legion Square). Output in a notification + F8.
@@ -43,6 +45,7 @@ Works on the advanced bank you're in (Legion Square). Output in a notification +
 3. `/fleecatest tp staff`, crowbar in hand, pry the door (skip: `staff`)
 4. `/fleecatest tp terminal`, Use terminal; `/fleecatest password` shows the password
 5. Generate the vault code; `/fleecatest code` shows the answer, `/fleecatest tp panel1`, type it (skip: `door 1`, also skips the countdown)
+   The robber first walks to the stack, around the table (`GoToSyncedScene`, also used for the deposit boxes).
 6. Same for the security door: `tp panel2` (skip: `door 2`)
 7. Boxes + table: `tp vault`, `boxes` (opens all), `tp table`
 8. `/fleecatest status` any time, `reset` to start over, `off` when done. `panels` checks that the keypads are found

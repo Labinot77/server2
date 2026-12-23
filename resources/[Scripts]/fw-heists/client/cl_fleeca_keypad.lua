@@ -9,10 +9,11 @@ local function Push(Status)
     DUI:Send(SCREEN, 'state', { label = Pad.Label, code = Pad.Code, status = Status or 'idle' })
 end
 
--- Keypads nobody uses share one page: the countdown of the vault door, or the locked screen.
+-- Keypads nobody uses share one page: the countdown of the vault door (opens / closes), or the locked screen.
 function ShowKeypadTimer(Id)
     local V = FleecaVault[Id]
-    DUI:SendIdle(SCREEN, MODEL, 'state', V and V.Opens and { label = 'Vault door', status = 'timer', left = V.Opens } or {})
+    local Left = V and (V.Opens or V.Closes)
+    DUI:SendIdle(SCREEN, MODEL, 'state', Left and { label = 'Vault door', status = V.Opens and 'timer' or 'closing', left = Left } or {})
 end
 
 AddEventHandler('fw-dui:Client:Idle', function(Name)

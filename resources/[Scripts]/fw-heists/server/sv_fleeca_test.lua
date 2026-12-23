@@ -112,7 +112,7 @@ Actions = {
         for i, D in ipairs(Config.Fleeca[Id].Advanced.Doors) do Doors[i] = ('%s=%s'):format(D.Label, Bank.Doors[i] and 'open' or 'locked') end
         Say(Source, ('Fleeca %d (%s) | test mode %s'):format(Id, Config.Fleeca[Id].Advanced.Name, tostring(GlobalState.FleecaTest == true)),
             ('powerbox=%s door-lockpicked=%s vault=%s vault-gate=%s'):format(Get(Id, 'powerbox'), Get(Id, 'door-lockpicked'), Get(Id, 'vault'), Get(Id, 'vault-gate')),
-            ('Doors: %s | vault opens in: %s'):format(table.concat(Doors, ', '), Bank.Opens and (Bank.Opens - os.time()) .. 's' or '-'),
+            ('Doors: %s | vault opens in: %s, closes in: %s'):format(table.concat(Doors, ', '), Bank.Opens and (Bank.Opens - os.time()) .. 's' or '-', Bank.Closes and (Bank.Closes - os.time()) .. 's' or '-'),
             ('Password: %s | live code: %s | global cooldown: %s'):format(Bank.Password, Bank.Code and Bank.Code.Code or 'none', tostring(DataManager.Get('GlobalCooldown', false))))
     end,
 

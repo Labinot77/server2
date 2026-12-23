@@ -20,18 +20,20 @@ local function Grab(Id, Spot)
     exports['fw-assets']:RequestAnimationDict(Type.Dict)
     if not IsWearingHandshoes() and math.random(100) <= 85 then TriggerServerEvent('fw-police:Server:CreateEvidence', 'Fingerprint') end
 
-    -- Origin of the animations, with the loot exactly where it lies
-    local A, O = math.rad(At.w), C.SceneOffset
-    local Origin = vector3(At.x - O.x * math.cos(A) + O.y * math.sin(A), At.y - O.x * math.sin(A) - O.y * math.cos(A), At.z - O.z)
-    local function Play(Clip, StackClip)
-        return PlaySyncedScene(Origin, At.w, Type.Dict, Clip, { [Bag] = Clip .. '_bag', [Stack] = StackClip })
+    -- The animations are made for a table that's Lift higher: the robber stands on the floor, the stack stays on the table
+    local Origin = vector3(At.x, At.y, At.z + C.Lift)
+    local function Play(Clip)
+        return PlaySyncedScene(Origin, At.w, Type.Dict, Clip, { [Bag] = Clip .. '_bag' })
     end
 
-    GoToSyncedScene(Origin, At.w, Type.Dict, 'enter')
+    GoToSyncedScene(Id, Origin, At.w, Type.Dict, 'enter')
     local _, Duration = Play('enter')
     Wait(Duration)
-    local Scene, GrabTime = Play('grab', Type.Clip)
-    local Part = GrabLoop(Scene, 1.0, GrabTime)
+    local Scene, GrabTime = Play('grab')
+    local StackScene = NetworkCreateSynchronisedScene(At.x, At.y, At.z, 0.0, 0.0, At.w, 2, true, false, 1065353216, 0, 1.0)
+    NetworkAddEntityToSynchronisedScene(Stack, StackScene, Type.Dict, Type.Clip, 4.0, -8.0, 1)
+    NetworkStartSynchronisedScene(StackScene)
+    local Part = GrabLoop(Scene, 1.0, GrabTime, StackScene)
     FW.TriggerServer('fw-heists:Server:FleecaTable:Finish', Id, Spot, Part)
     DeleteEntity(Stack)
     _, Duration = Play('exit')

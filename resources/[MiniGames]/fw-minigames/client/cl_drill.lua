@@ -1,13 +1,12 @@
 -- Drill minigame (html/js/drill.js runs the game, this side only reacts).
 -- exports['fw-minigames']:StartDrillMinigame({
 --     Speed = 1.0, Drain = 1.0, Wear = 1.0,  -- multipliers: drilling speed, lubricant/coolant use, wear of the bit
---     Entity = Drill,                        -- the drill prop: sound, debris and smoke come from it (default: sound from the player)
+--     Entity = Drill,                        -- the drill prop: debris and smoke come from it
 -- }) -> true when the lock is drilled out, false when the bit broke or the player stopped
-local Sounds = 'DLC_HEIST_FLEECA_SOUNDSET'
-local AudioBanks = { 'DLC_MPHEIST\\HEIST_FLEECA_DRILL', 'DLC_MPHEIST\\HEIST_FLEECA_DRILL_2' }
+local Sound = { Volume = 0.4, Range = 25.0 }
 local Hints = { { 'SPACE', 'Hold to drill' }, { 'Q', 'Refill lubricant' }, { 'E', 'Refill coolant' }, { 'ESC', 'Stop' } }
 local Ptfx = { Dict = 'fm_mission_controler', Debris = 'scr_drill_debris', Smoke = 'scr_drill_overheat' }
-local Game -- { Result = promise, Entity, SoundId, Fx = { [Name] = handle } }
+local Game -- { Result = promise, Entity, Fx = { [Name] = handle } }
 
 -- Debris / smoke at the tip of the drill, for everyone
 local function SetFx(Name, Power)
@@ -15,7 +14,7 @@ local function SetFx(Name, Power)
     if Fx and not Power then
         StopParticleFxLooped(Fx, false)
         Game.Fx[Name] = nil
-    elseif Power and Game.Prop then
+    elseif Power and Game.Entity then
         if not Fx then
             UseParticleFxAsset(Ptfx.Dict)
             Fx = StartNetworkedParticleFxLoopedOnEntity(Name, Game.Entity, 0.0, -0.55, 0.01, 90.0, 90.0, 90.0, 0.8, false, false, false)
@@ -36,9 +35,7 @@ local function Finish(Success)
     exports.interact:Disable(false)
     SendNUIMessage({ action = 'StopDrillMinigame' })
     exports['fw-ui']:HideKeyHints()
-    StopSound(Ended.SoundId)
-    ReleaseSoundId(Ended.SoundId)
-    for _, Bank in ipairs(AudioBanks) do ReleaseNamedScriptAudioBank(Bank) end
+    LocalPlayer.state:set('drilling', false, true)
     RemoveNamedPtfxAsset(Ptfx.Dict)
     Ended.Result:resolve(Success)
 end
@@ -46,9 +43,6 @@ end
 local function LoadEffects()
     local Timeout = GetGameTimer() + 2000
     RequestNamedPtfxAsset(Ptfx.Dict)
-    for _, Bank in ipairs(AudioBanks) do
-        while not RequestScriptAudioBank(Bank, false, -1) and GetGameTimer() < Timeout do Wait(50) end
-    end
     while not HasNamedPtfxAssetLoaded(Ptfx.Dict) and GetGameTimer() < Timeout do Wait(50) end
 end
 
@@ -62,7 +56,7 @@ end
 function StartDrillMinigame(Options)
     if Game then return false end
     Options = Options or {}
-    local This = { Result = promise.new(), Entity = Options.Entity or PlayerPedId(), Prop = Options.Entity ~= nil, SoundId = GetSoundId(), Fx = {} }
+    local This = { Result = promise.new(), Entity = Options.Entity, Fx = {} }
     Game = This
     LoadEffects()
 
@@ -94,24 +88,42 @@ exports('StartDrillMinigame', StartDrillMinigame)
 RegisterNUICallback('Minigames/Drill/State', function(Data, Cb)
     Cb('ok')
     if not Game then return end
-    if Data.Drilling ~= Game.Drilling then
-        Game.Drilling = Data.Drilling
-        if Data.Drilling then PlaySoundFromEntity(Game.SoundId, 'Drill', Game.Entity, Sounds, true, 0) else StopSound(Game.SoundId) end
-    end
-    if Data.Drilling then SetVariableOnSound(Game.SoundId, 'DrillState', Data.Pin and 1.0 or 0.5) end
+    LocalPlayer.state:set('drilling', Data.Drilling and (Data.Pin and 'pin' or 'drill'), true)
     SetFx(Ptfx.Debris, Data.Drilling and (Data.Pin and 1.0 or 0.6) or nil)
     SetFx(Ptfx.Smoke, Data.Hot and 1.0 or nil)
 end)
 
-RegisterNUICallback('Minigames/Drill/Pin', function(_, Cb)
-    Cb('ok')
-    PlaySoundFrontend(-1, 'Drill_Pin_Break', Sounds, true)
-end)
-
 RegisterNUICallback('Minigames/Drill/Finish', function(Data, Cb)
     Cb('ok')
-    if Data.Broken then PlaySoundFrontend(-1, 'Drill_Jam', Sounds, true) end
     Finish(Data.Success)
+end)
+
+-- Drill sound of the players around you (your own: js/drill.js), from their 'drilling' state ('drill' | 'pin' | false). Only runs while someone drills.
+local Drilling = {} -- [Player] = state
+
+local function SendSound(Player)
+    local State, Ped = Drilling[Player], GetPlayerPed(Player)
+    local Dist = #(GetEntityCoords(Ped) - GetEntityCoords(PlayerPedId()))
+    if Ped == 0 or not NetworkIsPlayerActive(Player) or Dist > Sound.Range then State = false end
+    SendNUIMessage({ action = 'DrillSound', Player = Player, State = State, Volume = Sound.Volume * (1.0 - math.min(Dist / Sound.Range, 1.0)) ^ 2 })
+end
+
+AddStateBagChangeHandler('drilling', nil, function(Bag, _, State)
+    local Player = GetPlayerFromStateBagName(Bag)
+    if Player == PlayerId() or Bag ~= ('player:%d'):format(GetPlayerServerId(Player)) then return end -- yourself, or not around
+    local Running = next(Drilling) ~= nil
+    Drilling[Player] = State or nil
+    SendSound(Player)
+    if Running or not State then return end
+    CreateThread(function()
+        while next(Drilling) do
+            Wait(200)
+            for Id in pairs(Drilling) do
+                SendSound(Id) -- distance changes
+                if not NetworkIsPlayerActive(Id) then Drilling[Id] = nil end
+            end
+        end
+    end)
 end)
 
 AddEventHandler('onResourceStop', function(Resource)

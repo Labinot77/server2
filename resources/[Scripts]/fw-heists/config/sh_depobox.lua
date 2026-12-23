@@ -12,6 +12,8 @@ Config.DepositBoxes = {
     InteractDistance = 1.3,
     DrillTimeout = 300,           -- seconds before a stalled drill attempt frees the box
     MinDrillTime = 25000,         -- ms (taking the drill out + the fastest possible drilling), faster than this is refused by the server
+    -- The vault table inside the interior: robbers walk around it
+    Table = { Min = vector2(-7.52, 7.79), Max = vector2(-5.78, 8.62) },
     -- The robber takes the drill out of a bag, drills the lock, opens the door and puts the box in the bag
     Drill = {
         Dict = 'anim@heists@fleeca_bank@drilling',
@@ -58,5 +60,58 @@ function FleecaToWorld(FleecaId, B)
     return vector4(I.x + B.x * Cos - B.y * Sin, I.y + B.x * Sin + B.y * Cos, I.z + B.z, (I.w + B.w) % 360.0)
 end
 
+function WorldToFleeca(FleecaId, C)
+    local I = Config.DepositBoxes.Interiors[FleecaId]
+    local A, X, Y = math.rad(-I.w), C.x - I.x, C.y - I.y
+    return vector3(X * math.cos(A) - Y * math.sin(A), X * math.sin(A) + Y * math.cos(A), C.z - I.z)
+end
+
 -- Hinge of a box. Local axes of a door: x = towards the lock, y = into the wall.
 function GetDepositBoxCoords(FleecaId, BoxId) return FleecaToWorld(FleecaId, Config.DepositBoxes.Boxes[BoxId].Coords) end
+
+-- Does the line A -> B cross the vault table (+ Margin)? Points inside the interior.
+local function CrossesTable(A, B, Margin)
+    local T, From, To = Config.DepositBoxes.Table, 0.0, 1.0
+    for _, Axis in ipairs({ 'x', 'y' }) do
+        local Low, High, Delta = T.Min[Axis] - Margin, T.Max[Axis] + Margin, B[Axis] - A[Axis]
+        if math.abs(Delta) < 0.001 then
+            if A[Axis] < Low or A[Axis] > High then return false end
+        else
+            local In, Out = (Low - A[Axis]) / Delta, (High - A[Axis]) / Delta
+            From, To = math.max(From, math.min(In, Out)), math.min(To, math.max(In, Out))
+        end
+    end
+    return From < To
+end
+
+-- Shortest way From -> To (world) around the vault table: { corner, corner, To }
+function FleecaWalkPath(FleecaId, From, To)
+    local T, Out = Config.DepositBoxes.Table, 0.45
+    local A, B = WorldToFleeca(FleecaId, From), WorldToFleeca(FleecaId, To)
+    if not CrossesTable(A, B, 0.2) then return { To } end
+
+    local Corners = { -- in order around the table
+        vector3(T.Min.x - Out, T.Min.y - Out, A.z), vector3(T.Max.x + Out, T.Min.y - Out, A.z),
+        vector3(T.Max.x + Out, T.Max.y + Out, A.z), vector3(T.Min.x - Out, T.Max.y + Out, A.z),
+    }
+    local Best, Length = {}, math.huge
+    local function Try(First, Last, Margin)
+        local Dist = #(A - First) + #(First - Last) + #(Last - B)
+        if Dist < Length and not CrossesTable(A, First, Margin) and not CrossesTable(Last, B, 0.2) then
+            Best, Length = First == Last and { First } or { First, Last }, Dist
+        end
+    end
+    for _, Margin in ipairs({ 0.2, 0.0 }) do -- 0.0: already standing against the table
+        for i, Corner in ipairs(Corners) do
+            Try(Corner, Corner, Margin)
+            Try(Corner, Corners[i % 4 + 1], Margin)
+            Try(Corners[i % 4 + 1], Corner, Margin)
+        end
+        if Best[1] then break end
+    end
+
+    local Path = {}
+    for i, P in ipairs(Best) do Path[i] = FleecaToWorld(FleecaId, vector4(P.x, P.y, P.z, 0.0)).xyz end
+    Path[#Path + 1] = To
+    return Path
+end

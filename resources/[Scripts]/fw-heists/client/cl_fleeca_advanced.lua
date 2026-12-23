@@ -3,7 +3,8 @@
 --   2. Staff door: crowbar (cl_fleeca_door.lua)
 --   3. Lobby terminal (monitor DUI): Fleeca app, password from one of the sticky notes (cl_stickynotes.lua)
 --   4. Dashboard: generate a door code (number + instructions) -> type the result on the door's keypad (cl_fleeca_keypad.lua)
---   5. The vault opens after a countdown on its keypad: deposit boxes (cl_depobox.lua) + loot on the table (cl_fleeca_table.lua)
+--   5. The vault opens after a countdown on its keypad: deposit boxes (cl_depobox.lua) + loot on the table (cl_fleeca_table.lua).
+--      The keypad then counts down to the vault closing again.
 local Cfg = Config.FleecaAdvanced
 local DUI = exports['fw-dui']
 local TERMINAL = 'fleeca_terminal'
@@ -82,12 +83,14 @@ local function Enter(Id)
 end
 
 -- ── Vault: state for the prompts (terminal, keypads, table loot) ───────────
-FleecaVault = {} -- [FleecaId] = { Vault, Gate, Staff, Offline, Opens, Doors = {} } (also read by cl_fleeca_keypad.lua, cl_fleeca_table.lua)
+FleecaVault = {} -- [FleecaId] = { Vault, Gate, Staff, Offline, Opens, Closes, Doors = {} } (also read by cl_fleeca_keypad.lua, cl_fleeca_table.lua)
+
+local function Countdown(V) return V and (V.Opens and 'opens' or V.Closes and 'closes') or nil end
 
 function FleecaAdvRefresh(Id)
     local Old, New = FleecaVault[Id], FW.SendCallback('fw-heists:Server:FleecaAdv:VaultState', Id) or nil
     FleecaVault[Id] = New
-    if (Old and Old.Opens ~= nil or false) ~= (New and New.Opens ~= nil or false) then ShowKeypadTimer(Id) end
+    if Countdown(Old) ~= Countdown(New) then ShowKeypadTimer(Id) end
 end
 
 -- Something in the vault changed (countdown started, door opened): don't wait for the next poll.

@@ -202,12 +202,27 @@ function PlaySyncedScene(Origin, Heading, Dict, Clip, Props, Loop)
     return Scene, math.floor(GetAnimDuration(Dict, Clip) * 1000)
 end
 
--- Walks to where a scene starts
-function GoToSyncedScene(Origin, Heading, Dict, Clip)
+-- Until the player is within Max of Pos
+local function WaitForPed(Ped, Pos, Max, Time)
+    local Timeout = GetGameTimer() + Time
+    while GetGameTimer() < Timeout and #(GetEntityCoords(Ped).xy - Pos.xy) > Max do
+        for Control = 30, 35 do DisableControlAction(0, Control, true) end -- moving would cancel the walk
+        Wait(0)
+    end
+end
+
+-- Walks to the exact spot where a scene in bank Id starts, around the vault table, so the animation begins without a jump
+function GoToSyncedScene(Id, Origin, Heading, Dict, Clip)
     local Ped, Start = PlayerPedId(), GetAnimInitialOffsetPosition(Dict, Clip, Origin.x, Origin.y, Origin.z, 0.0, 0.0, Heading, 0.0, 2)
-    TaskFollowNavMeshToCoord(Ped, Start.x, Start.y, Start.z, 1.0, 3000, 0.2, false, Heading)
-    local Timeout = GetGameTimer() + 3000
-    while GetGameTimer() < Timeout and #(GetEntityCoords(Ped).xy - Start.xy) > 0.35 do Wait(50) end
+    for _, Point in ipairs(FleecaWalkPath(Id, GetEntityCoords(Ped), Start)) do
+        local Time = math.floor(#(GetEntityCoords(Ped).xy - Point.xy) * 1000) + 1500
+        TaskGoStraightToCoord(Ped, Point.x, Point.y, Point.z, 1.0, Time, Heading, 0.1)
+        WaitForPed(Ped, Point, 0.25, Time)
+    end
+    TaskPedSlideToCoord(Ped, Start.x, Start.y, Start.z, Heading, 1000.0) -- last bit + turn
+    WaitForPed(Ped, Start, 0.05, 1000)
+    local Timeout = GetGameTimer() + 1000
+    while GetGameTimer() < Timeout and math.abs((GetEntityHeading(Ped) - Heading + 180.0) % 360.0 - 180.0) > 8.0 do Wait(0) end
 end
 
 function DrillMinigame()

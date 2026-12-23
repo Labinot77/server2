@@ -1,6 +1,6 @@
 -- Advanced Fleeca (see config/sh_fleeca_advanced.lua). The server owns every step: box, password, codes, doors.
 local Cfg = Config.FleecaAdvanced
-local Banks = {}    -- [FleecaId] = { Password, Hint, Notes (codes per note, sv_stickynotes.lua), Fails, LockedUntil, Code, Opens (os.time the vault opens), Doors = { [i] = true } }
+local Banks = {}    -- [FleecaId] = { Password, Hint, Notes (codes per note, sv_stickynotes.lua), Fails, LockedUntil, Code, Opens / Closes (os.time the vault opens / closes again), Doors = { [i] = true } }
 local Sessions = {} -- [Source] = FleecaId (logged in on a terminal)
 
 local function Key(Id, Name) return GetFleecaPrefix(Id) .. Name end
@@ -166,6 +166,16 @@ end)
 
 -- ── Keypads next to the doors (cl_fleeca_keypad.lua) ───────────────────────
 
+-- The door closes and locks again: it needs a new code
+local function CloseDoor(Id, Door)
+    local Data = Config.Fleeca[Id].Advanced.Doors[Door]
+    Banks[Id].Doors[Door], Banks[Id].Closes = nil, nil
+    TriggerEvent('fw-doors:Server:SetLockStateById', Data.Door, 1)
+    if Data.Vault then DataManager.Set(Key(Id, 'vault'), 0) end
+    TriggerClientEvent('fw-heists:Client:FleecaAdv:VaultChanged', -1, Id)
+    PushState(Id)
+end
+
 -- Opens terminal door Door of bank Id. Also used by /fleecatest.
 function FleecaAdvOpenDoor(Id, Door)
     local Data = Config.Fleeca[Id].Advanced.Doors[Door]
@@ -173,6 +183,13 @@ function FleecaAdvOpenDoor(Id, Door)
     TriggerEvent('fw-doors:Server:SetLockStateById', Data.Door, 0)
     if Data.Door == Config.Fleeca[Id].DoorIds[3] then DataManager.Set(Key(Id, 'vault-gate'), 2) end -- loot 3-5 (cl_fleeca.lua)
     if Data.Vault then DataManager.Set(Key(Id, 'vault'), 2) end -- swings the vault door (cl_fleeca.lua)
+    if Data.Close then
+        local Bank, Closes = Banks[Id], os.time() + Data.Close
+        Bank.Closes = Closes
+        SetTimeout(Data.Close * 1000, function()
+            if Banks[Id] == Bank and Bank.Closes == Closes then CloseDoor(Id, Door) end -- not reset or opened again meanwhile
+        end)
+    end
     TriggerClientEvent('fw-heists:Client:FleecaAdv:VaultChanged', -1, Id)
     PushState(Id)
 end
@@ -196,6 +213,7 @@ FW.Functions.CreateCallback('fw-heists:Server:FleecaAdv:VaultState', function(So
         Vault = DataManager.Get(Key(Id, 'vault'), 0), Gate = DataManager.Get(Key(Id, 'vault-gate'), 0),
         Staff = DataManager.Get(Key(Id, 'door-lockpicked'), 0), Doors = DoorStates(Id),
         Opens = Banks[Id].Opens and math.max(0, Banks[Id].Opens - os.time()), -- seconds left on the time lock
+        Closes = Banks[Id].Closes and math.max(0, Banks[Id].Closes - os.time()), -- seconds until the vault closes again
         Offline = DataManager.Get(Key(Id, 'powerbox'), 0) ~= 0,
     })
 end)

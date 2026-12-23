@@ -35,7 +35,7 @@ Config.FleecaAdvanced = {
         MaxDistance = 3.0,                        -- server-side distance check
         MinTime = 7,                              -- seconds: a full grab can't be faster than this
         Bag = 'hei_p_m_bag_var22_arm_s',
-        SceneOffset = vector3(-0.016, 2.39, 0.941), -- where the loot is in the grab animations
+        Lift = 0.096,                             -- the table in the grab animations is this much higher than this one
         Types = {
             Cash = { Label = 'Grab cash', Model = 'h4_prop_h4_cash_stack_01a', Dict = 'anim@scripted@heist@ig1_table_grab@cash@male@', Clip = 'grab_cash', Items = { markedbills = { 30, 45 } }, Money = { 1250, 2250 } },
             Gold = { Label = 'Grab gold', Model = 'h4_prop_h4_gold_stack_01a', Dict = 'anim@scripted@heist@ig1_table_grab@gold@male@', Clip = 'grab_gold', Items = { goldbar = { 4, 8 } } },

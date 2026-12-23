@@ -67,7 +67,7 @@ local function DrillLock(Id, BoxId, Door)
     TriggerEvent('fw-inventory:Client:ResetWeapon')
     exports['fw-assets']:RequestAnimationDict(D.Dict)
     exports['fw-assets']:RequestModelHash(D.Model)
-    GoToSyncedScene(Origin, Heading, D.Dict, 'intro')
+    GoToSyncedScene(Id, Origin, Heading, D.Dict, 'intro')
 
     Scene.Bag = CreateSyncedProp(D.Bag, GetEntityCoords(Ped), Heading)
     local Duration = Play('intro')

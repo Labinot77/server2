@@ -32,8 +32,9 @@ function SpawnTrolley(Id, Type, Coords)
 end
 
 -- Runs while a synced grab scene plays: Space grabs faster (the rate goes to everyone through the server, so the scene
--- stays the same speed for all), X stops early. Returns the part that was grabbed (0-1). Also used by cl_fleeca_table.lua.
-function GrabLoop(NetScene, BaseRate, Duration)
+-- stays the same speed for all), X stops early. Returns the part that was grabbed (0-1). Also used by cl_fleeca_table.lua,
+-- where the loot plays in a scene of its own (LootScene).
+function GrabLoop(NetScene, BaseRate, Duration, LootScene)
     local Start, Rate, Sent, LastPress, Grabbed = GetGameTimer(), 1.0, 1.0, 0, 1.0
     exports['fw-ui']:ShowKeyHints({ { 'SPACE', 'Grab faster' }, { 'X', 'Stop grabbing' } })
     while GetGameTimer() < Start + 60000 do
@@ -53,9 +54,12 @@ function GrabLoop(NetScene, BaseRate, Duration)
         end
         if Scene ~= -1 then
             SetSynchronizedSceneRate(Scene, BaseRate * Rate)
+            local Loot = LootScene and NetworkGetLocalSceneFromNetworkId(LootScene) or -1
+            if Loot ~= -1 then SetSynchronizedSceneRate(Loot, BaseRate * Rate) end
             if math.abs(Rate - Sent) >= 0.15 or (Rate == 1.0 and Sent ~= 1.0) then
                 Sent = Rate
                 TriggerServerEvent('fw-heists:Server:Trolley:Rate', NetScene, BaseRate * Rate)
+                if LootScene then TriggerServerEvent('fw-heists:Server:Trolley:Rate', LootScene, BaseRate * Rate) end
             end
             if GetSynchronizedScenePhase(Scene) >= 0.99 then break end
         elseif GetGameTimer() - Start > Duration then

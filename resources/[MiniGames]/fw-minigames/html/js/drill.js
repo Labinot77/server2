@@ -81,7 +81,7 @@
 
     const InPin = () => Pins.some(Depth => Math.abs(Game.Depth - Depth) < Rules.Pin.Width / 2);
 
-    // Sound and effects in the game follow this
+    // Own sound; effects in the game and the sound for players nearby follow the callback
     const SetDrilling = Drilling => {
         const State = { Drilling, Pin: Drilling && InPin(), Hot: Drilling && Math.min(Game.Lubricant, Game.Coolant) < Rules.Low };
         const Key = JSON.stringify(State);
@@ -89,23 +89,8 @@
         Game.State = Key;
         Game.Drilling = Drilling;
         Root.classList.toggle('drilling', Drilling);
+        DrillSound.Set('self', Drilling && (State.Pin ? 'pin' : 'drill'), 0.4);
         Post('State', State);
-    };
-
-    // Short spray of liquid
-    let Audio;
-    const Spray = Pitch => {
-        Audio = Audio || new AudioContext();
-        const Length = 0.9, Rate = Audio.sampleRate;
-        const Noise = new AudioBuffer({ length: Rate * Length, sampleRate: Rate });
-        Noise.getChannelData(0).forEach((_, I, Samples) => { Samples[I] = Math.random() * 2 - 1; });
-        const Source = new AudioBufferSourceNode(Audio, { buffer: Noise });
-        const Filter = new BiquadFilterNode(Audio, { type: 'bandpass', frequency: Pitch, Q: 1.2 });
-        const Volume = new GainNode(Audio, { gain: 0 });
-        Volume.gain.linearRampToValueAtTime(0.06, Audio.currentTime + 0.05);
-        Volume.gain.linearRampToValueAtTime(0, Audio.currentTime + Length);
-        Source.connect(Filter).connect(Volume).connect(Audio.destination);
-        Source.start();
     };
 
     const Close = () => {
@@ -117,8 +102,9 @@
 
     const Finish = (Success, Broken = false) => {
         SetDrilling(false);
+        if (Broken) DrillSound.Play('break');
         Close();
-        Post('Finish', { Success, Broken });
+        Post('Finish', { Success });
     };
 
     const Drill = Time => {
@@ -133,7 +119,7 @@
 
         while (Game.Depth > Pins[Game.Broken] + Rules.Pin.Width / 2) {
             PinElements[Game.Broken++].classList.add('broken');
-            Post('Pin');
+            DrillSound.Play('pin');
         }
     };
 
@@ -173,7 +159,7 @@
         else if (Event.code === 'Escape') Finish(false);
         else if (Refills[Event.code] && !Game.Refill && Game[Refills[Event.code]] < 100) {
             Game.Refill = Refills[Event.code];
-            Spray(Game.Refill === 'Coolant' ? 3200 : 1400);
+            DrillSound.Spray(Game.Refill === 'Coolant' ? 3200 : 1400);
         }
     });
     document.addEventListener('keyup', Event => { if (Game && Event.code === 'Space') Game.Holding = false; });
