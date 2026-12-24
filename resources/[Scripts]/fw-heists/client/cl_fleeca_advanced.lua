@@ -1,9 +1,10 @@
 -- Advanced Fleeca (config/sh_fleeca_advanced.lua, server/sv_fleeca_advanced.lua)
---   1. Power box: [E] Access (cutters) -> hack the branch WiFi with Bugger (cl_fleeca_laptop.lua): network down +
---      the staff door keypad code
---   2. Lobby terminal (monitor DUI): Fleeca app, password from one of the sticky notes (cl_stickynotes.lua)
---   3. Dashboard: generate a door code (number + instructions) -> a 2nd player types the result on the door's security panel
---   After that the normal Fleeca flow (cl_fleeca.lua) continues: vault laptop, gate, loot.
+--   1. Power box: [E] Cut internet (cutters)
+--   2. Staff door: crowbar (cl_fleeca_door.lua)
+--   3. Lobby terminal (monitor DUI): Fleeca app, password from one of the sticky notes (cl_stickynotes.lua)
+--   4. Dashboard: generate a door code (number + instructions) -> type the result on the door's keypad (cl_fleeca_keypad.lua)
+--   5. The vault opens after a countdown on its keypad: deposit boxes (cl_depobox.lua) + loot on the table (cl_fleeca_table.lua).
+--      The keypad then counts down to the vault closing again.
 local Cfg = Config.FleecaAdvanced
 local DUI = exports['fw-dui']
 local TERMINAL = 'fleeca_terminal'
@@ -14,7 +15,7 @@ local Apps = {
 }
 
 local Current = nil                       -- advanced bank the player is in
-local Steps = {}                          -- [FleecaId] = 'access' | 'hack' | 'done' (cached for canInteract)
+local Online = {}                         -- [FleecaId] = true: internet not cut yet (cached for canInteract)
 local Busy = false
 local Interact = exports['interact']
 local Term = { Open = false, Entity = nil } -- Entity = the one monitor that is the terminal (closest to Advanced.Terminal)
@@ -34,20 +35,6 @@ end
 local function Notify(Text, Type) FW.Functions.Notify(Text, Type or 'primary') end
 local function Prefix(Name) return GetFleecaPrefix(Current) .. Name end
 local function Adv() return Current and Config.Fleeca[Current].Advanced end
-
-local function Spawn(Model, C, Networked)
-    local Hash = joaat(Model)
-    RequestModel(Hash)
-    local Deadline = GetGameTimer() + 5000
-    while not HasModelLoaded(Hash) and GetGameTimer() < Deadline do Wait(10) end
-    local Obj = CreateObject(Hash, C.x, C.y, C.z, Networked == true, false, false)
-    SetEntityHeading(Obj, C.w or 0.0)
-    FreezeEntityPosition(Obj, true)
-    SetModelAsNoLongerNeeded(Hash)
-    return Obj
-end
-
-local function Delete(Obj) if Obj and DoesEntityExist(Obj) then DeleteEntity(Obj) end end
 
 local function Fingerprint()
     if not IsWearingHandshoes() and math.random(1, 100) <= 85 then TriggerServerEvent('fw-police:Server:CreateEvidence', 'Fingerprint') end
@@ -95,31 +82,22 @@ local function Enter(Id)
     SetScreens(true)
 end
 
--- ── Vault: state for the prompts (terminal, panels, loot, trolley) ─────────
-FleecaVault = {} -- [FleecaId] = { Vault, Gate, Staff, Trolley, Loot = {}, Doors = {} } (also read by cl_fleeca_keypad.lua)
-local TROLLEY = 'ch_prop_ch_cash_trolly_01c'
+-- ── Vault: state for the prompts (terminal, keypads, table loot) ───────────
+FleecaVault = {} -- [FleecaId] = { Vault, Gate, Staff, Offline, Opens, Closes, Doors = {} } (also read by cl_fleeca_keypad.lua, cl_fleeca_table.lua)
 
-local function TrolleyAt(Id)
-    local T = Config.Fleeca[Id].Advanced.Trolley
-    local Obj = T and GetClosestObjectOfType(T.x, T.y, T.z, 2.5, joaat(TROLLEY), false, false, false)
-    return Obj and Obj ~= 0 and Obj or nil
-end
+local function Countdown(V) return V and (V.Opens and 'opens' or V.Closes and 'closes') or nil end
 
 function FleecaAdvRefresh(Id)
-    FleecaVault[Id] = FW.SendCallback('fw-heists:Server:FleecaAdv:VaultState', Id) or nil
-    local Obj = TrolleyAt(Id)
-    if Obj then RegisterTrolley('fleeca-' .. Id, 'Cash', Obj) end -- spawned by another player: grabbable here too
+    local Old, New = FleecaVault[Id], FW.SendCallback('fw-heists:Server:FleecaAdv:VaultState', Id) or nil
+    FleecaVault[Id] = New
+    if Countdown(Old) ~= Countdown(New) then ShowKeypadTimer(Id) end
 end
 
--- The vault door opened (terminal code or /fleecatest): swing it now, and the opener spawns the trolley.
-RegisterNetEvent('fw-heists:Client:FleecaAdv:VaultOpened', function(Id, Opener)
+-- Something in the vault changed (countdown started, door opened): don't wait for the next poll.
+RegisterNetEvent('fw-heists:Client:FleecaAdv:VaultChanged', function(Id)
     if GetCurrentFleeca() ~= Id then return end
     CheckFleecaVaultDoor(Id)
     FleecaAdvRefresh(Id)
-    local T = Config.Fleeca[Id].Advanced.Trolley
-    if Opener == GetPlayerServerId(PlayerId()) and T and not TrolleyAt(Id) and FleecaVault[Id] and FleecaVault[Id].Trolley == 0 then
-        SpawnTrolley('fleeca-' .. Id, 'Cash', T)
-    end
 end)
 
 CreateThread(function()
@@ -132,11 +110,11 @@ CreateThread(function()
         end
         Term.Entity = Current and FindTerminal() or nil -- changes when fw-dui swaps it to a screen copy
         if Current then FleecaAdvRefresh(Current) end
-        -- The terminal can only be used once the staff door keypad was done (sets door-lockpicked)
+        -- The terminal can only be used once the staff door was pried open (sets door-lockpicked)
         local Vault = Current and FleecaVault[Current]
         Term.Unlocked = Term.Entity ~= nil and Vault and Vault.Staff == 1
         -- Box state for the interact prompts, only while near the box
-        if Current and #(GetEntityCoords(PlayerPedId()) - Config.Fleeca[Current].PowerBox[1]) < 10.0 then RefreshStep(Current) end
+        if Current and #(GetEntityCoords(PlayerPedId()) - Config.Fleeca[Current].PowerBox[1]) < 10.0 then RefreshBox(Current) end
         Wait(1000)
     end
 end)
@@ -151,10 +129,7 @@ end)
 
 -- ── 1. Power box ───────────────────────────────────────────────────────────
 
-function RefreshStep(Id)
-    if DataManager.Get(GetFleecaPrefix(Id) .. 'powerbox', 0) ~= 0 then Steps[Id] = 'done'
-    else Steps[Id] = DataManager.Get(GetFleecaPrefix(Id) .. 'box-open', 0) == 1 and 'hack' or 'access' end
-end
+function RefreshBox(Id) Online[Id] = DataManager.Get(GetFleecaPrefix(Id) .. 'powerbox', 0) == 0 end
 
 local function CanRob()
     if GlobalState.FleecaTest then return true end -- /fleecatest mode: no cops / cooldown needed
@@ -173,7 +148,7 @@ local function Access(Id)
     local Obj = GetClosestObjectOfType(Box.x, Box.y, Box.z, 3.0, joaat('prop_elecbox_09'), false, false, false)
     if Obj ~= 0 then TaskTurnPedToFaceEntity(Ped, Obj, 800) Wait(800) end
 
-    local Finished = FW.Functions.CompactProgressbar(Cfg.CutTime, 'Cutting the lock..', false, true,
+    local Finished = FW.Functions.CompactProgressbar(Cfg.CutTime, 'Cutting the internet connection..', false, true,
         { disableMovement = true, disableCarMovement = true, disableMouse = false, disableCombat = true },
         { animDict = 'mini@repair', anim = 'fixing_a_ped', flags = 1 }, {}, {}, false)
     if not Finished then return end
@@ -182,7 +157,9 @@ local function Access(Id)
     if not FW.SendCallback('fw-heists:Server:FleecaAdv:Access', Id) then return Notify("It won't budge..", 'error') end
     TriggerServerEvent('fw-inventory:Server:DecayItem', Cfg.Items.Cutters, nil, 20.0)
     PlaySoundFromCoord(-1, 'Drill_Pin_Break', Box.x, Box.y, Box.z, 'DLC_HEIST_FLEECA_SOUNDSET', false, 0, false)
-    Notify('The box is open, the branch network is exposed. Hack it from a laptop nearby.', 'success')
+    Notify('The branch is offline. Pry open the staff door inside.', 'success')
+    TriggerServerEvent('fw-mdw:Server:SendAlert:FleecaBank', GetEntityCoords(Ped))
+    StartCoordsChecker(Config.Fleeca[Id].Center, 100.0, function() FW.TriggerServer('fw-heists:Server:Fleeca:LeftArea', Id) end)
 end
 
 -- Runs an interact action off the render loop, one at a time.
@@ -193,12 +170,11 @@ local function Run(Fn, ...)
         Busy = true
         Fn(table.unpack(Args))
         Busy = false
-        if Current then RefreshStep(Current) end
+        if Current then RefreshBox(Current) end
     end)
 end
 
--- Power box points (one per advanced bank): [E] ACCESS. Once it's cut open the branch WiFi can be hacked with Bugger
--- (the green heist laptop, cl_fleeca_laptop.lua).
+-- Power box points (one per advanced bank)
 CreateThread(function()
     for Id, Bank in pairs(Config.Fleeca) do
         if Bank.Advanced then
@@ -208,7 +184,7 @@ CreateThread(function()
             Interact:AddInteraction({
                 coords = Point, distance = 6.0, interactDst = 1.5, name = 'fleeca_adv_powerbox_' .. Id,
                 options = {
-                    { name = 'access', label = 'Access', canInteract = function() return not Busy and Steps[Id] == 'access' end,
+                    { name = 'access', label = 'Cut internet', canInteract = function() return not Busy and Online[Id] == true end,
                         action = function() Run(Access, Id) end },
                 },
             })
@@ -270,9 +246,6 @@ RegisterNetEvent('fw-heists:Client:FleecaAdv:State', function(Id, State)
     if Id == Current and Term.Open then SendT('state', State) end
 end)
 
--- ── 3. Keypads + notes ─────────────────────────────────────────────────────
-
-
 -- The bank's monitors (map props): base model and its _dui copy, only inside an advanced bank.
 CreateThread(function()
     local Models = { { model = Cfg.Models.Monitor, offset = vec3(0.0, 0.0, 0.25) } }
@@ -289,36 +262,4 @@ end)
 RegisterNetEvent('fw-heists:Client:FleecaTest:Print', function(Lines)
     for _, Line in ipairs(Lines) do print('[fleecatest] ' .. Line) end
     FW.Functions.Notify(Lines[1], 'primary', 6000)
-end)
-
--- Loot spots (Overvallen, cl_fleeca.lua Loot) + the vault trolley, via interact
-CreateThread(function()
-    for Id, Bank in pairs(Config.Fleeca) do
-        for k, Zone in ipairs(Bank.Advanced and Bank.Zones or {}) do
-            local Option = Zone.Options and Zone.Options[1]
-            local Safe = Option and Option.EventName == 'fw-heists:Client:Fleeca:Loot' and Option.EventParams.SafeId
-            if Safe then
-                Interact:AddInteraction({
-                    coords = Zone.Center + vec3(0.0, 0.0, 0.3), distance = 4.0, interactDst = 1.5, name = ('fleeca_adv_loot_%d_%d'):format(Id, Safe),
-                    options = { { label = 'Overvallen',
-                        -- 1-2: once the vault door is open, 3-5: behind the security door (DoorIds[3])
-                        canInteract = function()
-                            local V = FleecaVault[Id]
-                            return Current == Id and not Busy and V and V.Vault == 2 and (Safe <= 2 or V.Gate == 2) and V.Loot[Safe] == 0
-                        end,
-                        action = function() Run(function() TriggerEvent('fw-heists:Client:Fleeca:Loot', { SafeId = Safe }) end) end } },
-                })
-            end
-        end
-    end
-
-    Interact:AddModelInteraction({
-        modelData = { { model = TROLLEY, offset = vec3(0.0, 0.0, 1.0) } }, distance = 4.0, interactDst = 1.5,
-        options = { { name = 'fleeca_trolley', label = 'Grab cash',
-            canInteract = function(Entity)
-                local V = Current and FleecaVault[Current]
-                return V and V.Trolley == 0 and not Busy and Entity == TrolleyAt(Current)
-            end,
-            action = function(Entity) Run(function() TriggerEvent('fw-heists:Client:Trolley:Grab', {}, Entity) end) end } },
-    })
 end)

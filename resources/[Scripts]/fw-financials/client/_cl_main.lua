@@ -13,7 +13,7 @@ AddEventHandler('FW:Client:OnPlayerUnload', function()
 end)
 
 -- Code
-NearBank = false
+local AtBank = false -- menu opened at a bank counter
 
 -- Events
 RegisterNetEvent('fw-financials:Client:Give:Cash:Animation')
@@ -28,6 +28,7 @@ end)
 
 RegisterNetEvent("fw-financials:Client:OpenFinancial")
 AddEventHandler("fw-financials:Client:OpenFinancial", function(IsBank, Entity)
+    AtBank = IsBank
     local AnimDict, Anim, Text = 'amb@prop_human_atm@male@idle_a', 'idle_b', 'Kaart plaatsen..'
     if IsBank then
         AnimDict, Anim, Text = 'mp_common', 'givetake1_a', 'Bankdocumentatie tonen..'
@@ -83,7 +84,7 @@ RegisterNUICallback("Financials/Close", function(Data, Cb)
     exports['fw-ui']:SendUIMessage("Financials", "SetVisibility", { Visible = false })
 
     local AnimDict, Anim, Text = 'amb@prop_human_atm@male@exit', 'exit', 'Kaart ophalen..'
-    if NearBank then
+    if AtBank then
         AnimDict, Anim, Text = 'mp_common', 'givetake1_a', 'Documentatie verzamelen..'
     end
 

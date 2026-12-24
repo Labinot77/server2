@@ -107,8 +107,8 @@ Config.Models = {
         Aliases = { 'ch_prop_casino_keypad_02_dui_01', 'ch_prop_casino_keypad_02_dui_02' },
     },
     ['v_corp_bk_secpanel'] = {
-        Corners = Rect(0.0, 0.0, 0.05, 0.10, 0.075), Resolution = { 512, 384 }, Idle = true,
-        Camera = { Offset = vector3(0.0, -0.45, 0.05), LookAt = vector3(0.0, 0.0, 0.05), Fov = 35.0, Transition = 500 },
+        Corners = Rect(0.0, -0.0166, 0.1135, 0.2588, 0.2231), Resolution = { 512, 442 }, Idle = true, -- measured from the model
+        Camera = { Fov = 35.0, Transition = 500 }, -- straight in front of the corners
         Aliases = { 'v_corp_bk_secpanel_dui_01', 'v_corp_bk_secpanel_dui_02' },
     },
 

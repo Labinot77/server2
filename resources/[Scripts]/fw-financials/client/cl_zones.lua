@@ -1,28 +1,19 @@
-RegisterNetEvent("fw-ui:Ready")
-AddEventHandler("fw-ui:Ready", function()
-    exports['PolyZone']:CreateBox(Config.Zones, {
-        name = "banking_zone",
-        IsMultiple = true,
-    }, function(IsInside, Zone, Points)
-        NearBank = IsInside
-        if not NearBank then return end
-
-        Citizen.CreateThread(function()
-            exports['fw-ui']:ShowInteraction("[E] Bank")
-
-            while NearBank do
-                if IsControlJustPressed(0, 38) then
-                    exports['fw-ui']:HideInteraction()
+for i = 1, #Config.BankPoints do
+    exports.interact:AddInteraction({
+        name = 'bank_' .. i,
+        coords = Config.BankPoints[i],
+        distance = 4.0,
+        interactDst = 2.0,
+        options = {
+            {
+                label = 'Bank',
+                action = function()
                     TriggerEvent('fw-financials:Client:OpenFinancial', true)
-                end
-
-                Citizen.Wait(4)
-            end
-            
-            exports['fw-ui']:HideInteraction()
-        end)
-    end)
-end)
+                end,
+            },
+        },
+    })
+end
 
   exports.interact:AddModelInteraction({
         modelData = {

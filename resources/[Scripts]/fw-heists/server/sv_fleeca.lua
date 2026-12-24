@@ -5,10 +5,6 @@ function ResetFleeca(FleecaId)
     DataManager.Set(GetFleecaPrefix(FleecaId) .. "vault-gate", 0)
     DataManager.Set(GetFleecaPrefix(FleecaId) .. "door-lockpicked", 0)
 
-    for i = 1, 5, 1 do
-        DataManager.Set(GetFleecaPrefix(FleecaId) .. "loot-" .. i, 0)
-    end
-
     for k, v in pairs(Config.Fleeca[FleecaId].DoorIds) do
         TriggerEvent('fw-doors:Server:SetLockStateById', v, 1)
     end
@@ -17,50 +13,45 @@ function ResetFleeca(FleecaId)
     print("[HEISTS]: Fleeca " .. tostring(FleecaId) .. " Reset")
 end
 
--- Starts the robbery: cooldown + everything back to normal after 90 minutes. Also used by sv_fleeca_advanced.lua.
+-- Every bank resets every Config.FleecaReset minutes. One that's being robbed waits until nobody is around it.
+local function BeingRobbed(FleecaId)
+    if DataManager.Get(GetFleecaPrefix(FleecaId) .. "powerbox", 0) == 0 then return false end
+    for _, Player in ipairs(GetPlayers()) do
+        if #(GetEntityCoords(GetPlayerPed(Player)) - Config.Fleeca[FleecaId].Center) < 60.0 then return true end
+    end
+    return false
+end
+
+CreateThread(function()
+    local Interval, Due = Config.FleecaReset * 60, {}
+    for FleecaId in ipairs(Config.Fleeca) do Due[FleecaId] = os.time() + Interval end
+    while true do
+        Wait(60000)
+        for FleecaId, Bank in ipairs(Config.Fleeca) do
+            if os.time() >= Due[FleecaId] and not BeingRobbed(FleecaId) then
+                Due[FleecaId] = os.time() + Interval
+                ResetFleeca(FleecaId)
+                if Bank.Robber then
+                    IncreaseProgression(Bank.Robber, 5)
+                    Bank.Robber = nil
+                end
+            end
+        end
+    end
+end)
+
+-- Starts the robbery. Also used by sv_fleeca_advanced.lua.
 function StartFleecaRobbery(Source, FleecaId)
     if Config.Fleeca[FleecaId] == nil then return end
 
-    local CidToAdd = nil
     local Player = FW.Functions.GetPlayer(Source)
-    if Player then
-        CidToAdd = Player.PlayerData.citizenid
-    end
-
-    Config.Fleeca[FleecaId].Robber = CidToAdd
-    
+    Config.Fleeca[FleecaId].Robber = Player and Player.PlayerData.citizenid
     StartGlobalCooldown()
-    Citizen.SetTimeout((60 * 1000) * 90, function()
-        ResetFleeca(FleecaId)
-        if CidToAdd then
-            IncreaseProgression(CidToAdd, 5)
-            Config.Fleeca[FleecaId].Robber = nil
-        end
-    end)
 end
 
 FW.RegisterServer("fw-heists:Server:Fleeca:Reset", function(Source, FleecaId)
     if Config.Fleeca[FleecaId] and Config.Fleeca[FleecaId].Advanced then return end -- started by the network hack
     StartFleecaRobbery(Source, FleecaId)
-end)
-
-FW.RegisterServer("fw-heists:Server:Fleeca:GetLoot", function(Source, FleecaId, LootId)
-    local Player = FW.Functions.GetPlayer(Source)
-    if Player == nil then return end
-
-    local Item = Player.Functions.GetItemByName('heist-drill-basic')
-    if Item == nil then return end
-
-    if DataManager.Get(GetFleecaPrefix(FleecaId) .. "loot-" .. LootId, 0) ~= 2 then
-        return
-    end
-
-    if math.random() < 0.3 then
-        Player.Functions.AddItem("heist-loot-usb", 1, nil, nil, true)
-    end
-
-    local UntrackedChance = math.random(1, 100)
-    Player.Functions.AddItem("heist-loot", 1, nil, { Serial = FW.Shared.RandomInt(3) .. "-" .. FW.Shared.RandomStr(3) .. "-" .. FW.Shared.RandomInt(6) .. "-" .. FW.Shared.RandomStr(2) .. FW.Shared.RandomInt(1), Encryption = Config.LootHacks[math.random(1, #Config.LootHacks)] }, true, (UntrackedChance >= 45 and UntrackedChance <= 50) and "" or "tracked")
 end)
 
 -- FW.RegisterServer("fw-heists:Server:Fleeca:ForceReset", function(Source, FleecaId)
@@ -89,8 +80,5 @@ end)
 
 FW.RegisterServer("fw-heists:Server:Fleeca:LeftArea", function(Source, FleecaId)
     if Config.Fleeca[FleecaId] == nil then return end
-
-    for i = 1, 5, 1 do
-        DataManager.Set(GetFleecaPrefix(FleecaId) .. "loot-" .. i, 2)
-    end
+    LockDepositBoxes(FleecaId)
 end)

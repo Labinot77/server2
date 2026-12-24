@@ -31,10 +31,43 @@ function SpawnTrolley(Id, Type, Coords)
     }
 end
 
--- A trolley another client spawned (networked): make it grabbable here too (cl_fleeca_advanced.lua).
-function RegisterTrolley(Id, Type, Object)
-    if Trollies[Id] and Trollies[Id].Object == Object then return end
-    Trollies[Id] = { Type = Type, Object = Object }
+-- Runs while a synced grab scene plays: Space grabs faster (the rate goes to everyone through the server, so the scene
+-- stays the same speed for all), X stops early. Returns the part that was grabbed (0-1). Also used by cl_fleeca_table.lua,
+-- where the loot plays in a scene of its own (LootScene).
+function GrabLoop(NetScene, BaseRate, Duration, LootScene)
+    local Start, Rate, Sent, LastPress, Grabbed = GetGameTimer(), 1.0, 1.0, 0, 1.0
+    exports['fw-ui']:ShowKeyHints({ { 'SPACE', 'Grab faster' }, { 'X', 'Stop grabbing' } })
+    while GetGameTimer() < Start + 60000 do
+        Citizen.Wait(0)
+        DisableControlAction(0, 22, true)
+        DisableControlAction(0, 73, true)
+        if IsDisabledControlJustPressed(0, 22) and GetGameTimer() - LastPress >= Speed.Cooldown then
+            LastPress = GetGameTimer()
+            Rate = math.min(Rate + Speed.Step, Speed.Max)
+        end
+        Rate = math.max(1.0, Rate - Speed.Decay)
+
+        local Scene = NetworkGetLocalSceneFromNetworkId(NetScene)
+        if IsDisabledControlJustPressed(0, 73) or IsEntityDead(PlayerPedId()) then
+            Grabbed = Scene ~= -1 and GetSynchronizedScenePhase(Scene) or math.min(1.0, (GetGameTimer() - Start) / Duration)
+            break
+        end
+        if Scene ~= -1 then
+            SetSynchronizedSceneRate(Scene, BaseRate * Rate)
+            local Loot = LootScene and NetworkGetLocalSceneFromNetworkId(LootScene) or -1
+            if Loot ~= -1 then SetSynchronizedSceneRate(Loot, BaseRate * Rate) end
+            if math.abs(Rate - Sent) >= 0.15 or (Rate == 1.0 and Sent ~= 1.0) then
+                Sent = Rate
+                TriggerServerEvent('fw-heists:Server:Trolley:Rate', NetScene, BaseRate * Rate)
+                if LootScene then TriggerServerEvent('fw-heists:Server:Trolley:Rate', LootScene, BaseRate * Rate) end
+            end
+            if GetSynchronizedScenePhase(Scene) >= 0.99 then break end
+        elseif GetGameTimer() - Start > Duration then
+            break -- scene not running locally: fixed duration
+        end
+    end
+    exports['fw-ui']:HideKeyHints()
+    return Grabbed
 end
 
 function DeleteTrolley(Id)
@@ -138,36 +171,7 @@ AddEventHandler("fw-heists:Client:Trolley:Grab", function(Data, Entity)
     NetworkAddEntityToSynchronisedScene(Entity, GrabAnimationTwo, "anim@heists@ornate_bank@grab_cash", "cart_cash_dissapear", 4.0, -8.0, 1)
     NetworkStartSynchronisedScene(GrabAnimationTwo)
 
-    -- Space grabs faster. The rate goes to everyone (server relay), so the synced scene stays the same speed for all.
-    -- X stops early: you keep what you grabbed so far (Grabbed = scene phase).
-    local BASE, Rate, Sent, Deadline, LastPress, Grabbed = 1.3, 1.0, 1.0, GetGameTimer() + 60000, 0, 1.0
-    SendNUIMessage({ action = 'hints', hints = { { key = 'space', label = 'Grab faster' }, { key = 'X', label = 'Stop grabbing' } } })
-    while GetGameTimer() < Deadline do
-        Citizen.Wait(0)
-        DisableControlAction(0, 22, true)
-        if IsDisabledControlJustPressed(0, 22) and GetGameTimer() - LastPress >= Speed.Cooldown then
-            LastPress = GetGameTimer()
-            Rate = math.min(Rate + Speed.Step, Speed.Max)
-        end
-        Rate = math.max(1.0, Rate - Speed.Decay)
-
-        local Scene = NetworkGetLocalSceneFromNetworkId(GrabAnimationTwo)
-        if IsDisabledControlJustPressed(0, 73) then
-            Grabbed = Scene ~= -1 and GetSynchronizedScenePhase(Scene) or math.min(1.0, (GetGameTimer() - StartedGrabbing) / 37000)
-            break
-        end
-        if Scene ~= -1 then
-            SetSynchronizedSceneRate(Scene, BASE * Rate)
-            if math.abs(Rate - Sent) >= 0.15 or (Rate == 1.0 and Sent ~= 1.0) then
-                Sent = Rate
-                TriggerServerEvent('fw-heists:Server:Trolley:Rate', GrabAnimationTwo, BASE * Rate)
-            end
-            if GetSynchronizedScenePhase(Scene) >= 0.99 then break end
-        elseif GetGameTimer() - StartedGrabbing > 37000 then
-            break -- scene not running locally: old fixed duration
-        end
-    end
-    SendNUIMessage({ action = 'hints' })
+    local Grabbed = GrabLoop(GrabAnimationTwo, 1.3, 35500)
 
     local GrabAnimationThree = NetworkCreateSynchronisedScene(GetEntityCoords(Entity), GetEntityRotation(Entity), 2, false, false, 1065353216, 0, 1.3)
     NetworkAddPedToSynchronisedScene(PlayerPedId(), GrabAnimationThree, "anim@heists@ornate_bank@grab_cash", "exit", 1.5, -4.0, 1, 16, 1148846080, 0)

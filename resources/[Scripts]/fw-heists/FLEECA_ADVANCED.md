@@ -4,59 +4,50 @@ Banks with an `Advanced` block in `config/sh_fleeca.lua` (Legion Square for now)
 
 All prompts use the `interact` resource (no eye).
 
-1. **Power box** (interact point on the prop_elecbox_09): `[E] Access` needs `heavy-cutters`. This exposes the branch WiFi.
-   **Bugger** (`client/cl_fleeca_laptop.lua`, `html/fleeca/bugger.html`): use the `heist-laptop` with custom type `green`
-   anywhere: a ghost `custom_laptop_01` follows your aim (scroll = rotate, E = place, Backspace / right click = cancel);
-   placing it uses up the item. "Use laptop" opens the desktop with the Bugger app: scan -> fake networks
-   (`FakeWifis`, WPA3, always fail) + every advanced branch within `WifiRange` (`Advanced.Wifi`, e.g. `Fleeca_LegionSquare`).
-   Firewalled until the box is cut open. Hack it -> GridBreaker minigame (rotate tiles, 3 rounds) -> backdoor installed:
-   `powerbox` 1, police alert, 90 min reset timer, and the **staff door keypad code** (random 4 digits per robbery) is shown.
-   "Take laptop" (owner, or anyone once the owner left) deletes it, it is not returned.
-2. **Lobby terminal** (after the staff door keypad, `door-lockpicked`): one of the bank's own monitors, the one closest to `Advanced.Terminal`, gets "Use terminal"
-   (interact). It is swapped to the `_dui` copy (like the ATMs) and shows the Fleeca Branch Terminal app (`html/fleeca/terminal.html`).
-   The password is typed on the screen itself (fw-dui typing). Password = the sticky note serviced most recently (5 notes, "Backdoor code, last serviced <age> ago") (`hei_prop_hei_post_note_01`, scaled up `NoteScale`, "Read note" -> notification).
-   The others are decoys; "Password hint" (click security check) reveals the first letter + length. 3 wrong = 60s lockout + alert.
-   Login only works after the network hack.
-3. **Door access** (needs 2 players): the terminal player generates a code for a door: a 6-digit number to memorise
-   (`CodeMemorise` s), then instructions (backwards, +1 / -1 every digit, swap first and last; `Rules` per door).
-   The other player types the result on that door's security panel (`v_corp_bk_secpanel_dui_01`) before
-   `CodeLifetime` runs out. The panel's prompt only shows while a code is live for its door, and is gone once it's open.
-   The 2nd door has its own panel copy (`PanelModel`, `v_corp_bk_secpanel_dui_02` / `secpanel_screen_dui_02`) so both
-   panels can show a page at once.
-   - **Vault door** (`FLEECA_LEGIONSQUARE_VAULT_DOOR`, `Vault = true`): swings the vault open (`vault` = 2) and the
-     player who entered the code spawns the cash trolley (`Advanced.Trolley`).
+1. **Power box** (interact on the prop_elecbox_09): "Cut internet", needs `heavy-cutters`. The branch goes offline: `powerbox` 1,
+   police alert.
+2. **Staff door** (every Fleeca, `Config.FleecaDoor`, `cl_fleeca_door.lua` / `sv_fleeca_door.lua`): "Pry open" with a `weapon_crowbar`
+   in hand, only while the branch is offline. Unlocks `DoorIds[1]` (fw-doors) and sets `door-lockpicked`; the door then swings like
+   any other door. The map's own door is pinned in place, so fw-doors hides it and creates a real one (`MapProp`, `client/cl_props.lua`). The other banks can still lockpick it too.
+3. **Lobby terminal** (after the staff door): the bank monitor closest to `Advanced.Terminal` gets "Use terminal" and shows the
+   Fleeca Branch Terminal app (`html/fleeca/terminal.html`). The password is typed on the screen (fw-dui). Password = the sticky
+   note serviced most recently ("Backdoor code, serviced <age> ago"), the others are decoys; "Password hint" reveals the first
+   letter + length. 3 wrong = 60s lockout + alert.
+   **Codes**: generate a code for a door: a 6-digit number to memorise (`CodeMemorise` s), then instructions (backwards, +1 / -1
+   every digit, swap first and last; `Rules` per door). Type the result on that door's keypad (the interior's own
+   `v_corp_bk_secpanel` with a DUI display, `cl_fleeca_keypad.lua`) before `CodeLifetime` runs out: digits, Backspace, Enter.
+   - **Vault door** (`Vault = true`): the keypad counts down `Delay` seconds (5 min), then the vault swings open (`vault` = 2).
+     The same keypad then counts down `Close` seconds (15 min): the vault closes, locks and needs a new code.
    - **Security door** (`FLEECA_LEGIONSQUARE_VAULT_GATE`, after the vault door): sets `vault-gate` = 2.
-4. **Loot** (interact "Overvallen", needs `heist-drill-basic`): spots 1-2 once the vault is open, 3-5 behind the
-   security door. **Trolley** (interact "Grab cash"): synced grab scene, Space grabs faster (the speed is sent to
-   everyone). Payout: `Config.FleecaAdvanced.Trolley`.
+4. **Deposit boxes** (interact "Drill box", needs `heist-drill-basic`; every Fleeca, `config/sh_depobox.lua`): 2 in the front
+   vault room, 6 behind the security door. The robber puts a bag down, takes the drill out and puts it on the lock
+   (`Config.DepositBoxes.Drill`), then `exports['fw-minigames']:StartDrillMinigame()`: Space drills, Q / E refill lubricant /
+   coolant, Esc stops; running dry and drilling through pins wears the bit out. Its sounds are
+   fw-minigames' own (`html/sounds/drill*.ogg`), also heard by players nearby. Then the robber opens the door
+   and picks up the bag. The box stays inside until someone uses "Take deposit box", which pays the loot. The vault uses the same minigame (`DrillMinigame()`).
+   The Paleto bank (default interior) has 8 of these boxes too: `Layouts.paleto` in the same config, needs `heist-drill-adv`, only while
+   `Config.Paleto.State` is 4. Test it with `/paletotest start` (then `boxes`, `reset`).
+5. **Table** (`Config.FleecaAdvanced.Table`, `cl_fleeca_table.lua` / `sv_fleeca_table.lua`, after the security door): two stacks of
+   cash and one of gold, "Grab cash" / "Grab gold". Space grabs faster, X stops early (you keep that part).
+   The robber first walks to the stack, around the table (`GoToSyncedScene`, also used for the deposit boxes).
 
-Staff door keypad prop (`Config.FleecaKeypad`, every Fleeca): type the code on the keyboard. Advanced banks: the Bugger
-backdoor code (wrong until the hack is done); other banks: `Config.FleecaKeypad.Code` (`1111`).
-Opens `DoorIds[1]` (service door) and replaces the staff door lockpick for the vault laptop (`door-lockpicked`).
+Every bank resets every `Config.FleecaReset` minutes (2 hours, `sv_fleeca.lua`): doors locked, loot back, new password + notes. A bank
+that's being robbed waits until nobody is around it. All checks (items, distance, password, codes, doors) are server side.
 
-New password + notes every server start and every bank reset. All checks (items, distance, password, codes, doors) are server side.
+## Adjust
+- `Advanced.Terminal` (`/duiprop prop_monitor_01a` at the prop). Keypad + door positions come from the vanilla `v_genbank` interior.
+- Keypad display corners: `/duieditor` (fw-dui). Items, timings, difficulty: `config/sh_fleeca_advanced.lua`.
 
-## Adjust in-game
-- `Advanced.Terminal`, `Advanced.Notes`, `Advanced.Doors[x].Panel` (sh_fleeca.lua). Terminal + panel coords are estimates:
-  stand at the prop and run `/duiprop prop_monitor_01a` / `/duiprop v_corp_bk_secpanel_dui_01`, paste the vector3.
-- `Doors[x].DoorId` = index in the bank's `DoorIds`.
-- fw-dui `prop_monitor_01a`: stream the copy `prop_monitor_01a_dui` with screen texture `prop_moniter_dekstop_01_dui`
-  (fw-dui README "Variant"). Until it's streamed, every prop_monitor_01a in view shows the page.
-  Black / no page? `/duidebug`. Tweak `Camera` there too.
-- Items, timings, difficulty: `config/sh_fleeca_advanced.lua`.
-
-Preview pages in a browser: `html/fleeca/terminal.html?mock`, `html/fleeca/gridbreaker.html?mock`, `html/fleeca/bugger.html?mock`.
-
-fw-dui hides the HUD + minimap while you're on a screen (forced off every frame, so pdwatch's radar too). HUDs drawn in
-NUI: hook `Config.OnFocus` (fw-dui config) or listen to `fw-dui:Client:Focus`.
+Preview pages in a browser: `html/fleeca/terminal.html?mock`, `html/fleeca/keypad.html?mock` (`?timer`, `?closing`), fw-minigames `html/index.html?drill`.
 
 ## Testing: `/fleecatest <action>` (admin)
-Works on the advanced bank you're in. Output in a notification + F8.
+Works on the advanced bank you're in (Legion Square). Output in a notification + F8.
 
-1. `/fleecatest on` (no cops / cooldown needed), `/fleecatest items` (cutters + laptop), `/fleecatest reset` for a clean bank
-2. `/fleecatest tp box` -> [E] Access -> use the green laptop, Bugger -> scan -> hack `Fleeca_LegionSquare` (skip: `box`, `hack`, prints the keypad code)
-3. `/fleecatest tp terminal` -> Use terminal, `/fleecatest password` shows the password + which note
-4. Generate a code on the terminal, `/fleecatest code` shows the answer, `/fleecatest tp panel1` -> type it (skip: `door 1`)
-5. Same for the security door: `tp panel2`, `door 2`. Loot + trolley: `tp vault`, `tp trolley`
-6. Staff door keypad: `tp staff`, the Bugger code (`/fleecatest code` shows it; skip: `staff`). Vault: `tp vault`, `vault`
-7. `/fleecatest status` any time, `/fleecatest reset` to start over, `/fleecatest off` when done
+1. `/fleecatest start`: test mode (no cops / cooldown), clean bank, cutters + crowbar + drill, teleport to the power box
+2. Cut the internet (skip: `cut`)
+3. `/fleecatest tp staff`, crowbar in hand, pry the door (skip: `staff`)
+4. `/fleecatest tp terminal`, Use terminal; `/fleecatest password` shows the password
+5. Generate the vault code; `/fleecatest code` shows the answer, `/fleecatest tp panel1`, type it (skip: `door 1`, also skips the countdown)
+6. Same for the security door: `tp panel2` (skip: `door 2`)
+7. Boxes + table: `tp vault`, `boxes` (opens all), `tp table`
+8. `/fleecatest status` any time, `reset` to start over, `off` when done. `panels` checks that the keypads are found

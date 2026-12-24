@@ -1,4 +1,5 @@
 FW = exports['fw-core']:GetCoreObject()
+SetConvarReplicated('game_enableDynamicDoorCreation', 'true') -- lets client/cl_props.lua create doors that swing
 -- Code
 
 Citizen.CreateThread(function()

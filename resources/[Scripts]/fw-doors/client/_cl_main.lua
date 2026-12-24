@@ -179,8 +179,14 @@ end)
 
 -- // Functions \\ --
 
+-- With a crowbar in hand no door shows lock/unlock, only what the crowbar can do. Also cl_interact.lua.
+local Crowbar = GetHashKey('weapon_crowbar')
+function HoldingCrowbar()
+    return GetSelectedPedWeapon(PlayerPedId()) == Crowbar
+end
+
 local function HandledByInteract(DoorId)
-    return DoorInteract and DoorInteract.Points[DoorId] ~= nil
+    return HoldingCrowbar() or DoorInteract and DoorInteract.Points[DoorId] ~= nil
 end
 
 function ListenForKeypress(DoorId)

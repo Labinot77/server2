@@ -51,7 +51,7 @@ CreateThread(function()
                         RequestModel(Hash)
                         local Deadline = GetGameTimer() + 3000
                         while not HasModelLoaded(Hash) and GetGameTimer() < Deadline do Wait(10) end
-                        Obj = CreateObject(Hash, P.x, P.y, P.z, false, false, false)
+                        Obj = CreateObjectNoOffset(Hash, P.x, P.y, P.z, false, false, false) -- exactly on the map prop
                         SetEntityHeading(Obj, P.w or 0.0)
                         FreezeEntityPosition(Obj, true)
                         SetEntityCollision(Obj, false, false)

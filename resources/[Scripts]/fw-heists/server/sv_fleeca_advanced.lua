@@ -1,6 +1,6 @@
--- Advanced Fleeca (see config/sh_fleeca_advanced.lua). The server owns every step: box, hack, password, codes, doors.
+-- Advanced Fleeca (see config/sh_fleeca_advanced.lua). The server owns every step: box, password, codes, doors.
 local Cfg = Config.FleecaAdvanced
-local Banks = {}    -- [FleecaId] = { Password, Hint, Notes (codes per note, sv_stickynotes.lua), Fails, LockedUntil, Hacker, Code, Doors = { [i] = true } }
+local Banks = {}    -- [FleecaId] = { Password, Hint, Notes (codes per note, sv_stickynotes.lua), Fails, LockedUntil, Code, Opens / Closes (os.time the vault opens / closes again), Doors = { [i] = true } }
 local Sessions = {} -- [Source] = FleecaId (logged in on a terminal)
 
 local function Key(Id, Name) return GetFleecaPrefix(Id) .. Name end
@@ -62,8 +62,6 @@ end)
 
 AddEventHandler('fw-heists:Server:Fleeca:OnReset', function(Id)
     if not Config.Fleeca[Id].Advanced then return end
-    DataManager.Set(Key(Id, 'box-open'), 0)
-    DataManager.Set('trolley-fleeca-' .. Id, 0)
     for _, D in ipairs(Config.Fleeca[Id].Advanced.Doors) do -- doors that aren't in DoorIds (those are relocked by sv_fleeca.lua)
         TriggerEvent('fw-doors:Server:SetLockStateById', D.Door, 1)
     end
@@ -75,9 +73,6 @@ end)
 
 AddEventHandler('playerDropped', function()
     Sessions[source] = nil
-    for _, Bank in pairs(Banks) do
-        if Bank.Hacker == source then Bank.Hacker = nil end
-    end
 end)
 
 
@@ -94,79 +89,10 @@ local function CanStart(Source, Id)
 end
 
 FW.Functions.CreateCallback('fw-heists:Server:FleecaAdv:Access', function(Source, Cb, Id)
-    if not CanStart(Source, Id) or DataManager.Get(Key(Id, 'box-open'), 0) ~= 0 or not HasItem(Source, Cfg.Items.Cutters) then return Cb(false) end
-    DataManager.Set(Key(Id, 'box-open'), 1)
+    if not CanStart(Source, Id) or not HasItem(Source, Cfg.Items.Cutters) then return Cb(false) end
+    DataManager.Set(Key(Id, 'powerbox'), 1) -- internet down: staff door / terminal / vault / loot check this
+    StartFleecaRobbery(Source, Id)
     Cb(true)
-end)
-
--- ── Bugger laptop (cl_fleeca_laptop.lua): placed green heist laptop, hacks the branch WiFi ──
-
--- The placed laptop (networked) of this player within 3m, or nil.
-local function LaptopOf(Source, NetId)
-    local Obj = type(NetId) == 'number' and NetworkGetEntityFromNetworkId(NetId)
-    if not Obj or Obj == 0 or not DoesEntityExist(Obj) or GetEntityModel(Obj) ~= joaat(Cfg.Models.Laptop) then return nil end
-    return #(GetEntityCoords(GetPlayerPed(Source)) - GetEntityCoords(Obj)) <= 3.0 and GetEntityCoords(Obj) or nil
-end
-
-local function WifiState(Id)
-    if DataManager.Get(Key(Id, 'powerbox'), 0) ~= 0 then return 'compromised' end
-    return DataManager.Get(Key(Id, 'box-open'), 0) == 1 and 'vulnerable' or 'locked' -- locked: cut the power box first
-end
-
--- The bank networks this laptop picks up: { Id, Ssid, Signal 1-4, State }
-FW.Functions.CreateCallback('fw-heists:Server:FleecaAdv:Wifis', function(Source, Cb, NetId)
-    local C, List = LaptopOf(Source, NetId), {}
-    for Id, Bank in pairs(C and Config.Fleeca or {}) do
-        local Dist = Bank.Advanced and Banks[Id] and #(C - Bank.Center)
-        if Dist and Dist <= Cfg.WifiRange then
-            List[#List + 1] = { Id = Id, Ssid = Bank.Advanced.Wifi, Signal = math.max(1, 4 - math.floor(Dist / (Cfg.WifiRange / 4))), State = WifiState(Id) }
-        end
-    end
-    Cb(List)
-end)
-
--- true | 'busy' | 'locked' | 'compromised' | 'blocked' | false
-FW.Functions.CreateCallback('fw-heists:Server:FleecaAdv:StartHack', function(Source, Cb, Id, NetId)
-    local C = LaptopOf(Source, NetId)
-    if not Valid(Id) or not C or #(C - Config.Fleeca[Id].Center) > Cfg.WifiRange then return Cb(false) end
-    if not Allowed() then return Cb('blocked') end
-    local State = WifiState(Id)
-    if State ~= 'vulnerable' then return Cb(State) end
-    if Banks[Id].Hacker and Banks[Id].Hacker ~= Source then return Cb('busy') end
-    Banks[Id].Hacker, Banks[Id].HackStart, Banks[Id].HackLaptop = Source, os.time(), NetId
-    Cb(true)
-end)
-
--- Network down: robbery started, backdoor code for the staff door keypad. Also used by /fleecatest hack.
-function FleecaAdvHacked(Source, Id, StartTimer)
-    DataManager.Set(Key(Id, 'box-open'), 1)
-    DataManager.Set(Key(Id, 'powerbox'), 1) -- terminal / vault / loot (cl_fleeca.lua) check this
-    Banks[Id].Backdoor = tostring(math.random(1000, 9999))
-    if StartTimer then StartFleecaRobbery(Source, Id) end
-    return Banks[Id].Backdoor
-end
-
-FW.Functions.CreateCallback('fw-heists:Server:FleecaAdv:FinishHack', function(Source, Cb, Id, Success)
-    local Bank = Valid(Id)
-    if not Bank or Bank.Hacker ~= Source then return Cb(false) end
-    Bank.Hacker = nil
-    if not Success or os.time() - Bank.HackStart < 5 or not LaptopOf(Source, Bank.HackLaptop) or WifiState(Id) ~= 'vulnerable' then return Cb(false) end
-    Cb({ Code = FleecaAdvHacked(Source, Id, true) })
-end)
-
--- Placing the laptop uses up the green heist laptop (taking it back doesn't return it).
-FW.Functions.CreateCallback('fw-heists:Server:FleecaAdv:PlaceLaptop', function(Source, Cb)
-    local Player = FW.Functions.GetPlayer(Source)
-    Cb(Player ~= nil and Player.Functions.RemoveItem(Cfg.Items.Laptop, 1, false, true, Cfg.Items.LaptopType) == true)
-end)
-
--- Packing it up deletes it: its owner, or anyone once the owner is gone. A hack running on it fails.
-RegisterNetEvent('fw-heists:Server:FleecaAdv:TakeLaptop', function(NetId)
-    local Source = source
-    local Owner = LaptopOf(Source, NetId) and Entity(NetworkGetEntityFromNetworkId(NetId)).state.fleecaLaptop
-    if not Owner or (Owner ~= Source and GetPlayerPing(Owner) > 0) then return end
-    for _, Bank in pairs(Banks) do if Bank.HackLaptop == NetId then Bank.Hacker = nil end end
-    DeleteEntity(NetworkGetEntityFromNetworkId(NetId))
 end)
 
 -- ── Terminal ───────────────────────────────────────────────────────────────
@@ -175,7 +101,7 @@ FW.Functions.CreateCallback('fw-heists:Server:FleecaAdv:Login', function(Source,
     local Bank = Valid(Id)
     if not Bank or not Near(Source, Config.Fleeca[Id].Center, 25.0) then return Cb({ Error = 'Workstation unavailable.' }) end
     if DataManager.Get(Key(Id, 'powerbox'), 0) == 0 then return Cb({ Error = 'Locked by branch security. Remote sign-in disabled.' }) end
-    if DataManager.Get(Key(Id, 'door-lockpicked'), 0) ~= 1 then return Cb({ Error = 'Workstation locked.' }) end -- staff door keypad first
+    if DataManager.Get(Key(Id, 'door-lockpicked'), 0) ~= 1 then return Cb({ Error = 'Workstation locked.' }) end -- staff door first
     if os.time() < Bank.LockedUntil then return Cb({ Error = ('Too many attempts. Try again in %ds.'):format(Bank.LockedUntil - os.time()) }) end
 
     if type(Password) ~= 'string' or Password:lower() ~= Bank.Password:lower() then
@@ -224,7 +150,7 @@ end
 FW.Functions.CreateCallback('fw-heists:Server:FleecaAdv:GenerateCode', function(Source, Cb, Id, Door)
     local Bank = Valid(Id)
     local Doors = Bank and Config.Fleeca[Id].Advanced.Doors
-    if not Bank or Sessions[Source] ~= Id or not Doors[Door] or Bank.Doors[Door] then return Cb(false) end
+    if not Bank or Sessions[Source] ~= Id or not Doors[Door] or Bank.Doors[Door] or Bank.Opens then return Cb(false) end
     if Door > 1 and not Bank.Doors[Door - 1] then return Cb(false) end
 
     local Shown, Labels = tostring(math.random(100000, 999999)), {}
@@ -238,19 +164,44 @@ FW.Functions.CreateCallback('fw-heists:Server:FleecaAdv:GenerateCode', function(
     Cb({ Shown = Shown, Rules = Labels, Memorise = Cfg.CodeMemorise, Lifetime = Cfg.CodeLifetime })
 end)
 
--- ── Security panels next to the doors (cl_fleeca_keypad.lua) ───────────────
+-- ── Keypads next to the doors (cl_fleeca_keypad.lua) ───────────────────────
+
+-- The door closes and locks again: it needs a new code
+local function CloseDoor(Id, Door)
+    local Data = Config.Fleeca[Id].Advanced.Doors[Door]
+    Banks[Id].Doors[Door], Banks[Id].Closes = nil, nil
+    TriggerEvent('fw-doors:Server:SetLockStateById', Data.Door, 1)
+    if Data.Vault then DataManager.Set(Key(Id, 'vault'), 0) end
+    TriggerClientEvent('fw-heists:Client:FleecaAdv:VaultChanged', -1, Id)
+    PushState(Id)
+end
 
 -- Opens terminal door Door of bank Id. Also used by /fleecatest.
-function FleecaAdvOpenDoor(Id, Door, Opener)
+function FleecaAdvOpenDoor(Id, Door)
     local Data = Config.Fleeca[Id].Advanced.Doors[Door]
-    Banks[Id].Doors[Door] = true
+    Banks[Id].Doors[Door], Banks[Id].Opens = true, nil
     TriggerEvent('fw-doors:Server:SetLockStateById', Data.Door, 0)
     if Data.Door == Config.Fleeca[Id].DoorIds[3] then DataManager.Set(Key(Id, 'vault-gate'), 2) end -- loot 3-5 (cl_fleeca.lua)
-    if Data.Vault then
-        DataManager.Set(Key(Id, 'vault'), 2) -- swings the vault door + loot 1-2 (cl_fleeca.lua)
-        TriggerClientEvent('fw-heists:Client:FleecaAdv:VaultOpened', -1, Id, Opener) -- the opener spawns the trolley
+    if Data.Vault then DataManager.Set(Key(Id, 'vault'), 2) end -- swings the vault door (cl_fleeca.lua)
+    if Data.Close then
+        local Bank, Closes = Banks[Id], os.time() + Data.Close
+        Bank.Closes = Closes
+        SetTimeout(Data.Close * 1000, function()
+            if Banks[Id] == Bank and Bank.Closes == Closes then CloseDoor(Id, Door) end -- not reset or opened again meanwhile
+        end)
     end
+    TriggerClientEvent('fw-heists:Client:FleecaAdv:VaultChanged', -1, Id)
     PushState(Id)
+end
+
+-- Right code on a door with a time lock (Delay): it opens when the countdown on its keypad ends.
+local function StartTimeLock(Id, Door, Delay)
+    local Bank = Banks[Id]
+    Bank.Opens = os.time() + Delay
+    TriggerClientEvent('fw-heists:Client:FleecaAdv:VaultChanged', -1, Id)
+    SetTimeout(Delay * 1000, function()
+        if Banks[Id] == Bank and Bank.Opens then FleecaAdvOpenDoor(Id, Door) end -- not reset or opened meanwhile
+    end)
 end
 
 function FleecaAdvState(Id) return Banks[Id] end -- for /fleecatest
@@ -258,39 +209,24 @@ function FleecaAdvState(Id) return Banks[Id] end -- for /fleecatest
 -- Everything the vault prompts need, in one call (polled by cl_fleeca_advanced.lua while you're near the vault).
 FW.Functions.CreateCallback('fw-heists:Server:FleecaAdv:VaultState', function(Source, Cb, Id)
     if not Valid(Id) then return Cb(false) end
-    local Loot = {}
-    for i = 1, 5 do Loot[i] = DataManager.Get(Key(Id, 'loot-' .. i), 0) end
     Cb({
         Vault = DataManager.Get(Key(Id, 'vault'), 0), Gate = DataManager.Get(Key(Id, 'vault-gate'), 0),
-        Staff = DataManager.Get(Key(Id, 'door-lockpicked'), 0), Trolley = DataManager.Get('trolley-fleeca-' .. Id, 0),
-        Loot = Loot, Doors = DoorStates(Id),
-        Live = Banks[Id].Code and os.time() <= Banks[Id].Code.Expires and Banks[Id].Code.Door or false, -- door with a live code
+        Staff = DataManager.Get(Key(Id, 'door-lockpicked'), 0), Doors = DoorStates(Id),
+        Opens = Banks[Id].Opens and math.max(0, Banks[Id].Opens - os.time()), -- seconds left on the time lock
+        Closes = Banks[Id].Closes and math.max(0, Banks[Id].Closes - os.time()), -- seconds until the vault closes again
+        Offline = DataManager.Get(Key(Id, 'powerbox'), 0) ~= 0,
     })
 end)
 
 FW.Functions.CreateCallback('fw-heists:Server:FleecaAdv:Panel', function(Source, Cb, Id, Door, Code)
     local Bank = Valid(Id)
     local Data = Bank and Config.Fleeca[Id].Advanced.Doors[Door]
-    if not Data or not Near(Source, Data.Panel, 4.0) then return Cb(false) end
+    if not Data or Bank.Opens or not Near(Source, Data.Panel, 4.0) then return Cb(false) end
 
     local Live = Bank.Code
     if not Live or Live.Door ~= Door or os.time() > Live.Expires or tostring(Code) ~= Live.Code then return Cb(false) end
 
     Bank.Code = nil -- single use
-    FleecaAdvOpenDoor(Id, Door, Source)
-    Cb(true)
-end)
-
--- ── Staff door keypad prop (cl_fleeca_keypad.lua), every Fleeca ───────────
-
--- Advanced banks: the backdoor code from the Bugger hack. Other banks: Config.FleecaKeypad.Code.
-FW.Functions.CreateCallback('fw-heists:Server:Fleeca:Keypad', function(Source, Cb, Id, Code)
-    local Bank = Config.Fleeca[Id]
-    if not Bank or not Near(Source, Bank.StaffDoor, 3.0) then return Cb(false) end
-    local Right = Banks[Id] and Banks[Id].Backdoor or (not Bank.Advanced and Config.FleecaKeypad.Code)
-    if not Right or tostring(Code) ~= Right then return Cb(false) end
-
-    TriggerEvent('fw-doors:Server:SetLockStateById', Bank.DoorIds[Config.FleecaKeypad.DoorId], 0)
-    DataManager.Set(Key(Id, 'door-lockpicked'), 1) -- replaces the staff door lockpick: the vault laptop (cl_fleeca.lua) needs it
+    if Data.Delay then StartTimeLock(Id, Door, Data.Delay) else FleecaAdvOpenDoor(Id, Door) end
     Cb(true)
 end)

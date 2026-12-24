@@ -171,37 +171,6 @@ AddEventHandler("fw-ui:Ready", function()
     }, function(IsInside, Zone, Points)
         NearPaletoBank = IsInside
     end)
-
-    for k, v in pairs(Config.Paleto.Loot) do
-        exports['fw-ui']:AddEyeEntry("heist-fleeca-paleto-loot-" .. k, {
-            Type = 'Zone',
-            SpriteDistance = 10.0,
-            Distance = 1.5,
-            ZoneData = {
-                Center = v.Zone.center,
-                Length = v.Zone.length,
-                Width = v.Zone.width,
-                Data = {
-                    heading = v.Zone.heading,
-                    minZ = v.Zone.minZ,
-                    maxZ = v.Zone.maxZ
-                },
-            },
-            Options = {
-                {
-                    Name = 'get_loot',
-                    Icon = 'fas fa-th',
-                    Label = 'Overvallen',
-                    EventType = 'Client',
-                    EventName = 'fw-heists:Client:RobPaletoLoot',
-                    EventParams = { LootId = v.Id },
-                    Enabled = function(Entity)
-                        return exports['fw-heists']:GetPaletoState() == 4
-                    end,
-                }
-            }
-        })
-    end
 end)
 
 RegisterNetEvent("fw-items:Clent:Used:HeavyThermite")
@@ -318,37 +287,6 @@ AddEventHandler("fw-heists:Client:Paleto:TryCode", function(Data, Entity)
     end
 end)
 
-RegisterNetEvent("fw-heists:Client:RobPaletoLoot")
-AddEventHandler("fw-heists:Client:RobPaletoLoot", function(Data, Entity)
-    if Config.Paleto.State ~= 4 then return end
-
-    if Config.Paleto.Loot[Data.LootId].State ~= 0 then return end
-    if not exports['fw-inventory']:HasEnoughOfItem('heist-drill-adv', 1) then return end
-    TriggerServerEvent('fw-inventory:Server:DecayItem', 'heist-drill-adv', nil, math.random(10, 20) + 0.0)
-
-    TriggerServerEvent("fw-heists:Server:SetPaletoLootState", Data.LootId, 1)
-
-    if not IsWearingHandshoes() and math.random(1, 100) <= 85 then
-        TriggerServerEvent("fw-police:Server:CreateEvidence", "Fingerprint")
-    end
-
-    TriggerServerEvent('fw-ui:Server:gain:stress', math.random(6, 12))
-
-    local GridOutcome = exports['fw-ui']:StartGridMinigame(4)
-    if not GridOutcome then
-        TriggerServerEvent("fw-heists:Server:SetPaletoLootState", Data.LootId, 0)
-        return
-    end
-
-    local DrillOutcome = DrillMinigame()
-    if not DrillOutcome then
-        TriggerServerEvent("fw-heists:Server:SetPaletoLootState", Data.LootId, 0)
-        return
-    end
-
-    TriggerServerEvent("fw-heists:Server:PaletoLootReward", Data.LootId)
-end)
-
 RegisterNetEvent("fw-heists:Client:SyncPaleto")
 AddEventHandler("fw-heists:Client:SyncPaleto", function(NewData)
     Config.Paleto = NewData
@@ -358,3 +296,16 @@ function GetPaletoState()
     return Config.Paleto.State
 end
 exports("GetPaletoState", GetPaletoState)
+
+-- The loose props in the vault of the default interior
+local function ForVaultProps(Native, ...)
+    local Layout = GetDepositLayout('paleto')
+    local At = FleecaToWorld('paleto', Layout.Center)
+    for _, Model in ipairs(Layout.Hide) do Native(At.x, At.y, At.z, Layout.HideRadius, joaat(Model), ...) end
+end
+
+ForVaultProps(CreateModelHide, true)
+
+AddEventHandler('onResourceStop', function(Resource)
+    if Resource == GetCurrentResourceName() then ForVaultProps(RemoveModelHide, false) end
+end)

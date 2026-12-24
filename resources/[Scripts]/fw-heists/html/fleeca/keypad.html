@@ -6,32 +6,59 @@
 <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body { width: 100%; height: 100%; overflow: hidden; cursor: none; }
-    body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vh;
-           background: radial-gradient(ellipse at center, #0f2a14 0%, #050c06 80%); color: #57ff7a;
-           font-family: "Consolas", "Courier New", monospace; text-shadow: 0 0 1.5vh rgba(87, 255, 122, 0.7); }
-    .label { font-size: 14vh; letter-spacing: 1.5vh; opacity: 0.8; }
-    .code { font-size: 30vh; letter-spacing: 3vh; min-height: 34vh; line-height: 34vh; white-space: nowrap; }
-    .code .cur { animation: blink 1s steps(1) infinite; }
-    @keyframes blink { 50% { opacity: 0; } }
-    body.granted { color: #57ff7a; } body.denied { color: #ff4d4d; text-shadow: 0 0 1.5vh rgba(255, 77, 77, 0.7); }
+    body { --c: #57ff7a; display: flex; flex-direction: column; justify-content: space-between; padding: 6vw 6vw 5vw; background: radial-gradient(ellipse at center, #0f2a14 0%, #040a05 85%);
+           color: var(--c); font-family: "Consolas", "Courier New", monospace; text-shadow: 0 0 1.5vw currentColor; }
+    body.denied { --c: #ff5252; }
+    body::after { content: ""; position: fixed; inset: 0; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 4px); }
+    .top { font-size: 6vw; line-height: 1.35; opacity: 0.85; }
+    #status { font-size: 9vw; font-weight: bold; text-align: center; white-space: nowrap; }
+    #code { display: flex; justify-content: space-between; }
+    #code span { width: 12.5vw; height: 18vw; display: flex; align-items: center; justify-content: center; font-size: 14vw; font-weight: bold; border-bottom: 0.8vw solid rgba(87, 255, 122, 0.3); }
+    #code .cur { border-color: var(--c); animation: blink 1s steps(1) infinite; }
+    .denied #code span { border-color: rgba(255, 82, 82, 0.4); }
+    .timer { --c: #ffb52e; }
+    .closing { --c: #ff6a3d; }
+    .closing #status { font-size: 8.4vw; }
+    .timer #code { justify-content: center; }
+    .timer #code span { height: 30vw; width: auto; font-size: 27vw; border: 0; }
+    .timer .foot { visibility: hidden; }
+    @keyframes blink { 50% { border-color: transparent; } }
+    .foot { display: flex; justify-content: space-between; font-size: 5vw; opacity: 0.75; }
 </style>
 </head>
 <body>
-    <div class="label" id="label">ENTER CODE</div>
-    <div class="code" id="code"></div>
+    <div class="top">&gt;SECURE SYSTEM<br><span id="label"></span></div>
+    <div id="status"></div>
+    <div id="code"></div>
+    <div class="foot"><span>0-9 TYPE</span><span>ENTER = OK</span></div>
 <script>
-    const Labels = { idle: "ENTER CODE", granted: "ACCESS GRANTED", denied: "ACCESS DENIED" };
-    const Render = ({ length = 0, status = "idle" }) => {
-        document.body.className = status;
-        document.getElementById("label").textContent = Labels[status] || Labels.idle;
-        document.getElementById("code").innerHTML = status === "idle" ? "*".repeat(length) + '<span class="cur">_</span>' : "";
+    const $ = id => document.getElementById(id);
+    const STATUS = { idle: "ENTER CODE", granted: "ACCESS GRANTED", denied: "ACCESS DENIED", timer: "TIME LOCK", closing: "VAULT CLOSES IN" }, TIMERS = ["timer", "closing"], MAX = 6;
+    let Ticker; // counts down on the page itself: one message starts it
+    const Render = ({ label = "Door locked", code = "", status = "idle", left = 0 }) => {
+        clearInterval(Ticker);
+        document.body.className = TIMERS.includes(status) ? `timer ${status}` : status;
+        $("label").textContent = label;
+        $("status").textContent = STATUS[status] || STATUS.idle;
+        if (TIMERS.includes(status)) {
+            const End = performance.now() + left * 1000;
+            const Tick = () => {
+                const S = Math.max(0, Math.ceil((End - performance.now()) / 1000));
+                $("code").innerHTML = `<span>${String(Math.floor(S / 60)).padStart(2, "0")}:${String(S % 60).padStart(2, "0")}</span>`;
+            };
+            Tick();
+            Ticker = setInterval(Tick, 250);
+            return;
+        }
+        $("code").innerHTML = Array.from({ length: MAX }, (_, i) => `<span class="${status === "idle" && i === code.length ? "cur" : ""}">${code[i] || ""}</span>`).join("");
     };
     window.addEventListener("message", E => {
         let M = E.data;
         if (typeof M === "string") { try { M = JSON.parse(M); } catch { return; } }
         if (M && M.action === "state") Render(M.data || {});
     });
-    Render({});
+    const Q = location.search;
+    Render(Q.includes("closing") ? { label: "Vault door", status: "closing", left: 900 } : Q.includes("timer") ? { label: "Vault door", status: "timer", left: 300 } : Q.includes("mock") ? { label: "Vault door", code: "4821" } : {});
 </script>
 </body>
 </html>

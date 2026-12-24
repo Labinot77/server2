@@ -4,16 +4,6 @@ function GetFleecaPrefix(FleecaId)
     return "fleeca-" .. FleecaId .. "-"
 end
 
-function GetFleecaOption(Id, Data)
-    local Retval = DeepCopyTable(Config.FleecaOptions[Id])
-
-    for k, v in pairs(Retval) do
-        v.EventParams = Data
-    end
-
-    return Retval
-end
-
 Config.FleecaOptions = {
     Gate = {
         {
@@ -27,32 +17,21 @@ Config.FleecaOptions = {
                 return true
             end,
         }
-    },
-    Loot = {
-        {
-            Name = 'rob',
-            Icon = 'fas fa-th',
-            Label = 'Overvallen',
-            EventType = 'Client',
-            EventName = 'fw-heists:Client:Fleeca:Loot',
-            EventParams = {},
-            Enabled = function(Entity)
-                return true
-            end,
-        }
     }
 }
+
+Config.FleecaReset = 120 -- minutes: every bank goes back to normal with new codes (waits until robbers left)
 
 Config.Fleeca = {
     -- Legion Square
     {
         Center = vector3(149.46, -1040.57, 29.37),
-        Vault = vector3(147.41, -1044.96, 29.37),
+        Vault = vector3(149.71, -1043.46, 29.37),
         PowerBox = { vector3(138.72, -1056.53, 29.19), 1.8, 1.6, 340, 28.19, 32.19 },
-        StaffDoor = vector3(144.36, -1043.19, 29.53),
+        StaffDoor = vector3(146.96, -1041.20, 29.64),
         VaultDoor = {
-            Open = 160.0,
-            Closed = 250.0,
+            Open = 69.85,
+            Closed = 159.85,
         },
         DoorIds = {
             "FLEECA_LEGIONSQUARE_SERVICE",
@@ -62,26 +41,23 @@ Config.Fleeca = {
         -- Advanced robbery (config/sh_fleeca_advanced.lua). Replaces thermite + lockpick for this bank.
         Advanced = {
             Name = 'Legion Square',
-            Wifi = 'Fleeca_LegionSquare', -- network name in Bugger
-            Trolley = vector4(150.20, -1046.00, 29.37, 70.0), -- cash trolley in the vault, spawned when the vault door opens
-            Terminal = vector3(147.22, -1041.10, 29.15), -- the monitor closest to this point is the terminal (/duiprop prop_monitor_01a)
+            Lobby = vector3(147.70, -1040.70, 29.37), -- in front of the staff door (/fleecatest tp staff)
+            Terminal = vector3(146.01, -1039.98, 29.37), -- the monitor closest to this point is the terminal (/duiprop prop_monitor_01a)
             Notes = { -- only read on the very first start (moved into the database): place notes with /stickynotes
-                vector4(146.68, -1038.38, 29.37, 276.23),
-                vector4(146.68, -1039.38, 29.37, 276.23),
-                vector4(145.68, -1038.38, 29.37, 276.23),
-                vector4(147.68, -1038.38, 29.37, 276.23), -- estimates, move to the desks you want
-                vector4(145.68, -1039.38, 29.37, 276.23),
+                vector4(146.694, -1039.426, 29.383, 159.8),
+                vector4(144.323, -1037.555, 29.263, 159.8),
+                vector4(145.401, -1045.183, 29.178, 159.8),
+                vector4(143.486, -1044.480, 29.178, 159.8), -- counter, filing cabinet, two office desks and the loans desk
+                vector4(153.492, -1039.450, 29.178, 159.8),
             },
             -- Terminal doors, in order (the 2nd code can only be generated once the 1st door is open).
-            -- Door = fw-doors name, Panel = position + heading of its security panel (Config.FleecaAdvanced.Models.Panel).
-            -- The panels are static map props: take the position from the ymap (CodeWalker) or look at it + /duiprop <model>,
-            -- PanelModel = this door's own copy of the panel, so both panels can show a page at once (like the ATMs).
+            -- Door = fw-doors name, Panel = position + heading of its keypad in the bank interior (Config.FleecaAdvanced.Models.Panel).
             -- Rules = how many instructions the code gets. Vault = true: also swings the vault door (v_ilev_gb_vauldr) open.
-            -- Loot spots 1-2 show once the vault door is open, 3-5 once the security door (DoorIds[3]) is open.
+            -- Delay = seconds between the right code and the door opening, Close = seconds until it closes again (countdowns on the keypad).
+            -- Deposit boxes: config/sh_depobox.lua
             Doors = {
-                { Label = 'Vault door', Desc = 'Vault corridor to vault keypad.', Door = 'FLEECA_LEGIONSQUARE_VAULT_DOOR', Panel = vector4(147.18, -1046.25, 29.56, 249.8), Rules = 1, Vault = true },
-                { Label = 'Security door', Desc = 'Security door inside the vault.', Door = 'FLEECA_LEGIONSQUARE_VAULT_GATE', Panel = vector4(148.45, -1046.66, 29.60, 160.0), Rules = 2,
-                  PanelModel = 'v_corp_bk_secpanel_dui_02' }, -- own panel copy (falls back to the shared one until it's streamed)
+                { Label = 'Vault door', Desc = 'Vault corridor to vault keypad.', Door = 'FLEECA_LEGIONSQUARE_VAULT_DOOR', Panel = vector4(149.503, -1044.020, 29.568, 159.8), Rules = 1, Vault = true, Delay = 300, Close = 900 },
+                { Label = 'Security door', Desc = 'Security door inside the vault.', Door = 'FLEECA_LEGIONSQUARE_VAULT_GATE', Panel = vector4(148.465, -1046.618, 29.568, 159.8), Rules = 2 },
             },
         },
         Zones = {
@@ -95,65 +71,18 @@ Config.Fleeca = {
                 MaxZ = 29.87,
                 Options = Config.FleecaOptions.Gate
             },
-
-            -- Loot
-            {
-                Center = vector3(149.86, -1044.68, 29.37),
-                Length = 0.2,
-                Width = 2.95,
-                Heading = 340,
-                MinZ = 28.37,
-                MaxZ = 30.67,
-                Options = GetFleecaOption("Loot", { SafeId = 1 }),
-            },
-            {
-                Center = vector3(151.42, -1046.7, 29.37),
-                Length = 2.0,
-                Width = 0.2,
-                Heading = 340,
-                MinZ = 28.37,
-                MaxZ = 30.67,
-                Options = GetFleecaOption("Loot", { SafeId = 2 }),
-            },
-            {
-                Center = vector3(146.62, -1048.45, 29.37),
-                Length = 3.0,
-                Width = 0.25,
-                Heading = 340,
-                MinZ = 28.37,
-                MaxZ = 30.67,
-                Options = GetFleecaOption("Loot", { SafeId = 3 }),
-            },
-            {
-                Center = vector3(148.04, -1051.0, 29.37),
-                Length = 0.2,
-                Width = 3.9,
-                Heading = 340,
-                MinZ = 28.37,
-                MaxZ = 30.67,
-                Options = GetFleecaOption("Loot", { SafeId = 4 }),
-            },
-            {
-                Center = vector3(150.77, -1049.99, 29.37),
-                Length = 3.0,
-                Width = 0.5,
-                Heading = 340,
-                MinZ = 28.37,
-                MaxZ = 30.67,
-                Options = GetFleecaOption("Loot", { SafeId = 5 }),
-            },
         }
     },
 
     -- Pink Cage
     {
         Center = vector3(313.47, -278.82, 54.17),
-        Vault = vector3(311.54, -283.4, 54.16),
+        Vault = vector3(314.04, -281.83, 54.16),
         PowerBox = { vector3(320.04, -316.0, 51.13), 1.8, 1.6, 252, 50.13, 54.13 },
-        StaffDoor = vector3(308.69, -281.56, 54.33),
+        StaffDoor = vector3(311.29, -279.57, 54.44),
         VaultDoor = {
-            Open = 160.0,
-            Closed = 250.0
+            Open = 69.87,
+            Closed = 159.87
         },
         DoorIds = {
             "FLEECA_PINKCAGE_SERVICE",
@@ -171,65 +100,18 @@ Config.Fleeca = {
                 MaxZ = 54.66,
                 Options = Config.FleecaOptions.Gate
             },
-
-            -- Loot
-            {
-                Center = vector3(314.19, -283.07, 54.16),
-                Length = 0.2,
-                Width = 2.95,
-                Heading = 340,
-                MinZ = 53.16,
-                MaxZ = 55.46,
-                Options = GetFleecaOption("Loot", { SafeId = 1 }),
-            },
-            {
-                Center = vector3(315.71, -285.05, 54.16),
-                Length = 2.0,
-                Width = 0.2,
-                Heading = 339,
-                MinZ = 53.16,
-                MaxZ = 55.46,
-                Options = GetFleecaOption("Loot", { SafeId = 2 }),
-            },
-            {
-                Center = vector3(311.0, -286.83, 54.16),
-                Length = 3.0,
-                Width = 0.35,
-                Heading = 340,
-                MinZ = 53.16,
-                MaxZ = 55.46,
-                Options = GetFleecaOption("Loot", { SafeId = 3 }),
-            },
-            {
-                Center = vector3(312.41, -289.26, 54.16),
-                Length = 0.3,
-                Width = 3.9,
-                Heading = 340,
-                MinZ = 53.16,
-                MaxZ = 55.46,
-                Options = GetFleecaOption("Loot", { SafeId = 4 }),
-            },
-            {
-                Center = vector3(315.1, -288.35, 54.16),
-                Length = 3.0,
-                Width = 0.5,
-                Heading = 340,
-                MinZ = 53.16,
-                MaxZ = 55.46,
-                Options = GetFleecaOption("Loot", { SafeId = 5 }),
-            },
         }
     },
 
     -- Burton (Hawick Ave. / Gallery Bank)
     {
         Center = vector3(-351.25, -49.79, 49.04),
-        Vault = vector3(-353.3, -54.12, 49.04),
+        Vault = vector3(-351.07, -52.64, 49.04),
         PowerBox = { vector3(-352.33, -45.49, 54.42), 1.8, 1.6, 341, 53.42, 57.42 },
-        StaffDoor = vector3(-356.42, -52.46, 49.20),
+        StaffDoor = vector3(-353.86, -50.43, 49.31),
         VaultDoor = {
-            Open = 160.0,
-            Closed = 250.0
+            Open = 70.86,
+            Closed = 160.86
         },
         DoorIds = {
             "FLEECA_BURTON_SERVICE",
@@ -247,65 +129,18 @@ Config.Fleeca = {
                 MaxZ = 49.53,
                 Options = Config.FleecaOptions.Gate
             },
-
-            -- Loot
-            {
-                Center = vector3(-350.9, -53.86, 49.04),
-                Length = 0.2,
-                Width = 2.95,
-                Heading = 340,
-                MinZ = 48.04,
-                MaxZ = 50.34,
-                Options = GetFleecaOption("Loot", { SafeId = 1 }),
-            },
-            {
-                Center = vector3(-349.35, -55.82, 49.04),
-                Length = 2.0,
-                Width = 0.2,
-                Heading = 341,
-                MinZ = 48.04,
-                MaxZ = 50.34,
-                Options = GetFleecaOption("Loot", { SafeId = 2 }),
-            },
-            {
-                Center = vector3(-354.09, -57.68, 49.04),
-                Length = 3.0,
-                Width = 0.35,
-                Heading = 341,
-                MinZ = 48.04,
-                MaxZ = 50.34,
-                Options = GetFleecaOption("Loot", { SafeId = 3 }),
-            },
-            {
-                Center = vector3(-352.58, -60.13, 49.04),
-                Length = 0.3,
-                Width = 3.9,
-                Heading = 341,
-                MinZ = 48.04,
-                MaxZ = 50.34,
-                Options = GetFleecaOption("Loot", { SafeId = 4 }),
-            },
-            {
-                Center = vector3(-349.95, -59.11, 49.04),
-                Length = 3.0,
-                Width = 0.5,
-                Heading = 341,
-                MinZ = 48.04,
-                MaxZ = 50.34,
-                Options = GetFleecaOption("Loot", { SafeId = 5 }),
-            },
         }
     },
 
     -- Life Invader
     {
         Center = vector3(-1212.39, -330.39, 37.78),
-        Vault = vector3(-1211.24, -335.39, 37.78),
+        Vault = vector3(-1210.77, -332.71, 37.78),
         PowerBox = { vector3(-1217.13, -333.02, 42.12), 1.8, 1.6, 297, 41.12, 45.12 },
-        StaffDoor = vector3(-1214.62, -336.44, 37.94),
+        StaffDoor = vector3(-1214.30, -333.18, 38.06),
         VaultDoor = {
-            Open = 205.0,
-            Closed = 295.0
+            Open = 116.86,
+            Closed = 206.86
         },
         DoorIds = {
             "FLEECA_LIFEINVADER_SERVICE",
@@ -323,65 +158,18 @@ Config.Fleeca = {
                 MaxZ = 38.29,
                 Options = Config.FleecaOptions.Gate
             },
-
-            -- Loot
-            {
-                Center = vector3(-1209.76, -333.43, 37.78),
-                Length = 0.2,
-                Width = 2.95,
-                Heading = 27,
-                MinZ = 36.78,
-                MaxZ = 39.08,
-                Options = GetFleecaOption("Loot", { SafeId = 1 }),
-            },
-            {
-                Center = vector3(-1207.25, -333.69, 37.78),
-                Length = 2.0,
-                Width = 0.2,
-                Heading = 27,
-                MinZ = 36.78,
-                MaxZ = 39.08,
-                Options = GetFleecaOption("Loot", { SafeId = 2 }),
-            },
-            {
-                Center = vector3(-1209.16, -338.36, 37.78),
-                Length = 3.0,
-                Width = 0.35,
-                Heading = 27,
-                MinZ = 36.78,
-                MaxZ = 39.08,
-                Options = GetFleecaOption("Loot", { SafeId = 3 }),
-            },
-            {
-                Center = vector3(-1206.44, -338.99, 37.78),
-                Length = 0.3,
-                Width = 3.9,
-                Heading = 27,
-                MinZ = 36.78,
-                MaxZ = 39.08,
-                Options = GetFleecaOption("Loot", { SafeId = 4 }),
-            },
-            {
-                Center = vector3(-1205.35, -336.42, 37.78),
-                Length = 3.0,
-                Width = 0.5,
-                Heading = 27,
-                MinZ = 36.78,
-                MaxZ = 39.08,
-                Options = GetFleecaOption("Loot", { SafeId = 5 }),
-            },
         }
     },
 
     -- Harmony
     {
         Center = vector3(1176.26, 2706.8, 38.09),
-        Vault = vector3(1175.95, 2711.74, 38.09),
+        Vault = vector3(1174.27, 2709.43, 38.09),
         PowerBox = { vector3(1173.85, 2722.68, 38.0), 1.8, 1.6, 0, 37.0, 41.0 },
-        StaffDoor = vector3(1179.72, 2711.7, 38.09),
+        StaffDoor = vector3(1177.63, 2708.26, 38.36),
         VaultDoor = {
-            Open = 356.0,
-            Closed = 90.0
+            Open = 270.00,
+            Closed = 0.00
         },
         DoorIds = {
             "FLEECA_HARMONY_SERVICE",
@@ -399,65 +187,18 @@ Config.Fleeca = {
                 MaxZ = 38.59,
                 Options = Config.FleecaOptions.Gate
             },
-
-            -- Loot
-            {
-                Center = vector3(1173.7, 2710.5, 38.09),
-                Length = 0.2,
-                Width = 2.95,
-                Heading = 0,
-                MinZ = 37.09,
-                MaxZ = 39.39,
-                Options = GetFleecaOption("Loot", { SafeId = 1 }),
-            },
-            {
-                Center = vector3(1171.55, 2711.89, 38.09),
-                Length = 2.0,
-                Width = 0.2,
-                Heading = 0,
-                MinZ = 37.09,
-                MaxZ = 39.39,
-                Options = GetFleecaOption("Loot", { SafeId = 2 }),
-            },
-            {
-                Center = vector3(1175.42, 2715.19, 38.09),
-                Length = 3.0,
-                Width = 0.35,
-                Heading = 0,
-                MinZ = 37.09,
-                MaxZ = 39.39,
-                Options = GetFleecaOption("Loot", { SafeId = 3 }),
-            },
-            {
-                Center = vector3(1173.26, 2717.04, 38.09),
-                Length = 0.3,
-                Width = 3.9,
-                Heading = 0,
-                MinZ = 37.09,
-                MaxZ = 39.39,
-                Options = GetFleecaOption("Loot", { SafeId = 4 }),
-            },
-            {
-                Center = vector3(1171.08, 2715.16, 38.09),
-                Length = 3.0,
-                Width = 0.5,
-                Heading = 0,
-                MinZ = 37.09,
-                MaxZ = 39.39,
-                Options = GetFleecaOption("Loot", { SafeId = 5 }),
-            },
         }
     },
 
     -- Great Ocean Hwy
     {
         Center = vector3(-2962.67, 482.96, 15.7),
-        Vault = vector3(-2957.63, 481.65, 15.7),
+        Vault = vector3(-2959.91, 483.60, 15.70),
         PowerBox = { vector3(-2949.69, 487.69, 15.3), 1.8, 1.6, 357, 14.3, 18.3 },
-        StaffDoor = vector3(-2958.00, 478.00, 15.85),
+        StaffDoor = vector3(-2961.23, 480.29, 15.97),
         VaultDoor = {
-            Open = -92.0,
-            Closed = -2.0
+            Open = 177.54,
+            Closed = 267.54
         },
         DoorIds = {
             "FLEECA_GREATOCEANHWY_SERVICE",
@@ -474,53 +215,6 @@ Config.Fleeca = {
                 MinZ = 15.6,
                 MaxZ = 16.2,
                 Options = Config.FleecaOptions.Gate
-            },
-
-            -- Loot
-            {
-                Center = vector3(-2958.82, 484.1, 15.7),
-                Length = 0.2,
-                Width = 2.95,
-                Heading = 87,
-                MinZ = 14.7,
-                MaxZ = 17.0,
-                Options = GetFleecaOption("Loot", { SafeId = 1 }),
-            },
-            {
-                Center = vector3(-2957.35, 486.25, 15.7),
-                Length = 2.0,
-                Width = 0.2,
-                Heading = 87,
-                MinZ = 14.7,
-                MaxZ = 17.0,
-                Options = GetFleecaOption("Loot", { SafeId = 2 }),
-            },
-            {
-                Center = vector3(-2954.21, 482.13, 15.7),
-                Length = 3.0,
-                Width = 0.35,
-                Heading = 87,
-                MinZ = 14.7,
-                MaxZ = 17.0,
-                Options = GetFleecaOption("Loot", { SafeId = 3 }),
-            },
-            {
-                Center = vector3(-2952.3, 484.31, 15.7),
-                Length = 0.3,
-                Width = 3.9,
-                Heading = 88,
-                MinZ = 14.7,
-                MaxZ = 17.0,
-                Options = GetFleecaOption("Loot", { SafeId = 4 }),
-            },
-            {
-                Center = vector3(-2954.01, 486.6, 15.7),
-                Length = 3.0,
-                Width = 0.5,
-                Heading = 87,
-                MinZ = 14.7,
-                MaxZ = 17.0,
-                Options = GetFleecaOption("Loot", { SafeId = 5 }),
             },
         }
     },
