@@ -2,8 +2,8 @@ for i = 1, #Config.BankPoints do
     exports.interact:AddInteraction({
         name = 'bank_' .. i,
         coords = Config.BankPoints[i],
-        distance = 3.0,
-        interactDst = 1.5,
+        distance = 4.0,
+        interactDst = 2.0,
         options = {
             {
                 label = 'Bank',

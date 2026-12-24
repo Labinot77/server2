@@ -1,16 +1,16 @@
 Config = Config or {}
 
--- Counters where the bank menu opens (interact points, one per teller window)
+-- Counters where the bank menu opens (interact points, one per bank)
 Config.BankPoints = {
     -- Fleeca
-    vec3(147.00, -1040.35, 29.74), vec3(147.52, -1038.93, 29.74), vec3(148.04, -1037.52, 29.74), -- Legion Square
-    vec3(311.33, -278.71, 54.53), vec3(311.85, -277.29, 54.53), vec3(312.37, -275.88, 54.53), -- Pink Cage
-    vec3(-353.84, -49.57, 49.41), vec3(-353.35, -48.14, 49.41), vec3(-352.85, -46.72, 49.41), -- Burton
-    vec3(-1214.90, -332.58, 38.15), vec3(-1215.59, -331.23, 38.15), vec3(-1216.27, -329.88, 38.15), -- Lifeinvader
-    vec3(-2962.06, 480.06, 16.07), vec3(-2963.57, 480.13, 16.07), vec3(-2965.07, 480.20, 16.07), -- Great Ocean Highway
-    vec3(1177.89, 2707.44, 38.46), vec3(1177.89, 2705.93, 38.46), vec3(1177.89, 2704.42, 38.46), -- Harmony
+    vec3(147.52, -1038.93, 29.74), -- Legion Square
+    vec3(311.85, -277.29, 54.53), -- Pink Cage
+    vec3(-353.35, -48.14, 49.41), -- Burton
+    vec3(-1215.59, -331.23, 38.15), -- Lifeinvader
+    vec3(-2963.57, 480.13, 16.07), -- Great Ocean Highway
+    vec3(1177.89, 2705.93, 38.46), -- Harmony
     -- Blaine County Savings
-    vec3(-110.74, 6468.32, 31.99), vec3(-111.80, 6469.38, 31.99), vec3(-112.86, 6470.44, 31.99),
+    vec3(-111.80, 6469.38, 31.99),
     -- Bay City Bank, Pacific Standard
     vec3(-1308.54, -823.69, 17.15),
     vec3(268.05, 217.65, 106.28),
