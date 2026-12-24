@@ -1,78 +1,19 @@
 Config = Config or {}
 
-Config.Zones = {
-    {
-        center = vector3(148.08, -1039.14, 29.37),
-        heading = 159.8,
-        length = 4.1,
-        width = 1.1,
-        minZ = 28.37,
-        maxZ = 30.39
-    },
-    {
-        center = vector3(312.41, -277.50, 54.16),
-        heading = 159.9,
-        length = 4.1,
-        width = 1.1,
-        minZ = 53.16,
-        maxZ = 55.18
-    },
-    {
-        center = vector3(-352.78, -48.34, 49.04),
-        heading = 160.9,
-        length = 4.1,
-        width = 1.1,
-        minZ = 48.04,
-        maxZ = 50.06
-    },
-    {
-        center = vector3(-1215.05, -330.96, 37.78),
-        heading = 206.9,
-        length = 4.1,
-        width = 1.1,
-        minZ = 36.78,
-        maxZ = 38.80
-    },
-    {
-        center = vector3(-2963.54, 480.73, 15.70),
-        heading = 267.5,
-        length = 4.1,
-        width = 1.1,
-        minZ = 14.70,
-        maxZ = 16.72
-    },
-    {
-        center = vector3(1177.29, 2705.93, 38.09),
-        heading = 0.0,
-        length = 4.1,
-        width = 1.1,
-        minZ = 37.09,
-        maxZ = 39.11
-    },
-    {
-        center = vector3(-109.8, 6468.95, 31.63),
-        length = 1.0,
-        width = 1.0,
-        heading = 315,
-        minZ = 30.63,
-        maxZ = 32.63
-    },
-    {
-        center = vector3(-1308.54, -823.69, 17.15),
-        heading = 37.0,
-        length = 1.0,
-        width = 1.8,
-        minZ = 16.15,
-        maxZ = 18.15
-    },
-    {
-        center = vector3(268.05, 217.65, 106.28),
-        length = 3.75,
-        width = 1.0,
-        heading = 340,
-        minZ = 105.28,
-        maxZ = 107.88
-    }
+-- Counters where the bank menu opens (interact points, one per teller window)
+Config.BankPoints = {
+    -- Fleeca
+    vec3(147.00, -1040.35, 29.74), vec3(147.52, -1038.93, 29.74), vec3(148.04, -1037.52, 29.74), -- Legion Square
+    vec3(311.33, -278.71, 54.53), vec3(311.85, -277.29, 54.53), vec3(312.37, -275.88, 54.53), -- Pink Cage
+    vec3(-353.84, -49.57, 49.41), vec3(-353.35, -48.14, 49.41), vec3(-352.85, -46.72, 49.41), -- Burton
+    vec3(-1214.90, -332.58, 38.15), vec3(-1215.59, -331.23, 38.15), vec3(-1216.27, -329.88, 38.15), -- Lifeinvader
+    vec3(-2962.06, 480.06, 16.07), vec3(-2963.57, 480.13, 16.07), vec3(-2965.07, 480.20, 16.07), -- Great Ocean Highway
+    vec3(1177.89, 2707.44, 38.46), vec3(1177.89, 2705.93, 38.46), vec3(1177.89, 2704.42, 38.46), -- Harmony
+    -- Blaine County Savings
+    vec3(-110.74, 6468.32, 31.99), vec3(-111.80, 6469.38, 31.99), vec3(-112.86, 6470.44, 31.99),
+    -- Bay City Bank, Pacific Standard
+    vec3(-1308.54, -823.69, 17.15),
+    vec3(268.05, 217.65, 106.28),
 }
 
 -- ATM screen (DUI on the ATM itself, drawn by fw-dui). Screen textures + cameras: fw-dui/config/sh_config.lua
