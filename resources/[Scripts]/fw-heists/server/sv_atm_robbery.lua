@@ -2,6 +2,7 @@
 local C = Config.ATMRobbery
 local Robberies, Cooldowns, PlayerCooldowns, LastPickup = {}, {}, {}, {}
 local Cops, CrowbarHash = 0, GetHashKey(C.Item)
+local HeaveTime = ATMHeaveTime()
 local MinigameTime = C.Minigame.Stages * C.Minigame.PressesPerStage * C.Minigame.MinInterval * 0.9
 
 AddEventHandler("fw-police:SetCopCount", function(Amount) Cops = Amount end)
@@ -40,7 +41,8 @@ local function Cancel(Key)
 end
 
 local function CreateDrops()
-    local Total, Count = math.random(C.Reward.Min, C.Reward.Max), math.random(C.Drops.Min, C.Drops.Max)
+    local Total = math.random(C.Reward.Min, C.Reward.Max)
+    local Count = math.min(Total, math.random(C.Drops.Min, C.Drops.Max))
     local Drops, Left = {}, Total
     for i = 1, Count do
         local Amount = i == Count and Left or math.floor(Total / Count * (0.6 + math.random() * 0.8))
@@ -76,10 +78,11 @@ FW.Functions.CreateCallback("fw-heists:Server:ATMRobbery:Start", function(Source
 
     local R = { Owner = Source, Coords = Coords, Heading = Heading, Model = Model, Stage = 'minigame', Time = Now() }
     Robberies[Key] = R
+    TriggerClientEvent("fw-heists:Client:ATMRobbery:Start", -1, Key, Public(R), Source) -- before the answer: the robber needs the state
     Cb({ Key = Key })
 
     -- Owner stalls or crashes before opening: release the ATM
-    SetTimeout(C.Minigame.TimeLimit + C.PryTime + 10000, function()
+    SetTimeout(C.Minigame.TimeLimit + HeaveTime + 10000, function()
         if Robberies[Key] == R and R.Stage ~= 'open' then Cancel(Key) end
     end)
 end)
@@ -91,16 +94,16 @@ FW.RegisterServer("fw-heists:Server:ATMRobbery:Pry", function(Source, Key)
     local Player = Validate(Source, R.Coords)
     if not Player or Now() - R.Time < MinigameTime or not HasCrowbar(Source, Player) then return Cancel(Key) end
 
-    R.Stage, R.Time = 'prying', Now()
-    TriggerClientEvent("fw-heists:Client:ATMRobbery:Prying", -1, Key, R.Coords, R.Model)
+    R.Stage, R.Time = 'heave', Now()
+    TriggerClientEvent("fw-heists:Client:ATMRobbery:Heave", -1, Key)
 end)
 
 FW.RegisterServer("fw-heists:Server:ATMRobbery:Open", function(Source, Key)
     local R = Robberies[Key]
-    if not R or R.Owner ~= Source or R.Stage ~= 'prying' then return end
+    if not R or R.Owner ~= Source or R.Stage ~= 'heave' then return end
 
     local Player = Validate(Source, R.Coords)
-    if not Player or Now() - R.Time < C.PryTime * 0.9 or not HasCrowbar(Source, Player) then return Cancel(Key) end
+    if not Player or Now() - R.Time < HeaveTime * 0.8 or not HasCrowbar(Source, Player) then return Cancel(Key) end
 
     R.Stage, R.Drops = 'open', CreateDrops()
     Cooldowns[Key] = os.time() + C.Cooldown
@@ -136,7 +139,10 @@ FW.RegisterServer("fw-heists:Server:ATMRobbery:Pickup", function(Source, Key, Id
 
     -- Removed before paying: a second request for the same drop finds nothing
     R.Drops[Id], LastPickup[Source] = nil, Now() + C.PickupTime * 0.8
-    Player.Functions.AddMoney('cash', Drop.Amount, 'ATM Robbery')
+    if not Player.Functions.AddItem(C.Roll.Item, Drop.Amount, nil, nil, true) then
+        if Robberies[Key] == R then R.Drops[Id] = Drop end -- no room: leave it on the ground
+        return Player.Functions.Notify("You can't carry this..", "error")
+    end
     TriggerClientEvent("fw-heists:Client:ATMRobbery:RemoveDrop", -1, Key, Id)
 end)
 
