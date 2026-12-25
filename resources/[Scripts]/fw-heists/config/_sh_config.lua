@@ -1,6 +1,6 @@
 Config = Config or {}
 
-Config.RequiredCopsStores = 1
+Config.RequiredCopsStores = 0
 Config.RequiredCopsPickup = 2
 Config.RequiredCopsJewelry = 3
 Config.RequiredBanktruckCops = 3

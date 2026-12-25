@@ -22,3 +22,4 @@ ui_page 'html/hints.html' -- key hints (trolley grab)
 files { 'html/**/*' } -- DUI apps (fleeca laptop + terminal) + hints
 
 data_file 'DLC_ITYP_REQUEST' 'stream/fw_atm.ytyp' -- split ATM models for the crowbar robbery (stream/)
+data_file 'DLC_ITYP_REQUEST' 'stream/fwb_till_cash.ytyp' -- cash stack in the register drawer

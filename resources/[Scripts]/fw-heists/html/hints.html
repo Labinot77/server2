@@ -22,6 +22,12 @@
     #segs { display: flex; gap: 0.5vh; }
     .seg { width: 2.4vh; height: 0.45vh; border-radius: 0.3vh; background: rgba(255, 255, 255, 0.25); transition: background 0.15s; }
     .seg.on { background: #3fe0c5; box-shadow: 0 0 6px rgba(63, 224, 197, 0.6); }
+    /* Safe minigame: one pip per lock, the current one lights up while the dial is on the pin */
+    #locks { position: absolute; left: 50%; bottom: 16vh; transform: translateX(-50%); display: none; gap: 0.8vh; }
+    #locks b { position: absolute; left: 50%; bottom: 2vh; transform: translateX(-50%); white-space: nowrap; color: #fff; font: 700 2vh Arial, sans-serif; text-shadow: 0 0 6px #000; }
+    .lock { width: 4vh; height: 0.7vh; border-radius: 0.4vh; background: rgba(255, 255, 255, 0.25); box-shadow: 0 0 4px rgba(0, 0, 0, 0.5); }
+    .lock.hot { background: #ffc94d; box-shadow: 0 0 8px rgba(255, 201, 77, 0.8); }
+    .lock.on { background: #3fe0c5; box-shadow: 0 0 6px rgba(63, 224, 197, 0.6); }
     @keyframes in { from { opacity: 0; transform: translateY(0.6vh); } }
 </style>
 </head>
@@ -34,12 +40,14 @@
     </div>
     <div id="segs"></div>
 </div>
+<div id="locks"></div>
 <script>
     // SendNUIMessage({ action = 'hints', hints = { { key = 'space' | 'E' | ..., label = '...' } } }), no hints = hide
     const Key = K => K === "space" ? `<div class="space"></div>` : K;
     window.addEventListener("message", E => {
         const M = E.data;
         if (M && M.action === "mash") return Mash(M);
+        if (M && M.action === "locks") return Locks(M);
         if (!M || M.action !== "hints") return;
         document.getElementById("hints").innerHTML = (M.hints || []).map(H => `<div class="hint"><div class="key">${Key(H.key)}</div>${H.label}</div>`).join("");
     });
@@ -51,6 +59,13 @@
         document.getElementById("fill").style.strokeDashoffset = 251.3 * (1 - M.progress);
         document.getElementById("segs").innerHTML = Array.from({ length: M.stages }, (_, I) => `<div class="seg${I < M.stage ? " on" : ""}"></div>`).join("");
     }
+    // SendNUIMessage({ action = 'locks', done = cracked, total = locks, hot = on the pin, debug = text }), no total = hide
+    function Locks(M) {
+        const El = document.getElementById("locks");
+        El.style.display = M.total ? "flex" : "none";
+        El.innerHTML = Array.from({ length: M.total || 0 }, (_, I) => `<div class="lock${I < M.done ? " on" : I === M.done && M.hot ? " hot" : ""}"></div>`).join("") + (M.debug ? `<b>${M.debug}</b>` : "");
+    }
+    if (location.search.includes("locks")) Locks({ done: 1, total: 3, hot: true, debug: "37 left / 82 right / 14 left | dial 81" });
     if (location.search.includes("mash")) Mash({ progress: 0.55, stage: 2, stages: 3 });
     if (location.search.includes("mock")) window.postMessage({ action: "hints", hints: [{ key: "space", label: "Grab faster" }, { key: "X", label: "Stop grabbing" }] }, "*");
 </script>
