@@ -42,13 +42,28 @@ local function IsBehindCounter(Obj)
     return GetOffsetFromEntityGivenWorldCoords(Obj, GetEntityCoords(PlayerPedId())).y < 0.0
 end
 
-local function StandAtTill(Obj)
-    local Ped, Pos = PlayerPedId(), GetOffsetFromEntityInWorldCoords(Obj, C.StandOffset.x, C.StandOffset.y, C.StandOffset.z)
-    local Heading, Timeout = GetEntityHeading(Obj), GetGameTimer() + 1200
-    TaskGoStraightToCoord(Ped, Pos.x, Pos.y, Pos.z, 1.0, 1200, Heading, 0.1)
-    while GetGameTimer() < Timeout and #(GetEntityCoords(Ped).xy - Pos.xy) > 0.15 do Wait(50) end
-    TaskAchieveHeading(Ped, Heading, 400)
-    Wait(400)
+-- Slides the last bit, so the hands of the animations meet the drawer
+local function SlideTo(Ped, Pos, Heading)
+    local From, Turn = GetEntityCoords(Ped), (Heading - GetEntityHeading(Ped) + 180.0) % 360.0 - 180.0
+    if #(From.xy - Pos.xy) > 0.6 then return end -- something is in the way
+    local Start, Done = GetGameTimer(), 0.0
+    while Done < 1.0 do
+        Wait(0)
+        Done = math.min((GetGameTimer() - Start) / 250, 1.0)
+        SetEntityCoordsNoOffset(Ped, From.x + (Pos.x - From.x) * Done, From.y + (Pos.y - From.y) * Done, From.z, false, false, false)
+        SetEntityHeading(Ped, Heading - Turn * (1.0 - Done))
+    end
+end
+
+local function StandAtTill(Obj, Stand)
+    local Ped, Pos = PlayerPedId(), GetOffsetFromEntityInWorldCoords(Obj, Stand.x, Stand.y, 0.0)
+    local Heading, Timeout = GetEntityHeading(Obj) + Stand.z, GetGameTimer() + 1500
+    if #(GetEntityCoords(Ped).xy - Pos.xy) > 0.4 then
+        TaskGoStraightToCoord(Ped, Pos.x, Pos.y, Pos.z, 1.0, 1500, Heading, 0.1)
+        while GetGameTimer() < Timeout and #(GetEntityCoords(Ped).xy - Pos.xy) > 0.15 do Wait(50) end
+        ClearPedTasks(Ped)
+    end
+    SlideTo(Ped, Pos, Heading)
 end
 
 local function SendAlert()
@@ -56,6 +71,32 @@ local function SendAlert()
     SentAlert = true
     TriggerServerEvent("fw-mdw:Server:SendAlert:StoreHeist", GetEntityCoords(PlayerPedId()), FW.Functions.GetStreetLabel())
     SetTimeout(30000, function() SentAlert = false end)
+end
+
+local function PryWithScrewdriver(Ped, Till)
+    local P = C.Pry
+    exports.interact:Disable(true) -- E is spammed right next to the shop ped
+    LoadDict(P.Dict)
+    StandAtTill(Till, P.Stand)
+    TaskPlayAnim(Ped, P.Dict, P.Intro, 4.0, 4.0, -1, 2, 0.0, false, false, false)
+    Wait(P.IntroTime)
+    TaskPlayAnim(Ped, P.Dict, P.Loop, 8.0, 4.0, -1, 1, 0.0, false, false, false)
+    local Success = exports['fw-ui']:StartPryMinigame(C.Minigame)
+    StopAnimTask(Ped, P.Dict, P.Loop, 2.0)
+    exports.interact:Disable(false)
+    return Success
+end
+
+-- The drawer opens for everyone while the hands pull it
+local function PullDrawer(Ped, Till, Id)
+    local P = C.Pull
+    LoadDict(P.Dict)
+    StandAtTill(Till, P.Stand)
+    TaskPlayAnim(Ped, P.Dict, P.Name, 4.0, 4.0, -1, 0, P.Start, false, false, false)
+    Wait(P.DrawerAt)
+    FW.TriggerServer("fw-heists:Server:Register:Finish", Id, true)
+    Wait(P.Duration - P.DrawerAt)
+    StopAnimTask(Ped, P.Dict, P.Name, 2.0)
 end
 
 local function PryOpen(Id)
@@ -71,16 +112,15 @@ local function PryOpen(Id)
     TriggerServerEvent('fw-ui:Server:gain:stress', math.random(1, 3))
     if math.random(100) > 75 and not IsWearingHandshoes() then TriggerServerEvent("fw-police:Server:CreateEvidence", "Fingerprint") end
 
-    local Ped = PlayerPedId()
-    if Tills[Id] then StandAtTill(Tills[Id].Obj) end
-    LoadDict(C.Pry.Dict)
-    TaskPlayAnim(Ped, C.Pry.Dict, C.Pry.Name, 3.0, 3.0, -1, 1, 0.0, false, false, false)
-    local Streak, Gap, Speed = table.unpack(C.SkillTest)
-    local Success = exports['fw-ui']:StartSkillTest(Streak, Gap, Speed, false) == true
-    FW.TriggerServer("fw-heists:Server:Register:Finish", Id, Success)
+    local Ped, Till = PlayerPedId(), Tills[Id] and Tills[Id].Obj
+    local Success = Till and PryWithScrewdriver(Ped, Till)
+    if Success then
+        PullDrawer(Ped, Till, Id)
+    else
+        FW.TriggerServer("fw-heists:Server:Register:Finish", Id, false)
+        FW.Functions.Notify("The screwdriver slipped..", "error")
+    end
     TriggerServerEvent('fw-inventory:Server:DecayItem', C.Item, nil, Success and 5.0 or 15.0)
-    if Success then Wait(400) else FW.Functions.Notify("The screwdriver slipped..", "error") end
-    StopAnimTask(Ped, C.Pry.Dict, C.Pry.Name, 2.0)
     Busy = false
 end
 
@@ -88,7 +128,7 @@ end
 local function GrabCash(Id)
     if Busy or not Open[Id] then return end
     Busy = true
-    StandAtTill(Tills[Id].Obj)
+    StandAtTill(Tills[Id].Obj, C.Cash.Stand)
     local Anim, Slots, Grabbing = C.Cash.Anim, {}, true
     for Slot in pairs(Open[Id] or {}) do Slots[#Slots + 1] = Slot end
 
@@ -145,7 +185,10 @@ end
 
 local function OpenDrawer(T, Clip, Start)
     LoadDict(C.Drawer.Dict)
-    if DoesEntityExist(T.Obj) then PlayEntityAnim(T.Obj, Clip, C.Drawer.Dict, 1000.0, false, true, false, Start, 0) end
+    if not DoesEntityExist(T.Obj) then return end
+    PlayEntityAnim(T.Obj, Clip, C.Drawer.Dict, 1000.0, false, true, false, Start, 0)
+    Wait(0)
+    SetEntityAnimSpeed(T.Obj, C.Drawer.Dict, Clip, C.Drawer.Speed)
 end
 
 local function Spawn(Id)
@@ -249,5 +292,6 @@ end)
 AddEventHandler("onResourceStop", function(Resource)
     if Resource ~= GetCurrentResourceName() then return end
     PutAway()
+    if Busy then exports.interact:Disable(false) end
     for Id in pairs(Tills) do Despawn(Id) end
 end)

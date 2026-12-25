@@ -7,18 +7,21 @@ Config.Register = {
     Model = 'p_till_01_s',         -- same till with a drawer that opens
     MaxDistance = 2.5,             -- server-side distance check (player <-> till)
     InteractDistance = 1.3,
-    StandOffset = vector3(0.0, -0.67, 0.0),
     Cooldown = 30 * 60,            -- seconds the drawer stays open before it can be robbed again
     MinTime = 2000,                -- ms, faster than this is refused by the server
     MaxTime = 60000,               -- ms, a robbery that takes longer is cancelled
-    SkillTest = { 8, { 10, 15 }, { 1500, 3000 } }, -- streak, gap, speed
-    Pry = { Dict = 'veh@break_in@0h@p_m_one@', Name = 'low_force_entry_ds' },
-    Drawer = { Dict = 'mp_am_hold_up', Open = 'holdup_victim_20s_till', Start = 0.452, Opened = 'till_end_loop_till', Bone = 'P_Till_01_S_Drawer' },
+    Minigame = { Difficulty = 'Easy', Stages = 3, Label = 'Press repeatedly to pry' }, -- options of fw-ui's StartPryMinigame
+    -- Stand = where the player stands at the till: x, y, heading
+    Pry = { Dict = 'missfbi3_toothpull', Intro = 'pull_tooth_intro_player', IntroTime = 850, Loop = 'pull_tooth_loop_player', Stand = vector3(-0.32, -0.93, 30.0) },
+    -- Pulls the drawer out: a part of the clip, from Start (0 to 1). DrawerAt = ms until the drawer moves with the hands
+    Pull = { Dict = 'anim@amb@business@cfm@cfm_cut_sheets@', Name = 'load_and_tune_guilotine_v1_billcutter', Start = 0.302, Duration = 1500, DrawerAt = 550, Stand = vector3(-0.02, -0.75, 0.0) },
+    Drawer = { Dict = 'mp_am_hold_up', Open = 'holdup_victim_20s_till', Start = 0.452, Speed = 0.4, Opened = 'till_end_loop_till', Bone = 'P_Till_01_S_Drawer' },
     -- The screwdriver in the hand. Change the model here for another prop.
     Hand = { Model = 'prop_tool_screwdvr01', Bone = 28422, Offset = vector3(0.092, 0.064, -0.001), Rotation = vector3(105.0, 0.0, -17.5) },
     Cash = {
         Model = 'fwb_till_cash_01',
         Packs = { 2, 4 },         -- at least 2, at most 8
+        Stand = vector3(0.0, -0.67, 0.0),
         PickupTime = 1200,         -- ms per stack
         Anim = { Dict = 'oddjobs@shop_robbery@rob_till', Name = 'loop' },
         Slots = {                  -- on the drawer, one per compartment: front row first
